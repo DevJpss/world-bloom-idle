@@ -13,15 +13,31 @@ export type GeneratorDef = {
   minStage: number;
 };
 
-export type UpgradeId = 'touch' | 'cloud' | 'fertilizer' | 'song';
+export type UpgradeId =
+  | 'touch'
+  | 'cloud'
+  | 'fertilizer'
+  | 'song'
+  | 'roots'
+  | 'pulse'
+  | 'melody'
+  | 'symphony'
+  | 'hearth'
+  | 'cup'
+  | 'tools'
+  | 'faith'
+  | 'heart';
+
+export type UpgradeTarget = 'click' | 'generator' | 'global' | 'combo' | 'offlineCap';
 
 export type UpgradeDef = {
   id: UpgradeId;
   name: string;
   description: string;
   cost: number;
-  target: 'click' | 'generator' | 'global';
+  target: UpgradeTarget;
   generatorId?: GeneratorId;
+  /** multiplicador do efeito: produção/clique, janela do Pulso ou limite offline */
   multiplier: number;
 };
 

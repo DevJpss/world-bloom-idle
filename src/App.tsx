@@ -5,6 +5,7 @@ import {
   applySpaceEvent,
   buyGenerator,
   buyUpgrade,
+  canBuyUpgrade,
   canPrestige,
   CLICK_COMBO_MAX,
   countUnlockedAchievements,
@@ -30,10 +31,12 @@ import {
   getMilestoneMultiplier,
   getNextMilestone,
   getNextSpaceEventDelay,
+  getOfflineCapSeconds,
   getPrestigeGain,
   getWorldStage,
   INITIAL_STATE,
   isGeneratorUnlocked,
+  isUpgradeUnlocked,
   pickSpaceEventKind,
   prestige,
   SHOOTING_STAR_BONUS_SECONDS,
@@ -47,11 +50,11 @@ import {
   AUTOSAVE_INTERVAL_MS,
   clearSave,
   loadGame,
-  OFFLINE_CAP_SECONDS,
   saveGame,
   type LoadResult,
   type OfflineReport,
 } from './game/save';
+import { formatOfflineCap, getNextGoal } from './game/goals';
 import type {
   AchievementId,
   FloatingText,
@@ -181,6 +184,15 @@ const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   cloud: 'storm',
   fertilizer: 'flower',
   song: 'note',
+  roots: 'tree',
+  pulse: 'sparkle',
+  melody: 'bird',
+  symphony: 'note',
+  hearth: 'hut',
+  cup: 'moon',
+  tools: 'workshop',
+  faith: 'temple',
+  heart: 'planet',
 };
 const ACHIEVEMENT_ICONS: Record<AchievementId, IconName> = {
   first_touch: 'pointer',
@@ -266,7 +278,11 @@ function App() {
     let frame = 0;
     const loop = (time: number) => {
       if (lastTime.current != null) {
-        const delta = Math.min(Math.max(0, (time - lastTime.current) / 1000), OFFLINE_CAP_SECONDS);
+        // teto offline dinâmico (8h base; 24h com o Cálice da Lua)
+        const delta = Math.min(
+          Math.max(0, (time - lastTime.current) / 1000),
+          getOfflineCapSeconds(stateRef.current.upgrades),
+        );
         if (delta > 0) {
           setState((prev) => {
             const next = tick(prev, delta);
@@ -596,9 +612,9 @@ function App() {
       isGeneratorUnlocked(state.totalEssence, def) &&
       state.essence >= getGeneratorCost(def, state.generators[def.id] ?? 0),
   ).length;
-  const affordableUpgrades = UPGRADES.filter(
-    (def) => !state.upgrades[def.id] && state.essence >= def.cost,
-  ).length;
+  const affordableUpgrades = UPGRADES.filter((def) => canBuyUpgrade(state, def)).length;
+  const nextGoal = getNextGoal(state);
+  const offlineCapLabel = formatOfflineCap(getOfflineCapSeconds(state.upgrades));
   const unlockedAchievements = countUnlockedAchievements(state.achievements);
   const prestigeGain = getPrestigeGain(state.totalEssence);
   const canPrestigeNow = canPrestige(state);
@@ -730,7 +746,7 @@ function App() {
                   <strong>Bem-vindo de volta!</strong>
                   <p>
                     O mundo floresceu por {formatDuration(offline.seconds)}
-                    {offline.capped ? ' (limite offline de 8h atingido)' : ''} e gerou{' '}
+                    {offline.capped ? ` (limite offline de ${formatOfflineCap(offline.capSeconds)} atingido)` : ''} e gerou{' '}
                     <strong>+{formatNumber(offline.gained)}</strong> essência.
                   </p>
                 </div>
@@ -935,6 +951,23 @@ function App() {
         </section>
 
         <aside className="shop" aria-label="Loja do mundo">
+          <section className={`goal-strip${nextGoal.ready ? ' is-ready' : ''}`} aria-label="Próximo objetivo">
+            <span className="goal-icon" aria-hidden="true">
+              <Icon name={nextGoal.ready ? 'trophy' : 'sparkle'} size={18} />
+            </span>
+            <div className="goal-body">
+              <span className="goal-label">Próximo objetivo</span>
+              <strong className="goal-title">{nextGoal.title}</strong>
+              <span className="goal-detail">{nextGoal.detail}</span>
+              <span className="goal-bar" aria-hidden="true">
+                <i style={{ width: `${Math.round(nextGoal.progress * 100)}%` }} />
+              </span>
+            </div>
+            <span className="goal-pct" aria-hidden="true">
+              {Math.round(nextGoal.progress * 100)}%
+            </span>
+          </section>
+
           <div className="shop-tabs" role="tablist" aria-label="Categorias da loja">
             <button
               role="tab"
@@ -1125,13 +1158,18 @@ function App() {
             ) : (
               UPGRADES.map((def) => {
                 const bought = state.upgrades[def.id];
-                const canBuy = !bought && state.essence >= def.cost;
+                const unlocked = isUpgradeUnlocked(state, def);
+                const canBuy = canBuyUpgrade(state, def);
+                const unlockStage = def.target === 'generator' && def.generatorId
+                  ? (GENERATORS.find((g) => g.id === def.generatorId)?.minStage ?? 0)
+                  : 0;
                 return (
                   <button
                     key={def.id}
-                    className={`upgrade-card ${bought ? 'bought' : canBuy ? 'can-buy' : 'locked'}`}
+                    className={`upgrade-card ${bought ? 'bought' : !unlocked ? 'locked unreleased' : canBuy ? 'can-buy' : 'locked'}`}
                     onClick={() => handleBuyUpgrade(def.id)}
                     disabled={bought || !canBuy}
+                    title={!unlocked ? `Desbloqueia em: ${STAGE_NAMES[unlockStage]}` : undefined}
                   >
                     <span className="up-emoji" aria-hidden="true">
                       <Icon name={UPGRADE_ICONS[def.id]} size={28} />
@@ -1139,9 +1177,16 @@ function App() {
                     <span className="up-body">
                       <span className="gen-top">
                         <span className="gen-name">{def.name}</span>
-                        <span className="gen-owned">{bought ? 'Comprado' : formatNumber(def.cost)}</span>
+                        <span className="gen-owned">
+                          {bought ? 'Comprado' : !unlocked ? 'bloqueado' : formatNumber(def.cost)}
+                        </span>
                       </span>
                       <span className="gen-desc">{def.description}</span>
+                      {!unlocked && (
+                        <span className="gen-unlock">
+                          Desbloqueia em: <strong>{STAGE_NAMES[unlockStage]}</strong>
+                        </span>
+                      )}
                     </span>
                   </button>
                 );
@@ -1154,7 +1199,7 @@ function App() {
               <span className="foot-total">
                 Total gerado: <strong>{formatNumber(state.lifetimeEssence)}</strong>
               </span>
-              <span className="foot-save" title="Offline: 100% da produção por até 8h">
+              <span className="foot-save" title={`Offline: 100% da produção por até ${offlineCapLabel}`}>
                 <Icon name="save" size={13} /> salvo automaticamente
               </span>
             </div>

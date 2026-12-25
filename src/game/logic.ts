@@ -110,6 +110,83 @@ export const UPGRADES: UpgradeDef[] = [
     target: 'global',
     multiplier: 2,
   },
+  {
+    id: 'roots',
+    name: 'Raízes Profundas',
+    description: 'Árvores Anciãs produzem o dobro.',
+    cost: 2500,
+    target: 'generator',
+    generatorId: 'tree',
+    multiplier: 2,
+  },
+  {
+    id: 'pulse',
+    name: 'Pulso Firme',
+    description: 'O Pulso demora mais para esfriar: 1,3s → 2,2s entre cliques.',
+    cost: 3000,
+    target: 'combo',
+    multiplier: 1.7,
+  },
+  {
+    id: 'melody',
+    name: 'Canto em Coro',
+    description: 'Ninhos de Pássaros produzem o dobro.',
+    cost: 12_000,
+    target: 'generator',
+    generatorId: 'bird',
+    multiplier: 2,
+  },
+  {
+    id: 'symphony',
+    name: 'Sinfonia do Mundo',
+    description: 'Toda produção automática aumenta em 50%.',
+    cost: 30_000,
+    target: 'global',
+    multiplier: 1.5,
+  },
+  {
+    id: 'hearth',
+    name: 'Lar Acolhedor',
+    description: 'Cabanas produzem o dobro.',
+    cost: 60_000,
+    target: 'generator',
+    generatorId: 'village',
+    multiplier: 2,
+  },
+  {
+    id: 'cup',
+    name: 'Cálice da Lua',
+    description: 'Seu mundo floresce por até 24h enquanto você está fora (antes: 8h).',
+    cost: 250_000,
+    target: 'offlineCap',
+    multiplier: 3,
+  },
+  {
+    id: 'tools',
+    name: 'Ferramentas Finas',
+    description: 'Oficinas produzem o dobro.',
+    cost: 800_000,
+    target: 'generator',
+    generatorId: 'workshop',
+    multiplier: 2,
+  },
+  {
+    id: 'faith',
+    name: 'Fé Renovada',
+    description: 'Templos produzem o dobro.',
+    cost: 4_000_000,
+    target: 'generator',
+    generatorId: 'temple',
+    multiplier: 2,
+  },
+  {
+    id: 'heart',
+    name: 'Coração do Mundo',
+    description: 'Toda produção automática aumenta em 50%.',
+    cost: 12_000_000,
+    target: 'global',
+    multiplier: 1.5,
+  },
 ];
 
 // ---- Conquistas (cada uma dá +1% de produção permanente) ----
@@ -331,6 +408,15 @@ export const INITIAL_STATE: GameState = {
     cloud: false,
     fertilizer: false,
     song: false,
+    roots: false,
+    pulse: false,
+    melody: false,
+    symphony: false,
+    hearth: false,
+    cup: false,
+    tools: false,
+    faith: false,
+    heart: false,
   },
   achievements: emptyAchievements(),
 };
@@ -339,11 +425,33 @@ export function getGeneratorCost(def: GeneratorDef, owned: number): number {
   return Math.ceil(def.baseCost * Math.pow(def.costMultiplier, owned));
 }
 
-/** Valor base de um clique: 1 + 8% da produção/s (x2 com Toque de Vida). */
+/** Valor base de um clique: 1 + 8% da produção/s, vezes os upgrades de clique (ex.: Toque de Vida x2). */
 export function getClickValue(state: Pick<GameState, 'upgrades' | 'essencePerSecond'>): number {
   let value = 1 + CLICK_EPS_SHARE * Math.max(0, state.essencePerSecond);
-  if (state.upgrades.touch) value *= 2;
+  for (const def of UPGRADES) {
+    if (def.target === 'click' && state.upgrades[def.id]) value *= def.multiplier;
+  }
   return value;
+}
+
+/** Janela (em segundos) para o próximo clique continuar o Pulso; "Pulso Firme" amplia. */
+export function getClickComboWindow(upgrades: GameState['upgrades']): number {
+  let window = CLICK_COMBO_WINDOW;
+  for (const def of UPGRADES) {
+    if (def.target === 'combo' && upgrades[def.id]) window *= def.multiplier;
+  }
+  return window;
+}
+
+/** Limite de ganho offline em segundos: 8h base, x3 com o Cálice da Lua (24h). */
+export const OFFLINE_CAP_BASE_SECONDS = 8 * 60 * 60;
+
+export function getOfflineCapSeconds(upgrades: GameState['upgrades']): number {
+  let cap = OFFLINE_CAP_BASE_SECONDS;
+  for (const def of UPGRADES) {
+    if (def.target === 'offlineCap' && upgrades[def.id]) cap *= def.multiplier;
+  }
+  return cap;
 }
 
 /** Multiplicador do Pulso: cada clique rápido na sequência soma +20%, até x2. */
@@ -380,9 +488,11 @@ export function getGeneratorMultiplier(
   owned = 0,
 ): number {
   let mult = 1;
-  if (state.upgrades.song) mult *= 2;
-  if (generatorId === 'rain' && state.upgrades.cloud) mult *= 2;
-  if (generatorId === 'seed' && state.upgrades.fertilizer) mult *= 2;
+  for (const def of UPGRADES) {
+    if (!state.upgrades[def.id]) continue;
+    if (def.target === 'global') mult *= def.multiplier;
+    else if (def.target === 'generator' && def.generatorId === generatorId) mult *= def.multiplier;
+  }
   mult *= getMilestoneMultiplier(owned);
   return mult;
 }
@@ -576,13 +686,25 @@ export function buyGenerator(state: GameState, id: GeneratorId, mode: BuyAmount 
   return applyAchievements(recalcDerived(next));
 }
 
+/** Estágio mínimo do mundo para um upgrade aparecer (upgrades de gerador seguem o gerador). */
+export function getUpgradeUnlockStage(def: UpgradeDef): number {
+  if (def.target !== 'generator' || !def.generatorId) return 0;
+  return GENERATORS.find((g) => g.id === def.generatorId)?.minStage ?? 0;
+}
+
+export function isUpgradeUnlocked(state: Pick<GameState, 'totalEssence'>, def: UpgradeDef): boolean {
+  return getWorldStage(state.totalEssence).level >= getUpgradeUnlockStage(def);
+}
+
 export function canBuyUpgrade(state: GameState, def: UpgradeDef): boolean {
-  return !state.upgrades[def.id] && state.essence >= def.cost;
+  return !state.upgrades[def.id] && isUpgradeUnlocked(state, def) && state.essence >= def.cost;
 }
 
 export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
   const def = UPGRADES.find((u) => u.id === id);
-  if (!def || state.upgrades[id] || state.essence < def.cost) return state;
+  if (!def || state.upgrades[id] || !isUpgradeUnlocked(state, def) || state.essence < def.cost) {
+    return state;
+  }
   const next: GameState = {
     ...state,
     essence: state.essence - def.cost,
@@ -602,7 +724,7 @@ export function generateEssence(state: GameState): GameState {
     totalClicks: state.totalClicks + 1,
     hasClicked: true,
     clickCombo: Math.min(CLICK_COMBO_MAX, stackBefore + 1),
-    clickComboTime: CLICK_COMBO_WINDOW,
+    clickComboTime: getClickComboWindow(state.upgrades),
   };
   return applyAchievements(next);
 }

@@ -148,7 +148,31 @@ describe('save/load', () => {
     const loaded = loadGame(heavilyLate);
     expect(loaded.offline).not.toBeNull();
     expect(loaded.offline!.capped).toBe(true);
+    expect(loaded.offline!.capSeconds).toBe(OFFLINE_CAP_SECONDS);
     expect(loaded.offline!.gained).toBeCloseTo(2 * OFFLINE_CAP_SECONDS, 3);
+  });
+
+  it('Cálice da Lua amplia o limite offline para 24h e informa o teto usado', () => {
+    const state = recalcDerived(
+      makeState({
+        generators: { ...INITIAL_STATE.generators, tree: 1 }, // 2/s
+        upgrades: { ...INITIAL_STATE.upgrades, cup: true },
+      }),
+    );
+    saveGame(state, 10_000);
+
+    // 12h fora: ainda dentro do limite de 24h → recebe tudo, sem teto
+    const twelveHours = loadGame(10_000 + 12 * 3600 * 1000);
+    expect(twelveHours.offline).not.toBeNull();
+    expect(twelveHours.offline!.capped).toBe(false);
+    expect(twelveHours.offline!.capSeconds).toBe(24 * 3600);
+    expect(twelveHours.offline!.gained).toBeCloseTo(2 * 12 * 3600, 3);
+
+    // 30h fora: corta em 24h
+    const thirtyHours = loadGame(10_000 + 30 * 3600 * 1000);
+    expect(thirtyHours.offline!.capped).toBe(true);
+    expect(thirtyHours.offline!.capSeconds).toBe(24 * 3600);
+    expect(thirtyHours.offline!.gained).toBeCloseTo(2 * 24 * 3600, 3);
   });
 
   it('não dá bônus offline em recargas rápidas', () => {
@@ -329,6 +353,50 @@ describe('save/load', () => {
     clearSave();
     expect(localStorage.getItem(SAVE_KEY)).toBeNull();
     expect(localStorage.getItem(SAVE_BACKUP_KEY)).toBeNull();
+  });
+
+  it('save antigo com só os 4 upgrades antigos carrega com os novos desligados', () => {
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: 100,
+        state: {
+          essence: 500,
+          totalEssence: 500,
+          hasClicked: true,
+          generators: { rain: 3 },
+          upgrades: { touch: true, cloud: true, fertilizer: false, song: true },
+        },
+      }),
+    );
+    const loaded = loadGame(100 + 2000); // 2s < mínimo offline, não credita nada
+    expect(loaded.state.upgrades.touch).toBe(true);
+    expect(loaded.state.upgrades.song).toBe(true);
+    expect(loaded.state.upgrades.roots).toBe(false);
+    expect(loaded.state.upgrades.pulse).toBe(false);
+    expect(loaded.state.upgrades.melody).toBe(false);
+    expect(loaded.state.upgrades.symphony).toBe(false);
+    expect(loaded.state.upgrades.hearth).toBe(false);
+    expect(loaded.state.upgrades.cup).toBe(false);
+    expect(loaded.state.upgrades.tools).toBe(false);
+    expect(loaded.state.upgrades.faith).toBe(false);
+    expect(loaded.state.upgrades.heart).toBe(false);
+  });
+
+  it('persiste os upgrades novos (Pulso Firme, Cálice da Lua, Raízes...)', () => {
+    const state = recalcDerived(
+      makeState({
+        essence: 10,
+        upgrades: { ...INITIAL_STATE.upgrades, pulse: true, cup: true, roots: true },
+      }),
+    );
+    saveGame(state, 1000);
+    const loaded = loadGame(1000 + 2000);
+    expect(loaded.state.upgrades.pulse).toBe(true);
+    expect(loaded.state.upgrades.cup).toBe(true);
+    expect(loaded.state.upgrades.roots).toBe(true);
+    expect(loaded.state.upgrades.melody).toBe(false);
   });
 
   it('save antigo (sem hasClicked) com progresso não repete o tutorial', () => {

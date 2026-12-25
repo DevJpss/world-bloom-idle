@@ -4,6 +4,8 @@ import {
   applyAchievements,
   applySpaceEvent,
   buyGenerator,
+  buyUpgrade,
+  canBuyUpgrade,
   canPrestige,
   CLICK_COMBO_MAX,
   CLICK_COMBO_WINDOW,
@@ -24,6 +26,7 @@ import {
   GENERATORS,
   getActiveBuffLabel,
   getClickComboMultiplier,
+  getClickComboWindow,
   getClickGain,
   getClickValue,
   getEventBuffMultiplier,
@@ -34,8 +37,12 @@ import {
   getMilestoneMultiplier,
   getNextMilestone,
   getNextSpaceEventDelay,
+  getOfflineCapSeconds,
   getPrestigeGain,
   getProductionBreakdown,
+  getUpgradeUnlockStage,
+  isUpgradeUnlocked,
+  OFFLINE_CAP_BASE_SECONDS,
   pickSpaceEventKind,
   SPACE_EVENT_FIRST_DELAY_MS,
   SPACE_EVENT_GAP_MAX_MS,
@@ -225,9 +232,91 @@ describe('multiplicadores e estágios', () => {
     expect(getTotalEssencePerSecond(state)).toBeCloseTo(0.2, 6);
 
     const all = devUnlockUpgrades(state);
+    // único upgrade de clique continua sendo o Toque de Vida (x2)
     expect(getClickValue(all)).toBeCloseTo(2 * (1 + CLICK_EPS_SHARE * all.essencePerSecond), 6);
-    expect(all.essencePerSecond).toBeCloseTo(0.1 * 2 * 2 * 2 * getGlobalMultiplier(all), 6); // nuvem x2, canção x2, bônus de conquistas
+    // chuva: Nuvem Carregada x2 · globais: Canção x2, Sinfonia x1,5, Coração x1,5 (x4,5) · bônus das conquistas
+    expect(all.essencePerSecond).toBeCloseTo(
+      0.1 * 2 * 2 * 4.5 * getGlobalMultiplier(all),
+      6,
+    );
     expect(Object.values(all.upgrades).every(Boolean)).toBe(true);
+  });
+
+  it('cada upgrade de gerador dobra só o próprio gerador; globais aumentam toda a produção', () => {
+    const base = makeState({
+      generators: { ...INITIAL_STATE.generators, rain: 1, seed: 1, tree: 1, bird: 1, village: 1, workshop: 1, temple: 1 },
+    });
+    const baseEps = getTotalEssencePerSecond(base);
+
+    // Raízes Profundas (tree x2) sem nenhum global: +produção de 1 árvore (2/s)
+    const rooted = makeState({
+      generators: { ...base.generators },
+      upgrades: { ...INITIAL_STATE.upgrades, roots: true },
+    });
+    expect(getTotalEssencePerSecond(rooted) - baseEps).toBeCloseTo(2, 6);
+
+    // Sinfonia do Mundo (global x1,5) aumenta a produção total em 50% (sem conquistas novas)
+    const symphonic = makeState({
+      generators: { ...base.generators },
+      upgrades: { ...INITIAL_STATE.upgrades, symphony: true },
+    });
+    expect(getTotalEssencePerSecond(symphonic)).toBeCloseTo(baseEps * 1.5, 6);
+
+    // Coração do Mundo (global x1,5) também multiplica a produção total
+    const heartfelt = makeState({
+      generators: { ...base.generators },
+      upgrades: { ...INITIAL_STATE.upgrades, heart: true },
+    });
+    expect(getTotalEssencePerSecond(heartfelt)).toBeCloseTo(baseEps * 1.5, 6);
+
+    // Cálice da Lua e Pulso Firme não mexem na produção passiva
+    const utility = makeState({
+      generators: { ...base.generators },
+      upgrades: { ...INITIAL_STATE.upgrades, cup: true, pulse: true },
+    });
+    expect(getTotalEssencePerSecond(utility)).toBeCloseTo(baseEps, 6);
+  });
+
+  it('upgrades de gerador só podem ser comprados depois que o gerador desbloqueia', () => {
+    const rootsDef = UPGRADES.find((u) => u.id === 'roots')!;
+    const faithDef = UPGRADES.find((u) => u.id === 'faith')!;
+    expect(getUpgradeUnlockStage(rootsDef)).toBe(2);
+    expect(getUpgradeUnlockStage(faithDef)).toBe(4);
+    expect(getUpgradeUnlockStage(UPGRADES.find((u) => u.id === 'touch')!)).toBe(0);
+
+    const richEarly = makeState({ essence: 10_000_000, totalEssence: 30 });
+    expect(isUpgradeUnlocked(richEarly, rootsDef)).toBe(false);
+    expect(canBuyUpgrade(richEarly, rootsDef)).toBe(false);
+    expect(buyUpgrade(richEarly, 'roots')).toBe(richEarly);
+
+    const richSprouting = makeState({ essence: 10_000_000, totalEssence: 200 });
+    expect(canBuyUpgrade(richSprouting, rootsDef)).toBe(true);
+    const bought = buyUpgrade(richSprouting, 'roots');
+    expect(bought.upgrades.roots).toBe(true);
+    // já comprado: não compra de novo
+    expect(buyUpgrade(bought, 'roots')).toBe(bought);
+    // e não pode comprar sem essência
+    expect(buyUpgrade(makeState({ essence: 100, totalEssence: 200 }), 'roots').upgrades.roots).toBe(false);
+  });
+
+  it('Pulso Firme amplia a janela do Pulso de 1,3s para 2,2s', () => {
+    expect(getClickComboWindow(INITIAL_STATE.upgrades)).toBeCloseTo(CLICK_COMBO_WINDOW, 6);
+    const pulseUpgrades = { ...INITIAL_STATE.upgrades, pulse: true };
+    expect(getClickComboWindow(pulseUpgrades)).toBeCloseTo(CLICK_COMBO_WINDOW * 1.7, 6);
+    expect(getClickComboWindow(pulseUpgrades)).toBeCloseTo(2.21, 6);
+
+    const withPulse = generateEssence(makeState({ upgrades: pulseUpgrades }));
+    expect(withPulse.clickComboTime).toBeCloseTo(2.21, 6);
+    // 1,5s depois o Pulso ainda está de pé com Pulso Firme...
+    expect(tick(withPulse, 1.5).clickCombo).toBe(1);
+    // ...mas já teria esfriado sem o upgrade (janela 1,3s)
+    expect(tick(generateEssence(makeState()), 1.5).clickCombo).toBe(0);
+  });
+
+  it('limite offline: 8h base, 24h com o Cálice da Lua (x3)', () => {
+    expect(OFFLINE_CAP_BASE_SECONDS).toBe(8 * 3600);
+    expect(getOfflineCapSeconds(INITIAL_STATE.upgrades)).toBe(8 * 3600);
+    expect(getOfflineCapSeconds({ ...INITIAL_STATE.upgrades, cup: true })).toBe(24 * 3600);
   });
 
   it('estágios do mundo por total de essência (5 eras)', () => {
@@ -285,9 +374,9 @@ describe('multiplicadores e estágios', () => {
     const base = makeState({ generators: { ...INITIAL_STATE.generators, rain: 25 } });
     expect(getTotalEssencePerSecond(base)).toBeCloseTo(0.1 * 25 * 2, 6);
 
-    const all = devUnlockUpgrades(base); // nuvem x2, canção x2 e bônus de conquistas
+    const all = devUnlockUpgrades(base); // nuvem x2, marco x2, globais x4,5 e bônus de conquistas
     expect(all.essencePerSecond).toBeCloseTo(
-      0.1 * 25 * 2 * 2 * 2 * getGlobalMultiplier(all),
+      0.1 * 25 * 2 * 2 * 4.5 * getGlobalMultiplier(all),
       6,
     );
   });
@@ -328,8 +417,23 @@ describe('ferramentas de desenvolvimento', () => {
     expect(next.totalEssence).toBeCloseTo(60, 5);
   });
 
-  it('UPGRADES continua com 4 definições', () => {
-    expect(UPGRADES).toHaveLength(4);
+  it('UPGRADES tem 13 definições únicas, ordenadas por custo e cobrindo todos os geradores + utilidades', () => {
+    expect(UPGRADES).toHaveLength(13);
+    expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
+    const costs = UPGRADES.map((u) => u.cost);
+    expect(costs).toEqual([...costs].sort((a, b) => a - b));
+
+    const generatorUpgrades = UPGRADES.filter((u) => u.target === 'generator');
+    expect(new Set(generatorUpgrades.map((u) => u.generatorId))).toEqual(
+      new Set(GENERATORS.map((g) => g.id)),
+    );
+    expect(UPGRADES.some((u) => u.target === 'click')).toBe(true);
+    expect(UPGRADES.some((u) => u.target === 'global')).toBe(true);
+    expect(UPGRADES.some((u) => u.target === 'combo')).toBe(true);
+    expect(UPGRADES.some((u) => u.target === 'offlineCap')).toBe(true);
+    for (const def of generatorUpgrades) {
+      expect(def.multiplier).toBeGreaterThan(1);
+    }
   });
 });
 
@@ -413,7 +517,7 @@ describe('prestígio (renascer)', () => {
         totalEssence: 18_000,
         lifetimeEssence: 50_000,
         generators: { rain: 30, seed: 5, tree: 2, bird: 1, village: 2, workshop: 1, temple: 1 },
-        upgrades: { touch: true, cloud: true, fertilizer: false, song: false },
+        upgrades: { ...INITIAL_STATE.upgrades, touch: true, cloud: true },
         achievements: { ...INITIAL_STATE.achievements, first_touch: true, first_rain: true, milestone: true },
         totalClicks: 77,
         playTimeSeconds: 500,
@@ -444,7 +548,7 @@ describe('prestígio (renascer)', () => {
       workshop: 0,
       temple: 0,
     });
-    expect(after.upgrades).toEqual({ touch: false, cloud: false, fertilizer: false, song: false });
+    expect(after.upgrades).toEqual(INITIAL_STATE.upgrades);
     expect(after.lightSeeds).toBe(7);
     expect(after.prestigeCount).toBe(1);
     expect(after.clickCombo).toBe(0);

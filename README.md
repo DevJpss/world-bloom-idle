@@ -29,9 +29,10 @@ npm run check      # tsc + testes + lint
 src/
   game/               # LÓGICA PURA (sem React, testável)
     types.ts          # tipos do estado e das definições
-    logic.ts          # geradores, upgrades, custos, tick, estágios, ferramentas dev
-    save.ts           # localStorage, save/load, progresso offline (100% até 8h)
-    *.test.ts         # testes (79)
+    logic.ts          # geradores, 13 upgrades, custos, tick, estágios, ferramentas dev
+    goals.ts          # "próximo objetivo" (faixa de orientação) + texto do limite offline
+    save.ts           # localStorage, backup automático, versão/migração, progresso offline
+    *.test.ts         # testes (94)
   ui/
     icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
@@ -68,8 +69,24 @@ src/
 - **Custo**: `ceil(baseCost * 1.15^owned)`. Compra em lote (`x1`, `x10`, `Máx`) soma os custos individuais.
 - **Marcos de gerador**: a cada 25 / 50 / 100 / 200 / 400... unidades (dobra o limiar) o multiplicador daquele gerador **dobra** (x2, x4, x8...). O card mostra o multiplicador atual e quanto falta pro próximo marco.
 - **Transição de estágio**: ao subir de estágio toca um aviso “O mundo evoluiu” e uma onda de vida (anéis + clarão) atravessa o planeta.
-- **Upgrades** (compra única): `touch` (clique x2, 100), `cloud` (chuva x2, 250), `fertilizer` (sementes x2, 750), `song` (produção global x2, 2000).
-- **Eras do mundo** (por `totalEssence` da run): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000). Cada era muda o planeta e libera geradores/visuais. **Civilização não é uma era**: é a linhagem **Cabana → Oficina → Templo** (todas em Mundo Vivo) que constrói a vila na janela; a Oficina e o Templo aparecem atrás das casas conforme são comprados. Ritmo revisado por simulação: 1ª Oficina por volta de 30–35 min, 1º Templo por volta de 50 min, 1B em ~2,5h (jogador ativo).
+- **Upgrades** (compra única, 13 no total, ordenados por custo; upgrades de gerador só aparecem depois que o gerador desbloqueia — antes disso ficam "bloqueado / Desbloqueia em: <era>"):
+  | id | nome | custo | efeito |
+  |----|------|-------|--------|
+  | touch | Toque de Vida | 100 | clique x2 |
+  | cloud | Nuvem Carregada | 250 | Gotas de Chuva x2 |
+  | fertilizer | Adubo Encantado | 750 | Sementes Mágicas x2 |
+  | song | Canção do Mundo | 2.000 | produção automática x2 |
+  | roots | Raízes Profundas | 2.500 | Árvores Anciãs x2 (Brotando) |
+  | pulse | Pulso Firme | 3.000 | janela do Pulso 1,3s → 2,2s |
+  | melody | Canto em Coro | 12.000 | Ninhos de Pássaros x2 (Florescendo) |
+  | symphony | Sinfonia do Mundo | 30.000 | produção automática +50% |
+  | hearth | Lar Acolhedor | 60.000 | Cabanas x2 (Mundo Vivo) |
+  | cup | Cálice da Lua | 250.000 | limite offline 8h → 24h |
+  | tools | Ferramentas Finas | 800.000 | Oficinas x2 |
+  | faith | Fé Renovada | 4.000.000 | Templos x2 |
+  | heart | Coração do Mundo | 12.000.000 | produção automática +50% |
+- **Próximo objetivo** (`goals.ts`, puro e testado): faixa no topo da loja com um objetivo por vez e barra de progresso — primeiro toque → primeira Gota de Chuva → estágios e primeiros geradores (Esfriando/Brotando/Florescendo/Mundo Vivo) → primeiro upgrade (Toque de Vida) → primeira Cabana → **Renascer** (dourado quando já dá) → primeira Oficina → primeiro Templo → Renascer de novo. Objetivos de compra ficam dourados com 100% quando a essência já paga o custo; é só orientação, não bloqueia nada. O ciclo recomeça após cada Renascer.
+- **Eras do mundo** (por `totalEssence` da run): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000). Cada era muda o planeta e libera geradores/visuais. **Civilização não é uma era**: é a linhagem **Cabana → Oficina → Templo** (todas em Mundo Vivo) que constrói a vila na janela; a Oficina e o Templo aparecem atrás das casas conforme são comprados. **Ritmo (simulação gulosa, 2 cliques/s nos primeiros 5 min, comprando upgrades assim que dá):** 5K/Renascer ~6 min, 1ª Oficina ~30 min, 1º Templo ~38 min, 10M ~39 min, 100M ~52 min, todos os 13 upgrades ~1h10, 1B ~1h16 — os upgrades comprados caem a cada poucos minutos até ~1h10 (touch 2,7min, cloud 4,7, fertilizer 11, song 17,5, roots 18,5, pulse 19, melody 25, symphony 30, hearth 33, cup 40, tools 46, faith 60, heart 70).
 - **Conquistas** (20): desbloqueiam por cliques, compras, marcos, essência vitalícia, Cabanas, Oficina, Templo e prestígio. Cada uma dá **+1% de produção** permanente (`ACHIEVEMENT_BONUS`).
 - **Prestígio (Renascer)**: disponível a partir de **5.000** (Mundo Vivo). Ganho de Sementes de Luz = `floor(sqrt(totalEssence / 500))` → o primeiro Renascer rende **3 sementes (+15%)**; 1M rende 44 (+220%); cada semente dá **+5% de produção** permanente. Zera essência da run, geradores, upgrades, era e Pulso; mantém conquistas, sementes, cliques e essência vitalícia.
 - **Visualização interna**: janela de close-up na base da cena mostra a superfície de perto conforme a era e o que você comprou (magma → rocha/chuva → plantas/peixes → vila). Cada **Cabana** comprada vira uma casinha na ilha e na janela: 2+ soltam fumaça e 3 formam a vila com fogueira.
@@ -85,8 +102,8 @@ src/
   - Meteoros e chuva de estrelas também cruzam o céu da janela.
 - **Acessibilidade de movimento**: com `prefers-reduced-motion: reduce`, animações decorativas param, mas eventos e avisos (meteoro, eclipse, toasts, números de clique) continuam visíveis de forma estática enquanto duram.
 - **Configurações** (engrenagem no HUD): liga/desliga **números abreviados** no contador (desligado mostra todos os dígitos, ex. `11.800.000`) e os **sons**. Preferências em `world-bloom-idle:settings` e `world-bloom-idle:muted`.
-- **Estatísticas** (botão de gráfico no HUD, ao lado da engrenagem): modal com resumo (essência, produção/s, ganho por clique base/Pulso, tempo da run, tempo total, cliques, eventos cósmicos), legado (total da run, vitalício, sementes, renascimentos, próximo Renascer, bônus global, Pulso), **produção por gerador** (quantidade, +/s e % de participação com barra, incluindo buffs) e progresso (era, conquistas x/20, upgrades x/4, geradores totais, buff ativo). Tempo e eventos são persistidos no save. O modal prende o foco do teclado (Tab/Shift+Tab circulam só pelos controles dele), foca o botão de fechar ao abrir e devolve o foco ao botão de estatísticas ao fechar (Esc ou clique fora); o modal de Renascer começa em “Agora não” pelo mesmo motivo.
-- **Offline**: 100% da produção por até 8h; aviso de boas-vindas com o ganho.
+- **Estatísticas** (botão de gráfico no HUD, ao lado da engrenagem): modal com resumo (essência, produção/s, ganho por clique base/Pulso, tempo da run, tempo total, cliques, eventos cósmicos), legado (total da run, vitalício, sementes, renascimentos, próximo Renascer, bônus global, Pulso), **produção por gerador** (quantidade, +/s e % de participação com barra, incluindo buffs) e progresso (era, conquistas x/20, upgrades x/13, geradores totais, buff ativo). Tempo e eventos são persistidos no save. O modal prende o foco do teclado (Tab/Shift+Tab circulam só pelos controles dele), foca o botão de fechar ao abrir e devolve o foco ao botão de estatísticas ao fechar (Esc ou clique fora); o modal de Renascer começa em “Agora não” pelo mesmo motivo.
+- **Offline**: 100% da produção por até 8h (até 24h com o Cálice da Lua; `getOfflineCapSeconds` decide o teto); aviso de boas-vindas com o ganho e o limite atingido, se houver.
 - **Save**: automático a cada 5s, ao esconder a aba e ao sair. Chaves `world-bloom-idle:save:v1` (principal) e `world-bloom-idle:save:v1:bak` (backup automático do save principal anterior válido). Se o principal corromper, o jogo carrega o backup (com o offline calculado pelo horário dele) e mostra o aviso “Backup recuperado”; o autosave seguinte repara o principal sem tocar no backup bom. Saves com `version` maior que a do jogo são recusados e **não** são sobrescritos (aviso “Save de uma versão mais nova”, autosave pausado até um reset explícito). O campo `version` é gravado desde a v1 e `migrateSaveData` encadeia migrações futuras.
 
 ## Ferramentas de desenvolvimento
@@ -120,6 +137,7 @@ Parte das disciplinas de `awesome-gamedev-agent-skills` (as que não dependem de
 - **save-systems** → backup rotativo + recusa de save mais novo + `migrateSaveData` (ver acima).
 - **game-ui-ux** → foco preso/devolvido nos modais (`useModalFocus`), Escape fecha, `aria-modal`, rótulos em botões de ícone.
 - **game-feel** → tap ring, quique do planeta, números flutuantes, Pulso, sons e fallback estático em `prefers-reduced-motion`; flashes são de entrada única (sem piscar em série).
+- **game-ui-ux** → faixa de "Próximo objetivo" com progresso, estados dourado/pronto e foco de teclado nos modais.
 - **web-game-playtest** → roteiro antes → ação → depois com estado + screenshot, checando console e `scroll == viewport` (feito no browser automatizado a cada entrega).
 - **itch-publish** → `base: './'`, `index.html` na raiz do zip, divulgação de IA.
 

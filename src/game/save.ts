@@ -1,4 +1,11 @@
-import { ACHIEVEMENT_IDS, applyAchievements, INITIAL_STATE, recalcDerived } from './logic';
+import {
+  ACHIEVEMENT_IDS,
+  applyAchievements,
+  getOfflineCapSeconds,
+  INITIAL_STATE,
+  OFFLINE_CAP_BASE_SECONDS,
+  recalcDerived,
+} from './logic';
 import type { AchievementId, GameState, GeneratorId, UpgradeId } from './types';
 
 export const SAVE_KEY = 'world-bloom-idle:save:v1';
@@ -7,7 +14,8 @@ export const SAVE_BACKUP_KEY = `${SAVE_KEY}:bak`;
 export const SAVE_VERSION = 1;
 export const AUTOSAVE_INTERVAL_MS = 5000;
 export const OFFLINE_EFFICIENCY = 1; // 100% da produção enquanto o jogo está fechado
-export const OFFLINE_CAP_SECONDS = 8 * 60 * 60; // limite de 8 horas de ganho offline
+/** Limite base de ganho offline (8h); upgrades como o Cálice da Lua ampliam via `getOfflineCapSeconds`. */
+export const OFFLINE_CAP_SECONDS = OFFLINE_CAP_BASE_SECONDS;
 export const MIN_OFFLINE_SECONDS = 5; // evita aviso em refreshes rápidos
 
 type PersistentState = Pick<
@@ -37,6 +45,8 @@ export type OfflineReport = {
   seconds: number;
   gained: number;
   capped: boolean;
+  /** limite offline aplicado (8h, ou 24h com o Cálice da Lua) */
+  capSeconds: number;
 };
 
 export type LoadResult = {
@@ -213,13 +223,15 @@ export function loadGame(now: number = Date.now()): LoadResult {
     const savedAt = loaded.data.savedAt;
     if (savedAt > 0 && state.essencePerSecond > 0) {
       const elapsedSeconds = Math.max(0, (now - savedAt) / 1000);
-      const effectiveSeconds = Math.min(elapsedSeconds, OFFLINE_CAP_SECONDS);
+      const capSeconds = getOfflineCapSeconds(state.upgrades);
+      const effectiveSeconds = Math.min(elapsedSeconds, capSeconds);
       const gained = state.essencePerSecond * effectiveSeconds * OFFLINE_EFFICIENCY;
       if (elapsedSeconds >= MIN_OFFLINE_SECONDS && gained > 0) {
         offline = {
           seconds: elapsedSeconds,
           gained,
-          capped: elapsedSeconds > OFFLINE_CAP_SECONDS,
+          capped: elapsedSeconds > capSeconds,
+          capSeconds,
         };
         state.essence += gained;
         state.totalEssence += gained;
