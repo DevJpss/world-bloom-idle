@@ -311,6 +311,8 @@ function App() {
   const [prestigeOpen, setPrestigeOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [spaceEvent, setSpaceEvent] = useState<SpaceEvent | null>(null);
+  // deslocamento (px) do centro da lua até o centro do sol + escala para cobri-lo no eclipse
+  const [eclipseGeom, setEclipseGeom] = useState<{ dx: number; dy: number; scale: number } | null>(null);
   const [eventFlash, setEventFlash] = useState<{ id: number; text: string } | null>(null);
   // relógio do ciclo dia/noite (atualizado 4x/s; a fase é derivada em função pura)
   const [clock, setClock] = useState(() => Date.now());
@@ -854,6 +856,23 @@ function App() {
 
     eventTimers.current.forEach((t) => window.clearTimeout(t));
     eventTimers.current = [];
+
+    // Eclipse: a PRÓPRIA lua que orbita o planeta vai na frente do sol.
+    // Medimos onde ela está agora e onde o sol está para animar o voo (e o quanto crescer para cobri-lo).
+    if (kind === 'eclipse') {
+      const sunRect = document.querySelector('.scene-sun')?.getBoundingClientRect();
+      const moonRect = document.querySelector('.orbit-moon')?.getBoundingClientRect();
+      if (sunRect && moonRect && moonRect.width > 0) {
+        setEclipseGeom({
+          dx: Math.round(sunRect.left + sunRect.width / 2 - (moonRect.left + moonRect.width / 2)),
+          dy: Math.round(sunRect.top + sunRect.height / 2 - (moonRect.top + moonRect.height / 2)),
+          scale: Math.round((sunRect.width / moonRect.width) * 1.06 * 100) / 100,
+        });
+      } else {
+        setEclipseGeom(null);
+      }
+    }
+
     const id = ++eventIdRef.current;
     setSpaceEvent({ type: kind, id, dir: direction });
     eventTimers.current.push(
@@ -1047,11 +1066,16 @@ function App() {
             {
               '--sky-night': sky.night.toFixed(3),
               '--sky-daylight': sky.daylight.toFixed(3),
+              '--eclipse-dx': `${eclipseGeom?.dx ?? 0}px`,
+              '--eclipse-dy': `${eclipseGeom?.dy ?? 0}px`,
+              '--eclipse-moon-scale': eclipseGeom ? String(eclipseGeom.scale) : '2.2',
             } as React.CSSProperties
           }
         >
           <span className="space-nebula neb-a" aria-hidden="true" />
           <span className="space-nebula neb-b" aria-hidden="true" />
+          <span className="space-swirl" aria-hidden="true" />
+          <span className="space-nebula neb-c" aria-hidden="true" />
           <span className="scene-sun" aria-hidden="true" />
           <span className="scene-mini-planet mp-a" aria-hidden="true" />
           <span className="scene-mini-planet mp-b" aria-hidden="true" />
@@ -1069,6 +1093,9 @@ function App() {
               />
             ))}
           </span>
+          <span className="bg-shooting bg-shoot-a" aria-hidden="true" />
+          <span className="bg-shooting bg-shoot-b" aria-hidden="true" />
+          <span className="bg-shooting bg-shoot-c" aria-hidden="true" />
 
           <div className="scene-notices">
             {updateAvailable && (
@@ -1178,9 +1205,8 @@ function App() {
           )}
           {spaceEvent?.type === 'eclipse' && (
             <span className="eclipse" key={`eclipse-${spaceEvent.id}`} aria-hidden="true">
-              <span className="eclipse-sun" />
+              {/* sem sol/lua duplicados: a coroa aparece em volta da lua que orbita o planeta */}
               <span className="eclipse-corona" />
-              <span className="eclipse-moon" />
             </span>
           )}
           {(spaceEvent?.type === 'meteor' || spaceEvent?.type === 'shooting') && (
@@ -1203,7 +1229,6 @@ function App() {
           )}
 
           <div className="scene-stage">
-            <span className="scene-orbit" aria-hidden="true" />
             <button
               className={`world-button ${!state.hasClicked ? 'is-new' : ''}`}
               onClick={handleGenerate}
@@ -1258,6 +1283,17 @@ function App() {
                     ))}
                   </span>
                 ))}
+              </span>
+              {/* a mesma lua que orbita o planeta (e que sai da órbita no eclipse) */}
+              <span
+                className={`moon-flight${spaceEvent?.type === 'eclipse' ? ' is-eclipsing' : ''}`}
+                aria-hidden="true"
+              >
+                <span className="moon-orbit">
+                  <span className="orbit-moon">
+                    <i className="moon-face" />
+                  </span>
+                </span>
               </span>
             </button>
 

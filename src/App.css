@@ -4270,3 +4270,319 @@
 @keyframes updateSpin { to { transform: rotate(360deg); } }
 .world-scene:has(.update-notice) .scene-badges { top: 66px; }
 .world-scene:has(.update-notice):has(.offline-card) .scene-badges { top: 140px; }
+
+/* ============================================================
+   Cena viva: fundo animado, planetas ao redor em movimento,
+   lua orbitando o planeta e sem "anel" ao redor da Terra
+   ============================================================ */
+
+/* sem aro/anel ao redor do planeta (estágios 4 e 5 e pulso de clique) */
+.planet-stage-4 .world,
+.planet-stage-5 .world {
+  box-shadow:
+    0 14px 0 var(--base),
+    0 26px 38px rgba(38, 84, 128, 0.32);
+}
+.planet.has-pulse .world {
+  box-shadow:
+    0 12px 0 #0a0d34,
+    0 18px 0 var(--base),
+    0 32px 46px rgba(2, 4, 22, 0.65),
+    0 0 24px rgba(255, 211, 110, 0.24),
+    inset 0 0 26px rgba(255, 255, 255, 0.24);
+}
+
+/* campo de estrelas pontilhado deriva bem devagar */
+.world-scene::before {
+  animation: starfieldDrift 70s linear infinite;
+}
+@keyframes starfieldDrift {
+  from { background-position: 0 0, 13px 17px; }
+  to { background-position: 46px 46px, 59px 63px; }
+}
+
+/* redemoinho de cores lento atrás do planeta */
+.space-swirl {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 126%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  opacity: 0.8;
+  filter: blur(46px);
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(111, 240, 192, 0.22) 68deg,
+    transparent 140deg,
+    rgba(141, 123, 255, 0.26) 220deg,
+    transparent 296deg,
+    rgba(255, 170, 110, 0.17) 338deg,
+    transparent 360deg
+  );
+  animation: swirlSpin 64s linear infinite;
+}
+@keyframes swirlSpin {
+  to { rotate: 360deg; }
+}
+
+/* nebulosas com deriva mais visível + terceira nebulosa dourada */
+.neb-a { animation: nebDriftA 30s ease-in-out infinite alternate; }
+.neb-b { animation: nebDriftB 36s ease-in-out infinite alternate; }
+.neb-c {
+  width: 42%;
+  aspect-ratio: 1.3;
+  right: 20%;
+  top: -6%;
+  background: radial-gradient(closest-side, rgba(255, 170, 110, 0.42), transparent);
+  animation: nebDriftC 38s ease-in-out infinite alternate;
+}
+@keyframes nebDriftA {
+  0% { translate: -26px 10px; scale: 0.94; opacity: 0.4; }
+  100% { translate: 30px -20px; scale: 1.12; opacity: 0.68; }
+}
+@keyframes nebDriftB {
+  0% { translate: 24px -12px; scale: 1.06; opacity: 0.42; }
+  100% { translate: -28px 18px; scale: 0.94; opacity: 0.68; }
+}
+@keyframes nebDriftC {
+  0% { translate: -22px 14px; opacity: 0.26; }
+  100% { translate: 26px -12px; opacity: 0.52; }
+}
+
+/* estrelas com ritmos diferentes de cintilação */
+.scene-stars i:nth-child(3n) { animation-duration: 3.4s; }
+.scene-stars i:nth-child(3n + 1) { animation-duration: 4.3s; }
+.scene-stars i:nth-child(5n) { animation-delay: 0.7s; }
+
+/* estrelas cadentes ocasionais no fundo (decorativas) */
+.bg-shooting {
+  position: absolute;
+  z-index: 1;
+  width: 92px;
+  height: 2px;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  rotate: 152deg;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(214, 240, 255, 0.7) 62%, #ffffff 100%);
+  filter: drop-shadow(0 0 4px rgba(180, 225, 255, 0.85));
+}
+.bg-shoot-a { left: 36%; top: 13%; animation: bgShootA 14s linear infinite; animation-delay: 3s; }
+.bg-shoot-b { left: 68%; top: 30%; animation: bgShootB 19s linear infinite; animation-delay: 9s; }
+.bg-shoot-c { left: 22%; top: 52%; animation: bgShootC 23s linear infinite; animation-delay: 15s; }
+@keyframes bgShootA {
+  0%, 90% { opacity: 0; transform: translateX(0); }
+  91% { opacity: 0.85; }
+  97% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateX(170px); }
+}
+@keyframes bgShootB {
+  0%, 91% { opacity: 0; transform: translateX(0); }
+  92% { opacity: 0.7; }
+  98% { opacity: 0.6; }
+  100% { opacity: 0; transform: translateX(190px); }
+}
+@keyframes bgShootC {
+  0%, 92% { opacity: 0; transform: translateX(0); }
+  93% { opacity: 0.65; }
+  99% { opacity: 0.55; }
+  100% { opacity: 0; transform: translateX(160px); }
+}
+
+/* planetas ao redor: flutuação, brilho pulsante e anel balançando */
+.scene-mini-planet.mp-a {
+  animation:
+    miniFloatA 9s ease-in-out infinite alternate,
+    miniGlowA 5.5s ease-in-out infinite alternate;
+}
+.scene-mini-planet.mp-b {
+  animation:
+    miniFloatB 7s ease-in-out infinite alternate-reverse,
+    miniGlowB 4.5s ease-in-out infinite alternate;
+}
+.scene-mini-planet.mp-a::after {
+  animation: miniRingA 8s ease-in-out infinite alternate;
+}
+@keyframes miniFloatA {
+  0% { transform: translate3d(-4px, -5px, 0) rotate(-4deg); }
+  100% { transform: translate3d(7px, 6px, 0) rotate(5deg); }
+}
+@keyframes miniFloatB {
+  0% { transform: translate3d(4px, 5px, 0); }
+  100% { transform: translate3d(-6px, -7px, 0); }
+}
+@keyframes miniGlowA {
+  0% { box-shadow: 0 0 16px rgba(255, 130, 150, 0.3); }
+  100% { box-shadow: 0 0 32px rgba(255, 165, 195, 0.68); }
+}
+@keyframes miniGlowB {
+  0% { box-shadow: 0 0 10px rgba(111, 240, 192, 0.35); }
+  100% { box-shadow: 0 0 24px rgba(111, 240, 192, 0.78); }
+}
+@keyframes miniRingA {
+  0% { rotate: -32deg; scale: 0.96; }
+  100% { rotate: -16deg; scale: 1.04; }
+}
+
+/* ============================================================
+   Lua única: orbita o planeta e é ELA quem faz o eclipse
+   ============================================================ */
+
+/* sol da cena um pouco menor + lua um pouco maior: tamanhos coerentes no eclipse */
+.scene-sun,
+.eclipse { width: clamp(44px, 7.2vh, 66px); }
+.sky-eclipse { animation-name: eclipseDimMoon; }
+@keyframes eclipseDimMoon {
+  0% { opacity: 0; }
+  10% { opacity: 0.1; }
+  24% { opacity: 0.72; }
+  62% { opacity: 0.72; }
+  80% { opacity: 0.12; }
+  100% { opacity: 0; }
+}
+
+/* lua orbitando o planeta (fora do disco, em volta do mundo) */
+.moon-flight {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.moon-orbit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 148%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: moonOrbit 18s linear infinite;
+}
+.orbit-moon {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: clamp(20px, 3.3vh, 30px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  animation: moonCounter 18s linear infinite;
+}
+.moon-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #ffffff 0%, #f1f0fb 36%, #c9cdf0 70%, #8c92cf 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.25),
+    0 0 16px rgba(190, 205, 255, 0.7),
+    inset -5px -5px 8px rgba(70, 74, 140, 0.38);
+}
+.moon-face::before,
+.moon-face::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(116, 122, 186, 0.55);
+}
+.moon-face::before { width: 24%; height: 24%; left: 26%; top: 46%; }
+.moon-face::after { width: 16%; height: 16%; left: 56%; top: 26%; }
+@keyframes moonOrbit {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+@keyframes moonCounter {
+  from { rotate: 0deg; }
+  to { rotate: -360deg; }
+}
+
+/* eclipse: a MESMA lua sai da órbita, para na frente do sol, escurece (coroa em volta) e volta */
+.moon-flight.is-eclipsing {
+  animation: moonFlight 6.6s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+}
+.moon-flight.is-eclipsing .moon-orbit,
+.moon-flight.is-eclipsing .orbit-moon {
+  animation-play-state: paused;
+}
+.moon-flight.is-eclipsing .moon-face {
+  animation: moonEclipseFace 6.6s cubic-bezier(0.45, 0.05, 0.35, 1) forwards;
+}
+@keyframes moonFlight {
+  0% { transform: translate(0, 0); }
+  22% { transform: translate(var(--eclipse-dx, 0px), var(--eclipse-dy, 0px)); }
+  62% { transform: translate(var(--eclipse-dx, 0px), var(--eclipse-dy, 0px)); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes moonEclipseFace {
+  0% {
+    scale: 1;
+    filter: brightness(1) drop-shadow(0 0 0 rgba(255, 240, 200, 0));
+  }
+  12% { filter: brightness(0.82) drop-shadow(0 0 2px rgba(255, 240, 200, 0.2)); }
+  22% {
+    scale: var(--eclipse-moon-scale, 2.2);
+    filter: brightness(0.34) drop-shadow(0 0 12px rgba(255, 240, 200, 0.92));
+  }
+  62% {
+    scale: var(--eclipse-moon-scale, 2.2);
+    filter: brightness(0.34) drop-shadow(0 0 12px rgba(255, 240, 200, 0.92));
+  }
+  86% { filter: brightness(0.85) drop-shadow(0 0 2px rgba(255, 240, 200, 0.2)); }
+  100% {
+    scale: 1;
+    filter: brightness(1) drop-shadow(0 0 0 rgba(255, 240, 200, 0));
+  }
+}
+
+/* janela: o sol do eclipse tem o mesmo tamanho do sol real e a lua parte do lugar dela no céu */
+.win-eclipse-sun {
+  width: 9%;
+  max-width: 46px;
+  min-width: 24px;
+}
+.win-eclipse-moon {
+  width: 9.7%;
+  max-width: 50px;
+  min-width: 26px;
+  animation-name: winEclipseMoonSame;
+  animation-duration: 6.6s;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes winEclipseMoonSame {
+  0% { left: var(--win-moon-x, 40%); top: var(--win-moon-y, 42%); scale: 0.66; opacity: 0; }
+  5% { opacity: 1; }
+  22% { left: var(--eclipse-x, 68%); top: var(--eclipse-y, 27%); scale: 1; opacity: 1; }
+  62% { left: var(--eclipse-x, 68%); top: var(--eclipse-y, 27%); scale: 1; opacity: 1; }
+  84% { left: var(--win-moon-x, 40%); top: var(--win-moon-y, 42%); scale: 0.66; opacity: 1; }
+  100% { left: var(--win-moon-x, 40%); top: var(--win-moon-y, 42%); scale: 0.66; opacity: 0; }
+}
+
+/* reduced-motion: eclipse estático com a mesma lua parada na frente do sol */
+@media (prefers-reduced-motion: reduce) {
+  .moon-flight.is-eclipsing {
+    animation: none !important;
+    transform: translate(var(--eclipse-dx, 0px), var(--eclipse-dy, 0px)) !important;
+  }
+  .moon-flight.is-eclipsing .moon-orbit,
+  .moon-flight.is-eclipsing .orbit-moon {
+    animation: none !important;
+    rotate: 0deg !important;
+  }
+  .moon-flight.is-eclipsing .moon-face {
+    animation: none !important;
+    scale: var(--eclipse-moon-scale, 2.2) !important;
+    filter: brightness(0.34) drop-shadow(0 0 12px rgba(255, 240, 200, 0.92)) !important;
+  }
+  .win-eclipse-moon {
+    animation: none !important;
+    left: var(--eclipse-x, 68%) !important;
+    top: var(--eclipse-y, 27%) !important;
+    scale: 1 !important;
+    opacity: 1 !important;
+  }
+}

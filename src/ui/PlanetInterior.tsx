@@ -390,6 +390,9 @@ export const PlanetInterior = memo(function PlanetInterior({
     '--sky-daylight': sky.daylight.toFixed(3),
     '--eclipse-x': `${eclipseX.toFixed(1)}%`,
     '--eclipse-y': `${eclipseY.toFixed(1)}%`,
+    // posição normal da lua no céu da janela: o eclipse parte daqui (não entra pela borda)
+    '--win-moon-x': `${sky.moonX.toFixed(1)}%`,
+    '--win-moon-y': `${sky.moonY.toFixed(1)}%`,
   } as CSSProperties;
 
   return (
