@@ -1213,7 +1213,6 @@
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #f5c55a, #f0a93c);
-  transition: width 200ms linear;
 }
 .buy-fill.ready { background: linear-gradient(90deg, #6fd08a, #45b06b); }
 .buy-missing {
@@ -3056,10 +3055,14 @@
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #ffe08a, #ffb84d);
-  transition: width 200ms linear;
+  /* sem transition de width: a barra sobe a cada frame (o jogo re-renderiza no rAF) e, quando o
+     jogador gasta, desce NA HORA — antes ela deslizava para baixo por 200ms enquanto a essência
+     já estava subindo, parecendo que "descia sozinha enquanto arrecadava" */
+  transition: background 120ms ease;
 }
 .buy-fill.ready { background: linear-gradient(90deg, #8ff6cf, #3ad6a4); }
 .buy-missing { margin-top: 4px; font-size: 11px; font-weight: 600; color: #a8b4ea; }
+.buy-missing.is-ready { color: #9af8d6; font-weight: 700; }
 .gen-next-ms { margin-top: 4px; font-size: 11px; font-weight: 600; color: #a9b8f2; }
 .gen-unlock { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: #ffd98a; }
 .gen-unlock strong { color: #ffffff; }
@@ -3906,7 +3909,9 @@
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #56b8ff, #6ff0c0);
-  transition: width 200ms linear;
+  /* sem transition de width: sobe suave pelos frames do jogo e, se o jogador gastar essência,
+     volta na hora do gasto (sem deslizar para trás "sozinha") */
+  transition: background 120ms ease;
 }
 .goal-strip.is-ready .goal-bar i { background: linear-gradient(90deg, #ffd36e, #ffb347); }
 .goal-pct {

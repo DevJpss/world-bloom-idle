@@ -2026,6 +2026,7 @@ function App() {
                       }
                       const canBuy = state.essence >= cost;
                       const progress = Math.min(100, (state.essence / cost) * 100);
+                      const barTitle = `Barra de compra: ${Math.floor(progress)}% — ${formatNumber(state.essence)} de essência ÷ custo de ${formatNumber(cost)}. A barra sobe enquanto você junta essência e desce na hora em que você gasta (comprar outro gerador/upgrade reduz a essência; comprar este gerador encarece o próximo em ${Math.round((def.costMultiplier - 1) * 100)}%).`;
                       const costLabel =
                         buyMode === 1
                           ? `Custo: ${formatNumber(cost)}`
@@ -2088,17 +2089,20 @@ function App() {
                               <span className="gen-prod">+{formatRate(each)}/s cada</span>
                               <span className="gen-cost">{costLabel}</span>
                             </span>
-                            <span className="buy-bar" aria-hidden="true">
+                            <span className="buy-bar" role="img" aria-label={barTitle} title={barTitle}>
                               <span
                                 className={`buy-fill ${canBuy ? 'ready' : ''}`}
                                 style={{ width: `${progress}%` }}
                               />
                             </span>
-                            {!canBuy && (
-                              <span className="buy-missing">
-                                Faltam {formatNumber(cost - state.essence)} de essência
-                              </span>
-                            )}
+                            {/* a linha "Faltam X" fica SEMPRE presente (vira "Pode comprar agora" quando dá):
+                                antes ela sumia ao ficar comprável e o card encolhia 18px, empurrando todos os
+                                cards de baixo a cada compra — a lista inteira ficava pulando */}
+                            <span className={`buy-missing${canBuy ? ' is-ready' : ''}`}>
+                              {canBuy
+                                ? 'Pode comprar agora'
+                                : `Faltam ${formatNumber(cost - state.essence)} de essência`}
+                            </span>
                             {nextMs && (
                               <span className="gen-next-ms">
                                 Próximo marco: x{nextMs.multiplier} com {nextMs.threshold} un. (faltam{' '}
