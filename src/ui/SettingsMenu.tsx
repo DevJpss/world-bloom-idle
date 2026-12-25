@@ -16,6 +16,7 @@ export function SettingsMenu({
 }: SettingsMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -23,7 +24,11 @@ export function SettingsMenu({
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        // devolve o foco ao botão que abriu o menu
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('keydown', onKey);
@@ -38,6 +43,7 @@ export function SettingsMenu({
       <button
         type="button"
         className="hud-icon-btn"
+        ref={triggerRef}
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label="Configurações"

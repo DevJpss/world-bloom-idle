@@ -3795,3 +3795,37 @@
 .stats-prod-share { flex: 0 0 48px; text-align: right; color: var(--gold); font-weight: 700; white-space: nowrap; }
 .stats-bar { height: 5px; margin-top: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
 .stats-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #56b8ff, #6ff0c0); }
+
+/* avisos empilhados no topo da cena (offline + recuperação do save) */
+.scene-notices {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(460px, calc(100% - 28px));
+  pointer-events: none;
+}
+.scene-notices > * { pointer-events: auto; }
+.scene-notices .offline-card {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  z-index: auto;
+  width: 100%;
+}
+.offline-card.save-notice {
+  border-color: rgba(255, 211, 110, 0.6);
+  box-shadow: 0 5px 0 rgba(6, 8, 32, 0.6), 0 16px 30px rgba(2, 4, 20, 0.45), inset 4px 0 0 var(--gold);
+}
+.offline-card.save-notice .offline-icon { color: var(--gold); }
+.offline-card.save-notice.is-blocked {
+  border-color: rgba(255, 122, 107, 0.65);
+  box-shadow: 0 5px 0 rgba(6, 8, 32, 0.6), 0 16px 30px rgba(2, 4, 20, 0.45), inset 4px 0 0 var(--coral);
+}
+.offline-card.save-notice.is-blocked .offline-icon { color: var(--coral); }

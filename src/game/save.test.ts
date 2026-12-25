@@ -1,5 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearSave, loadGame, OFFLINE_CAP_SECONDS, saveGame, SAVE_KEY } from './save';
+import {
+  clearSave,
+  loadGame,
+  migrateSaveData,
+  OFFLINE_CAP_SECONDS,
+  saveGame,
+  SAVE_BACKUP_KEY,
+  SAVE_KEY,
+  SAVE_VERSION,
+  type SaveData,
+} from './save';
 import { INITIAL_STATE, recalcDerived } from './logic';
 import type { GameState } from './types';
 
@@ -150,11 +160,175 @@ describe('save/load', () => {
     expect(loaded.state.essence).toBe(0);
   });
 
-  it('save corrompido não quebra o jogo', () => {
+  it('save corrompido sem backup não quebra o jogo e avisa que não recuperou', () => {
     localStorage.setItem(SAVE_KEY, '{oops');
     const result = loadGame();
     expect(result.state.essence).toBe(0);
     expect(result.offline).toBeNull();
+    expect(result.recovered).toBe(false);
+    expect(result.blockedByNewerVersion).toBe(false);
+  });
+
+  it('guarda o save principal anterior como backup e recupera se o principal corromper', () => {
+    const first = recalcDerived(
+      makeState({
+        essence: 100,
+        totalEssence: 100,
+        hasClicked: true,
+        generators: { ...INITIAL_STATE.generators, rain: 2 }, // 0.2/s
+      }),
+    );
+    saveGame(first, 10_000);
+    expect(localStorage.getItem(SAVE_BACKUP_KEY)).toBeNull();
+
+    const second = recalcDerived(
+      makeState({ essence: 500, totalEssence: 500, hasClicked: true, totalClicks: 9 }),
+    );
+    saveGame(second, 20_000);
+    // o backup agora é o primeiro save, ainda válido
+    expect(localStorage.getItem(SAVE_BACKUP_KEY)).toContain('"essence":100');
+
+    localStorage.setItem(SAVE_KEY, '{"version":1,"savedAt":20000,"state":{"ess'); // truncado
+    const loaded = loadGame(21_000);
+    expect(loaded.recovered).toBe(true);
+    expect(loaded.blockedByNewerVersion).toBe(false);
+    expect(loaded.state.totalClicks).toBe(0);
+    expect(loaded.state.generators.rain).toBe(2);
+    // o offline é calculado a partir do savedAt do backup
+    expect(loaded.offline).not.toBeNull();
+    expect(loaded.offline!.seconds).toBeCloseTo(11, 3);
+    expect(loaded.offline!.gained).toBeCloseTo(2.2, 6);
+    expect(loaded.state.essence).toBeCloseTo(102.2, 6);
+  });
+
+  it('um save principal corrompido nunca sobrescreve o backup bom', () => {
+    const first = recalcDerived(makeState({ essence: 100, totalEssence: 100, hasClicked: true }));
+    saveGame(first, 10_000);
+    const second = recalcDerived(makeState({ essence: 200, totalEssence: 200, hasClicked: true }));
+    saveGame(second, 20_000);
+    const goodBackup = localStorage.getItem(SAVE_BACKUP_KEY);
+    expect(goodBackup).toContain('"essence":100');
+
+    localStorage.setItem(SAVE_KEY, '{corrompido');
+    // autosave depois de recuperar: grava o principal de novo, mas mantém o backup bom
+    saveGame(first, 30_000);
+    expect(localStorage.getItem(SAVE_BACKUP_KEY)).toBe(goodBackup);
+    expect(JSON.parse(localStorage.getItem(SAVE_KEY)!).state.essence).toBe(100);
+
+    // e o principal reparado volta a ser rotacionado normalmente no próximo save
+    saveGame(second, 40_000);
+    expect(localStorage.getItem(SAVE_BACKUP_KEY)).toContain('"essence":100');
+    localStorage.setItem(SAVE_KEY, '"não é um save"');
+    const loaded = loadGame(40_000);
+    expect(loaded.recovered).toBe(true);
+    expect(loaded.state.essence).toBe(100);
+  });
+
+  it('save de uma versão mais nova é recusado (não carrega pela metade nem deixa sobrescrever)', () => {
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: SAVE_VERSION + 1,
+        savedAt: 100,
+        state: { essence: 999, totalEssence: 999, hasClicked: true },
+      }),
+    );
+    const result = loadGame(200_000);
+    expect(result.state.essence).toBe(0);
+    expect(result.blockedByNewerVersion).toBe(true);
+    expect(result.recovered).toBe(false);
+    expect(result.offline).toBeNull();
+  });
+
+  it('save principal de versão mais nova bloqueia mesmo se houver backup antigo', () => {
+    saveGame(recalcDerived(makeState({ essence: 77, totalEssence: 77, hasClicked: true })), 1000);
+    saveGame(recalcDerived(makeState({ essence: 88, totalEssence: 88, hasClicked: true })), 2000);
+    expect(localStorage.getItem(SAVE_BACKUP_KEY)).toContain('"essence":77');
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: SAVE_VERSION + 1, savedAt: 3000, state: {} }));
+    const result = loadGame(10_000);
+    expect(result.state.essence).toBe(0);
+    expect(result.blockedByNewerVersion).toBe(true);
+    expect(result.recovered).toBe(false);
+  });
+
+  it('backup de versão mais nova também bloqueia o jogo', () => {
+    localStorage.setItem(SAVE_KEY, '{quebrado');
+    localStorage.setItem(
+      SAVE_BACKUP_KEY,
+      JSON.stringify({ version: SAVE_VERSION + 1, savedAt: 100, state: { essence: 999 } }),
+    );
+    const result = loadGame(10_000);
+    expect(result.state.essence).toBe(0);
+    expect(result.blockedByNewerVersion).toBe(true);
+    expect(result.recovered).toBe(false);
+  });
+
+  it('save antigo sem campo version carrega como v1', () => {
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({ savedAt: 100, state: { essence: 42, totalEssence: 50, hasClicked: true } }),
+    );
+    const result = loadGame(2000);
+    expect(result.recovered).toBe(false);
+    expect(result.blockedByNewerVersion).toBe(false);
+    expect(result.state.essence).toBe(42);
+  });
+
+  it('migrateSaveData encadeia migrações e recusa caminho faltando ou versão mais nova', () => {
+    const raw: SaveData = {
+      version: 1,
+      savedAt: 100,
+      state: {
+        essence: 10,
+        totalEssence: 10,
+        lifetimeEssence: 10,
+        hasClicked: true,
+        totalClicks: 0,
+        playTimeSeconds: 0,
+        runTimeSeconds: 0,
+        eventsSeen: 0,
+        lightSeeds: 0,
+        prestigeCount: 0,
+        generators: { ...INITIAL_STATE.generators },
+        upgrades: { ...INITIAL_STATE.upgrades },
+        achievements: { ...INITIAL_STATE.achievements },
+      },
+    };
+    const migrations = {
+      1: (d: SaveData) => ({
+        ...d,
+        state: { ...d.state, lightSeeds: d.state.lightSeeds + 1 },
+      }),
+      2: (d: SaveData) => ({
+        ...d,
+        state: { ...d.state, eventsSeen: 5 },
+      }),
+    };
+    const migrated = migrateSaveData(raw, 3, migrations);
+    expect(migrated).not.toBeNull();
+    expect(migrated!.version).toBe(3);
+    expect(migrated!.state.lightSeeds).toBe(1);
+    expect(migrated!.state.eventsSeen).toBe(5);
+
+    // não muda o objeto original
+    expect(raw.version).toBe(1);
+    expect(raw.state.lightSeeds).toBe(0);
+
+    // falta a migração 2 → 3
+    expect(migrateSaveData(raw, 3, { 1: migrations[1] })).toBeNull();
+    // nunca rebaixa um save mais novo
+    expect(migrateSaveData({ ...raw, version: 3 }, 2, migrations)).toBeNull();
+    // sem migrações e já na versão alvo: devolve igual
+    expect(migrateSaveData(raw, 1, {} )).toEqual(raw);
+  });
+
+  it('clearSave apaga o save principal e o backup', () => {
+    saveGame(makeState({ essence: 5 }), 123);
+    saveGame(makeState({ essence: 6 }), 124);
+    expect(localStorage.getItem(SAVE_BACKUP_KEY)).not.toBeNull();
+    clearSave();
+    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
+    expect(localStorage.getItem(SAVE_BACKUP_KEY)).toBeNull();
   });
 
   it('save antigo (sem hasClicked) com progresso não repete o tutorial', () => {
@@ -173,11 +347,5 @@ describe('save/load', () => {
     );
     const result = loadGame(100 + 5000);
     expect(result.state.hasClicked).toBe(true);
-  });
-
-  it('clearSave apaga o save', () => {
-    saveGame(makeState({ essence: 5 }), 123);
-    clearSave();
-    expect(localStorage.getItem(SAVE_KEY)).toBeNull();
   });
 });

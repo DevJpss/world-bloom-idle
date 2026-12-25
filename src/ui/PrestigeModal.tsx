@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Icon } from './icons';
+import { useModalFocus } from './useModalFocus';
 
 type PrestigeModalProps = {
   gain: number;
@@ -9,6 +10,9 @@ type PrestigeModalProps = {
 };
 
 export function PrestigeModal({ gain, currentSeeds, onConfirm, onClose }: PrestigeModalProps) {
+  // foco começa em “Agora não” (ação segura) e fica preso no modal até fechar
+  const dialogRef = useModalFocus<HTMLDivElement>();
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -25,6 +29,8 @@ export function PrestigeModal({ gain, currentSeeds, onConfirm, onClose }: Presti
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <div
         className="prestige-modal"
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="prestige-title"
@@ -51,7 +57,7 @@ export function PrestigeModal({ gain, currentSeeds, onConfirm, onClose }: Presti
           {bonusNow}% ({newTotal} {newTotal === 1 ? 'semente' : 'sementes'}).
         </p>
         <div className="prestige-actions">
-          <button type="button" className="btn-ghost" onClick={onClose}>
+          <button type="button" className="btn-ghost" onClick={onClose} data-autofocus>
             Agora não
           </button>
           <button type="button" className="btn-primary" onClick={onConfirm}>

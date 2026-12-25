@@ -31,7 +31,7 @@ src/
     types.ts          # tipos do estado e das definições
     logic.ts          # geradores, upgrades, custos, tick, estágios, ferramentas dev
     save.ts           # localStorage, save/load, progresso offline (100% até 8h)
-    *.test.ts         # testes (67)
+    *.test.ts         # testes (79)
   ui/
     icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
@@ -44,6 +44,8 @@ src/
     SettingsMenu.tsx  # menu de configurações (números abreviados/completos, sons)
     StatsModal.tsx    # tela de estatísticas do mundo (botão de gráfico no HUD)
     PrestigeModal.tsx # modal de "Renascer o mundo" (prestígio)
+    modalFocus.ts     # próximo índice de foco ao Tab/Shift+Tab dentro de um modal (+ teste)
+    useModalFocus.ts  # prende o foco no modal, foca ao abrir e devolve o foco ao fechar
     DevPanel.tsx      # painel de ferramentas de teste (F2)
   App.tsx             # HUD, cena, loja, eventos espaciais, orbes de essência, save automático
   App.css             # estilos (tela cheia, sem scroll de página; tema v3 no fim do arquivo)
@@ -83,9 +85,9 @@ src/
   - Meteoros e chuva de estrelas também cruzam o céu da janela.
 - **Acessibilidade de movimento**: com `prefers-reduced-motion: reduce`, animações decorativas param, mas eventos e avisos (meteoro, eclipse, toasts, números de clique) continuam visíveis de forma estática enquanto duram.
 - **Configurações** (engrenagem no HUD): liga/desliga **números abreviados** no contador (desligado mostra todos os dígitos, ex. `11.800.000`) e os **sons**. Preferências em `world-bloom-idle:settings` e `world-bloom-idle:muted`.
-- **Estatísticas** (botão de gráfico no HUD, ao lado da engrenagem): modal com resumo (essência, produção/s, ganho por clique base/Pulso, tempo da run, tempo total, cliques, eventos cósmicos), legado (total da run, vitalício, sementes, renascimentos, próximo Renascer, bônus global, Pulso), **produção por gerador** (quantidade, +/s e % de participação com barra, incluindo buffs) e progresso (era, conquistas x/20, upgrades x/4, geradores totais, buff ativo). Tempo e eventos são persistidos no save.
+- **Estatísticas** (botão de gráfico no HUD, ao lado da engrenagem): modal com resumo (essência, produção/s, ganho por clique base/Pulso, tempo da run, tempo total, cliques, eventos cósmicos), legado (total da run, vitalício, sementes, renascimentos, próximo Renascer, bônus global, Pulso), **produção por gerador** (quantidade, +/s e % de participação com barra, incluindo buffs) e progresso (era, conquistas x/20, upgrades x/4, geradores totais, buff ativo). Tempo e eventos são persistidos no save. O modal prende o foco do teclado (Tab/Shift+Tab circulam só pelos controles dele), foca o botão de fechar ao abrir e devolve o foco ao botão de estatísticas ao fechar (Esc ou clique fora); o modal de Renascer começa em “Agora não” pelo mesmo motivo.
 - **Offline**: 100% da produção por até 8h; aviso de boas-vindas com o ganho.
-- **Save**: automático a cada 5s, ao esconder a aba e ao sair. Chave `world-bloom-idle:save:v1`.
+- **Save**: automático a cada 5s, ao esconder a aba e ao sair. Chaves `world-bloom-idle:save:v1` (principal) e `world-bloom-idle:save:v1:bak` (backup automático do save principal anterior válido). Se o principal corromper, o jogo carrega o backup (com o offline calculado pelo horário dele) e mostra o aviso “Backup recuperado”; o autosave seguinte repara o principal sem tocar no backup bom. Saves com `version` maior que a do jogo são recusados e **não** são sobrescritos (aviso “Save de uma versão mais nova”, autosave pausado até um reset explícito). O campo `version` é gravado desde a v1 e `migrateSaveData` encadeia migrações futuras.
 
 ## Ferramentas de desenvolvimento
 
@@ -109,6 +111,19 @@ src/
 - O painel dev aparece só em `npm run dev` ou com `?dev=1` na URL; para amigos, compartilhe o link sem `?dev=1`.
 - O save fica no `localStorage` do navegador de quem joga (cada domínio tem seu próprio save).
 - Alternativa temporária sem conta: `npm run preview -- --host 127.0.0.1 --port 4173` + um túnel (ex.: `npx cloudflared tunnel --url http://127.0.0.1:4173`) enquanto o PC estiver ligado.
+- No itch.io, o build precisa de `index.html` na raiz do zip (já está) e caminhos relativos (já está, via `base: './'`). Se o jogo usa arte/IA generativa, marque a seção de divulgação de IA na página; sem isso, a página pode ser removida.
+
+## Skills de gamedev (o que adotamos e o que não)
+
+Parte das disciplinas de `awesome-gamedev-agent-skills` (as que não dependem de engine) foi lida e aplicada ao projeto:
+
+- **save-systems** → backup rotativo + recusa de save mais novo + `migrateSaveData` (ver acima).
+- **game-ui-ux** → foco preso/devolvido nos modais (`useModalFocus`), Escape fecha, `aria-modal`, rótulos em botões de ícone.
+- **game-feel** → tap ring, quique do planeta, números flutuantes, Pulso, sons e fallback estático em `prefers-reduced-motion`; flashes são de entrada única (sem piscar em série).
+- **web-game-playtest** → roteiro antes → ação → depois com estado + screenshot, checando console e `scroll == viewport` (feito no browser automatizado a cada entrega).
+- **itch-publish** → `base: './'`, `index.html` na raiz do zip, divulgação de IA.
+
+Não usamos Phaser/Godot/Unity/three.js/MCPs 3D do pacote: o jogo é React + SVG/CSS e trocar de engine não traria ganho.
 
 ## Direção de arte (v3 — "Cosmic Pop")
 

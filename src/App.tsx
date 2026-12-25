@@ -209,6 +209,12 @@ function App() {
   const [boot] = useState<LoadResult>(() => loadGame());
   const [state, setState] = useState<GameState>(boot.state);
   const [offline, setOffline] = useState<OfflineReport | null>(boot.offline);
+  // avisos de recuperação do save: backup usado ou save de versão mais nova bloqueado
+  const [saveNotice, setSaveNotice] = useState<'recovered' | 'blocked' | null>(
+    boot.blockedByNewerVersion ? 'blocked' : boot.recovered ? 'recovered' : null,
+  );
+  // bloqueado: não salva por cima de um save de versão mais nova (até um reset explícito)
+  const [saveBlocked, setSaveBlocked] = useState(boot.blockedByNewerVersion);
   const [floaters, setFloaters] = useState<FloatingText[]>([]);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [shopTab, setShopTab] = useState<ShopTab>('generators');
@@ -287,6 +293,7 @@ function App() {
   // foi escondida é preservado (sem atualizar savedAt), para que ao voltar o loop
   // credite o tempo parado e, se a aba for fechada, o load credite o offline.
   useEffect(() => {
+    if (saveBlocked) return;
     const persist = () => saveGame(stateRef.current);
     const persistIfVisible = () => {
       if (document.visibilityState !== 'hidden') persist();
@@ -303,7 +310,7 @@ function App() {
       document.removeEventListener('visibilitychange', onVisibility);
       persistIfVisible();
     };
-  }, []);
+  }, [saveBlocked]);
 
   // Som: sincroniza mudo e persiste a preferência
   useEffect(() => {
@@ -491,6 +498,8 @@ function App() {
   const handleReset = () => {
     if (!window.confirm('Apagar todo o progresso e recomeçar o mundo do zero?')) return;
     clearSave();
+    setSaveBlocked(false);
+    setSaveNotice(null);
     const fresh = INITIAL_STATE;
     stateRef.current = fresh;
     setState(fresh);
@@ -713,26 +722,56 @@ function App() {
             ))}
           </span>
 
-          {offline && (
-            <div className="offline-card" role="status">
-              <span className="offline-icon" aria-hidden="true"><Icon name="moon" size={24} /></span>
-              <div className="offline-text">
-                <strong>Bem-vindo de volta!</strong>
-                <p>
-                  O mundo floresceu por {formatDuration(offline.seconds)}
-                  {offline.capped ? ' (limite offline de 8h atingido)' : ''} e gerou{' '}
-                  <strong>+{formatNumber(offline.gained)}</strong> essência.
-                </p>
+          <div className="scene-notices">
+            {offline && (
+              <div className="offline-card" role="status">
+                <span className="offline-icon" aria-hidden="true"><Icon name="moon" size={24} /></span>
+                <div className="offline-text">
+                  <strong>Bem-vindo de volta!</strong>
+                  <p>
+                    O mundo floresceu por {formatDuration(offline.seconds)}
+                    {offline.capped ? ' (limite offline de 8h atingido)' : ''} e gerou{' '}
+                    <strong>+{formatNumber(offline.gained)}</strong> essência.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="offline-close"
+                  onClick={() => setOffline(null)}
+                  aria-label="Fechar aviso de progresso offline"
+                >
+                  ×
+                </button>
               </div>
-              <button
-                className="offline-close"
-                onClick={() => setOffline(null)}
-                aria-label="Fechar aviso de progresso offline"
+            )}
+
+            {saveNotice && (
+              <div
+                className={`offline-card save-notice${saveNotice === 'blocked' ? ' is-blocked' : ''}`}
+                role={saveNotice === 'blocked' ? 'alert' : 'status'}
               >
-                ×
-              </button>
-            </div>
-          )}
+                <span className="offline-icon" aria-hidden="true">
+                  <Icon name={saveNotice === 'blocked' ? 'moon' : 'sparkle'} size={24} />
+                </span>
+                <div className="offline-text">
+                  <strong>{saveNotice === 'blocked' ? 'Save de uma versão mais nova' : 'Backup recuperado'}</strong>
+                  <p>
+                    {saveNotice === 'blocked'
+                      ? 'Este save foi criado por uma versão mais nova do jogo. Nada foi carregado nem sobrescrito — abra o jogo atualizado para continuar de onde parou.'
+                      : 'O save principal estava corrompido. Recuperamos o backup automático mais recente e seu progresso foi preservado.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="offline-close"
+                  onClick={() => setSaveNotice(null)}
+                  aria-label="Fechar aviso do save"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+          </div>
 
           {stageUp && (
             <div className="stage-toast" key={stageUp.key} role="status">

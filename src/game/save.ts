@@ -2,6 +2,8 @@ import { ACHIEVEMENT_IDS, applyAchievements, INITIAL_STATE, recalcDerived } from
 import type { AchievementId, GameState, GeneratorId, UpgradeId } from './types';
 
 export const SAVE_KEY = 'world-bloom-idle:save:v1';
+// Cópia do último save principal válido: se o principal corromper, o jogo recupera daqui.
+export const SAVE_BACKUP_KEY = `${SAVE_KEY}:bak`;
 export const SAVE_VERSION = 1;
 export const AUTOSAVE_INTERVAL_MS = 5000;
 export const OFFLINE_EFFICIENCY = 1; // 100% da produção enquanto o jogo está fechado
@@ -25,7 +27,7 @@ type PersistentState = Pick<
   | 'achievements'
 >;
 
-type SaveData = {
+export type SaveData = {
   version: number;
   savedAt: number;
   state: PersistentState;
@@ -40,7 +42,25 @@ export type OfflineReport = {
 export type LoadResult = {
   state: GameState;
   offline: OfflineReport | null;
+  /** true quando o save principal estava corrompido e o backup automático foi usado. */
+  recovered: boolean;
+  /** true quando existe um save de versão mais nova; o jogo não carrega nem sobrescreve. */
+  blockedByNewerVersion: boolean;
 };
+
+/**
+ * Migrações de save entram aqui ao subir `SAVE_VERSION`:
+ * a chave é a versão de origem e a função devolve o save no formato da versão seguinte.
+ * Ex.: `SAVE_MIGRATIONS[1] = (data) => ({ ...data, state: { ...data.state, novoCampo: 0 } })`.
+ */
+export type SaveMigration = (data: SaveData) => SaveData;
+export const SAVE_MIGRATIONS: Record<number, SaveMigration> = {};
+
+type ParsedSave =
+  | { kind: 'empty' }
+  | { kind: 'invalid' }
+  | { kind: 'newer' }
+  | { kind: 'ok'; data: SaveData; state: GameState };
 
 function toNonNegativeNumber(value: unknown, fallback = 0): number {
   const n = typeof value === 'number' ? value : Number(value);
@@ -74,37 +94,123 @@ function sanitizeAchievements(raw: unknown): GameState['achievements'] {
   return result;
 }
 
-export function loadGame(now: number = Date.now()): LoadResult {
+function parseState(raw: unknown): GameState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const saved = raw as Partial<PersistentState>;
+  const totalEssence = toNonNegativeNumber(saved.totalEssence);
+  const lifetimeEssence = Math.max(toNonNegativeNumber(saved.lifetimeEssence), totalEssence);
+  return recalcDerived({
+    ...INITIAL_STATE,
+    essence: toNonNegativeNumber(saved.essence),
+    totalEssence,
+    lifetimeEssence,
+    // saves antigos (sem o campo) já têm progresso, então não repetem o tutorial
+    hasClicked: saved.hasClicked === true || totalEssence > 0,
+    totalClicks: Math.floor(toNonNegativeNumber(saved.totalClicks)),
+    playTimeSeconds: toNonNegativeNumber(saved.playTimeSeconds),
+    runTimeSeconds: toNonNegativeNumber(saved.runTimeSeconds),
+    eventsSeen: Math.floor(toNonNegativeNumber(saved.eventsSeen)),
+    lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
+    prestigeCount: Math.floor(toNonNegativeNumber(saved.prestigeCount)),
+    generators: sanitizeGenerators(saved.generators),
+    upgrades: sanitizeUpgrades(saved.upgrades),
+    achievements: sanitizeAchievements(saved.achievements),
+  });
+}
+
+function parseSave(raw: string | null): ParsedSave {
+  if (raw == null) return { kind: 'empty' };
+
+  let data: Partial<SaveData>;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return { state: INITIAL_STATE, offline: null };
+    data = JSON.parse(raw) as Partial<SaveData>;
+  } catch {
+    return { kind: 'invalid' };
+  }
+  if (!data || typeof data !== 'object') return { kind: 'invalid' };
 
-    const data = JSON.parse(raw) as Partial<SaveData>;
-    const saved = data?.state;
-    if (!saved || typeof saved !== 'object') return { state: INITIAL_STATE, offline: null };
+  // saves sem o campo `version` são da primeira versão do formato
+  const rawVersion = data.version === undefined ? 1 : Number(data.version);
+  if (!Number.isInteger(rawVersion) || rawVersion < 1) return { kind: 'invalid' };
+  if (rawVersion > SAVE_VERSION) return { kind: 'newer' };
 
-    const totalEssence = toNonNegativeNumber(saved.totalEssence);
-    const lifetimeEssence = Math.max(toNonNegativeNumber(saved.lifetimeEssence), totalEssence);
-    const state: GameState = recalcDerived({
-      ...INITIAL_STATE,
-      essence: toNonNegativeNumber(saved.essence),
-      totalEssence,
-      lifetimeEssence,
-      // saves antigos (sem o campo) já têm progresso, então não repetem o tutorial
-      hasClicked: saved.hasClicked === true || totalEssence > 0,
-      totalClicks: Math.floor(toNonNegativeNumber(saved.totalClicks)),
-      playTimeSeconds: toNonNegativeNumber(saved.playTimeSeconds),
-      runTimeSeconds: toNonNegativeNumber(saved.runTimeSeconds),
-      eventsSeen: Math.floor(toNonNegativeNumber(saved.eventsSeen)),
-      lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
-      prestigeCount: Math.floor(toNonNegativeNumber(saved.prestigeCount)),
-      generators: sanitizeGenerators(saved.generators),
-      upgrades: sanitizeUpgrades(saved.upgrades),
-      achievements: sanitizeAchievements(saved.achievements),
-    });
+  const migrated = migrateSaveData({
+    version: rawVersion,
+    savedAt: toNonNegativeNumber(data.savedAt, 0),
+    state: data.state as PersistentState,
+  });
+  if (!migrated) return { kind: 'invalid' };
 
+  const state = parseState(migrated.state);
+  if (!state) return { kind: 'invalid' };
+  return { kind: 'ok', data: migrated, state };
+}
+
+/**
+ * Encadeia as migrações de `version` até `targetVersion` (padrão: `SAVE_VERSION`).
+ * Devolve `null` se faltar alguma migração no caminho. Nunca rebaixa um save mais novo.
+ */
+export function migrateSaveData(
+  data: SaveData,
+  targetVersion: number = SAVE_VERSION,
+  migrations: Record<number, SaveMigration> = SAVE_MIGRATIONS,
+): SaveData | null {
+  const start = Number(data.version);
+  if (!Number.isInteger(start) || start < 1 || start > targetVersion) return null;
+
+  let current = data;
+  let version = start;
+  while (version < targetVersion) {
+    const migrate = migrations[version];
+    if (!migrate) return null;
+    current = { ...migrate(current), version: version + 1 };
+    version += 1;
+  }
+  return { ...current, version: targetVersion };
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function loadGame(now: number = Date.now()): LoadResult {
+  const initial = (blockedByNewerVersion: boolean): LoadResult => ({
+    state: INITIAL_STATE,
+    offline: null,
+    recovered: false,
+    blockedByNewerVersion,
+  });
+
+  try {
+    const primary = parseSave(readStorage(SAVE_KEY));
+    let loaded: ParsedSave | null = null;
+    let recovered = false;
+    let blockedByNewerVersion = false;
+
+    if (primary.kind === 'ok') {
+      loaded = primary;
+    } else if (primary.kind === 'newer') {
+      // não carrega nem deixa o autosave sobrescrever um save de versão mais nova
+      return initial(true);
+    } else {
+      const backup = parseSave(readStorage(SAVE_BACKUP_KEY));
+      if (backup.kind === 'ok') {
+        loaded = backup;
+        recovered = true;
+      } else if (backup.kind === 'newer') {
+        blockedByNewerVersion = true;
+      }
+    }
+
+    if (!loaded) return initial(blockedByNewerVersion);
+
+    const state: GameState = { ...loaded.state };
     let offline: OfflineReport | null = null;
-    const savedAt = toNonNegativeNumber(data.savedAt, 0);
+    const savedAt = loaded.data.savedAt;
     if (savedAt > 0 && state.essencePerSecond > 0) {
       const elapsedSeconds = Math.max(0, (now - savedAt) / 1000);
       const effectiveSeconds = Math.min(elapsedSeconds, OFFLINE_CAP_SECONDS);
@@ -121,16 +227,21 @@ export function loadGame(now: number = Date.now()): LoadResult {
       }
     }
 
-    return { state: applyAchievements(state), offline };
+    return {
+      state: applyAchievements(state),
+      offline,
+      recovered,
+      blockedByNewerVersion: false,
+    };
   } catch {
-    // save corrompido ou storage indisponível: começa do zero sem quebrar o jogo
-    return { state: INITIAL_STATE, offline: null };
+    // storage indisponível: começa do zero sem quebrar o jogo
+    return initial(false);
   }
 }
 
 export function saveGame(state: GameState, now: number = Date.now()): void {
   try {
-    const data: SaveData = {
+    const raw = JSON.stringify({
       version: SAVE_VERSION,
       savedAt: now,
       state: {
@@ -147,9 +258,16 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
         generators: state.generators,
         upgrades: state.upgrades,
         achievements: state.achievements,
-      },
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      } satisfies PersistentState,
+    } satisfies SaveData);
+
+    // Antes de sobrescrever, guarda o save principal atual como backup — mas só se ele
+    // ainda for válido (um principal corrompido nunca deve apagar o último backup bom).
+    const previous = readStorage(SAVE_KEY);
+    if (previous != null && parseSave(previous).kind === 'ok') {
+      localStorage.setItem(SAVE_BACKUP_KEY, previous);
+    }
+    localStorage.setItem(SAVE_KEY, raw);
   } catch {
     // storage cheio/bloqueado: não interrompe o jogo
   }
@@ -158,6 +276,7 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
 export function clearSave(): void {
   try {
     localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(SAVE_BACKUP_KEY);
   } catch {
     // ignora
   }

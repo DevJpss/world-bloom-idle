@@ -18,6 +18,7 @@ import {
 } from '../game/logic';
 import type { GameState, GeneratorId } from '../game/types';
 import { Icon, type IconName } from './icons';
+import { useModalFocus } from './useModalFocus';
 
 type StatsModalProps = {
   state: GameState;
@@ -46,6 +47,9 @@ function Row({ label, children, hint }: { label: string; children: ReactNode; hi
 }
 
 export function StatsModal({ state, onClose }: StatsModalProps) {
+  // prende o Tab no modal, foca o botão de fechar ao abrir e devolve o foco ao fechar
+  const dialogRef = useModalFocus<HTMLDivElement>();
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -71,6 +75,8 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <div
         className="stats-modal"
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="stats-title"
@@ -92,7 +98,7 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
             className="stats-close"
             onClick={onClose}
             aria-label="Fechar estatísticas"
-            autoFocus
+            data-autofocus
           >
             ×
           </button>

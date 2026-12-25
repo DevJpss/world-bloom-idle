@@ -15,7 +15,9 @@ mate o processo da porta 5173 e suba o dev server de novo.
 ## Regras de arquitetura
 
 - `src/game/` é **lógica pura** (sem React/DOM). Tudo que for regra de jogo mora aqui e ganha teste em `*.test.ts`.
-- Persistência: `src/game/save.ts` (chave `world-bloom-idle:save:v1`). Campos derivados (`essencePerClick`, `essencePerSecond`) são recalculados no load; campos persistentes novos precisam entrar em `PersistentState`, `sanitize*` e nos testes. Persistidos recentemente: `playTimeSeconds`, `runTimeSeconds`, `eventsSeen` (além de lightSeeds/prestigeCount/achievements). **Transitórios (não vão para o save):** `clickCombo`/`clickComboTime` (Pulso) e `buffKind`/`buffMult`/`buffTime` (buff de evento cósmico).
+- Persistência: `src/game/save.ts` (chave principal `world-bloom-idle:save:v1` + backup `world-bloom-idle:save:v1:bak`). Campos derivados (`essencePerClick`, `essencePerSecond`) são recalculados no load; campos persistentes novos precisam entrar em `PersistentState`, `sanitize*` e nos testes. Persistidos recentemente: `playTimeSeconds`, `runTimeSeconds`, `eventsSeen` (além de lightSeeds/prestigeCount/achievements). **Transitórios (não vão para o save):** `clickCombo`/`clickComboTime` (Pulso) e `buffKind`/`buffMult`/`buffTime` (buff de evento cósmico).
+- Regras do save (não quebrar): `saveGame` só rotaciona o principal anterior para o backup se ele ainda for válido (um principal corrompido nunca apaga o backup bom); `loadGame` tenta o principal e, se inválido, o backup, devolvendo `{ state, offline, recovered, blockedByNewerVersion }` (offline calculado pelo `savedAt` da fonte usada). Save com `version > SAVE_VERSION` é recusado (`blockedByNewerVersion: true`) e `App.tsx` pausa o autosave até reset explícito. Ao subir `SAVE_VERSION`, adicione a migração em `SAVE_MIGRATIONS[n]` (de v n → n+1, testada via `migrateSaveData`). `clearSave` apaga principal e backup. Avisos de recuperação/bloqueio aparecem em `.scene-notices` (mesmo lugar do card offline).
+- **UI para testar o save sem o autosave atrapalhar:** abra `http://127.0.0.1:4173/favicon.svg` (mesma origem, sem o app rodando), escreva no `localStorage` e só então navegue para `/?dev=1`; dar reload direto no app dispara o `beforeunload` dele, que regrava o save em memória por cima do que você injetou.
 - UI: `src/App.tsx` (HUD, loja, orbes de essência, gatilhos dev) + `src/ui/`.
   - `ui/icons.tsx`: registro `ICONS` (viewBox 48x48, contorno `#3a3056`, stroke 3, fills chapados). `Icon` = HTML; `Sprite` = aninhado em SVG; `FlyingBird` = pássaro com asa animada. Não usar emojis.
   - `ui/planetLayout.ts`: ilhas (blobs), encaixes de plantas (coordenadas SVG 0..200 dentro das ilhas, escala por perspectiva) e rotas de pássaros.
@@ -27,9 +29,10 @@ mate o processo da porta 5173 e suba o dev server de novo.
   - `ui/dayCycle.ts`: ciclo dia/noite (2 min) em funções puras do relógio (`getSkyState`, `getSkyFromPhase`, `SKY_MOMENT_LABELS`) + teste. A fase 0 é amanhecer, 0.25 meio-dia, 0.5 anoitecer, 0.75 meia-noite.
   - `ui/orbPacing.ts`: ritmo dos orbes conforme a produção (+ teste).
   - `ui/sfx.ts`: sons procedurais (Web Audio; sem arquivos). Mudo em `world-bloom-idle:muted`.
-  - `ui/PrestigeModal.tsx`: modal de “Renascer” (prestígio).
-  - `ui/StatsModal.tsx`: tela de estatísticas (aberta pelo botão `chart` no HUD). Usa `getProductionBreakdown`, `getClickValue/getClickGain`, `getActiveBuffLabel`, `getGlobalMultiplier`, tempos e eventos persistidos.
-  - `ui/SettingsMenu.tsx`: engrenagem do HUD (números abreviados/completos, sons); preferências em `world-bloom-idle:settings` e `world-bloom-idle:muted`.
+  - `ui/PrestigeModal.tsx`: modal de “Renascer” (prestígio). Usa `useModalFocus` (foco preso no modal por Tab/Shift+Tab, começa em “Agora não”, devolve o foco ao botão `Renascer` do HUD ao fechar).
+  - `ui/StatsModal.tsx`: tela de estatísticas (aberta pelo botão `chart` no HUD). Usa `getProductionBreakdown`, `getClickValue/getClickGain`, `getActiveBuffLabel`, `getGlobalMultiplier`, tempos e eventos persistidos. Também usa `useModalFocus` (foco preso; começa no botão de fechar).
+  - `ui/modalFocus.ts` + `ui/useModalFocus.ts`: `nextFocusIndex(current, count, shift)` é puro e testado; o hook prende o Tab no `role="dialog"` (com `tabIndex={-1}` e um elemento `data-autofocus`), filtra controles invisíveis/`aria-hidden` e restaura o foco ao abridor no unmount. Todo modal novo deve usar o hook.
+  - `ui/SettingsMenu.tsx`: engrenagem do HUD (números abreviados/completos, sons); preferências em `world-bloom-idle:settings` e `world-bloom-idle:muted`. Escape fecha e devolve o foco ao botão da engrenagem.
   - `icons.tsx` ganhou `chart`, `workshop` (bigorna) e `temple`; `GENERATOR_ICONS`/`ACHIEVEMENT_ICONS` no App mapeiam os novos ids.
 - Mapeamento id→ícone fica na UI (`GENERATOR_ICONS`, `UPGRADE_ICONS`, `ACHIEVEMENT_ICONS`); a lógica não conhece ícones.
 - Progressão: 5 eras (`STAGE_THRESHOLDS` = [0, 30, 200, 1000, 5000]); 7 geradores (`rain`, `seed`, `tree`, `bird`, `village`, `workshop`, `temple`), todos com `minStage` (a linhagem civilização Cabana → Oficina → Templo usa `minStage: 4`/Mundo Vivo); 20 conquistas (+1% cada, incluindo `first_workshop`/`first_temple`); prestígio a partir de 5.000 (`lightSeeds`, +5% cada; `getPrestigeGain = floor(sqrt(total/500))` → 3 sementes no primeiro Renascer; zera `runTimeSeconds`/Pulso/buff, mantém `playTimeSeconds`/`eventsSeen`).
@@ -56,5 +59,5 @@ mate o processo da porta 5173 e suba o dev server de novo.
 1. Regra nova → `src/game/` + teste.
 2. UI nova → `App.tsx`/`ui/` + CSS.
 3. `npm run check` + `npm run build`.
-4. Validar no browser (screenshot; conferir `scrollWidth/Height == innerWidth/Height`).
+4. Validar no browser (screenshot; conferir `scrollWidth/Height == innerWidth/Height`), com antes → ação → depois: para modais, focar o abridor, abrir, disparar `keydown` de Tab/Shift+Tab no `document.activeElement` e conferir que o foco não sai do diálogo; Escape deve fechar e devolver o foco ao abridor. Para save, injetar pela página `favicon.svg` da mesma origem (ver acima) e nunca no save real do usuário na aba 5173.
 5. Deixar o jogo rodando em `http://127.0.0.1:5173/` e a aba aberta/recarregada.
