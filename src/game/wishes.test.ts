@@ -3,10 +3,14 @@ import {
   collectWish,
   getNextWishDelay,
   getWishFrenzyMult,
+  getWishGapFactor,
+  getWishLifetimeMs,
   getWishPower,
   getWishSeedReward,
   getWishWindfallSeconds,
   pickWishKind,
+  WISH_COMPASS_GAP_PER_LEVEL,
+  WISH_COMPASS_LIFE_PER_LEVEL,
   WISH_FRENZY_BASE_MULT,
   WISH_FRENZY_SECONDS,
   WISH_GAP_MAX_MS,
@@ -228,5 +232,32 @@ describe('Orbes de Desejo (wishes)', () => {
 
     const hundred = collectWish({ ...base, wishesCaught: 99 }, 'frenzy');
     expect(hundred.state.achievements.wishes_100).toBe(true);
+  });
+});
+
+describe('Bússola dos Desejos (relíquia wish_compass)', () => {
+  it('acelera o intervalo entre orbes (-8% por nível) e estende a vida do orbe na cena (+2s por nível)', () => {
+    const lv2 = { ...emptySeedUpgrades(), wish_compass: 2 };
+    const lv4 = { ...emptySeedUpgrades(), wish_compass: 4 };
+    const lv9 = { ...emptySeedUpgrades(), wish_compass: 9 }; // limitado ao máximo (4)
+    expect(WISH_COMPASS_GAP_PER_LEVEL).toBe(0.08);
+    expect(WISH_COMPASS_LIFE_PER_LEVEL).toBe(2_000);
+    expect(getWishGapFactor()).toBe(1);
+    expect(getWishGapFactor(lv2)).toBeCloseTo(0.84, 10);
+    expect(getWishGapFactor(lv4)).toBeCloseTo(0.68, 10);
+    expect(getWishGapFactor(lv9)).toBeCloseTo(0.68, 10);
+    expect(getWishLifetimeMs()).toBe(WISH_LIFETIME_MS);
+    expect(getWishLifetimeMs(lv2)).toBe(WISH_LIFETIME_MS + 4_000);
+    expect(getWishLifetimeMs(lv4)).toBe(WISH_LIFETIME_MS + 8_000);
+    expect(getWishLifetimeMs(lv9)).toBe(WISH_LIFETIME_MS + 8_000);
+    // sem a relíquia o intervalo base é o mesmo de antes
+    expect(getNextWishDelay(0)).toBe(WISH_GAP_MIN_MS);
+    expect(getNextWishDelay(0.5)).toBe(140_000);
+    expect(getNextWishDelay(1)).toBe(WISH_GAP_MAX_MS);
+    // com a Bússola no nível 4: ×0,68 (95s → ~64,6s; 140s → 95,2s; 185s → 125,8s)
+    expect(getNextWishDelay(0, lv4)).toBe(Math.round(95_000 * 0.68));
+    expect(getNextWishDelay(0.5, lv4)).toBe(95_200);
+    expect(getNextWishDelay(1, lv4)).toBe(Math.round(185_000 * 0.68));
+    expect(getNextWishDelay(0.5, lv2)).toBe(Math.round(140_000 * 0.84));
   });
 });

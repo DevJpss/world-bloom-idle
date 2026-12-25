@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { COSMETICS, type CosmeticDef, type CosmeticId } from '../game/cosmetics';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
+import heroWardrobe from '../assets/art/hero-wardrobe.jpg';
 
 type WardrobeModalProps = {
   /** cosméticos já desbloqueados */
@@ -46,7 +47,9 @@ export function WardrobeModal({ unlockedIds, selected, effective, onSelect, onCl
         aria-labelledby="wardrobe-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="wardrobe-head">
+        <img className="modal-hero" src={heroWardrobe} alt="" aria-hidden="true" draggable={false} />
+
+      <div className="wardrobe-head">
           <span className="wardrobe-orb" aria-hidden="true">
             <Icon name="hanger" size={24} />
           </span>

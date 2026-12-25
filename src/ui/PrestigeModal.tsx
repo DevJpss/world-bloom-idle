@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { formatNumber, getPrestigeCostMultiplier, PRESTIGE_SEED_BONUS } from '../game/logic';
+import heroPrestige from '../assets/art/hero-prestige.jpg';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
 
@@ -60,6 +61,7 @@ export function PrestigeModal({
         aria-labelledby="prestige-title"
         onClick={(e) => e.stopPropagation()}
       >
+        <img className="modal-hero" src={heroPrestige} alt="" aria-hidden="true" draggable={false} />
         <span className="prestige-orb" aria-hidden="true">
           <Icon name="moon" size={44} />
         </span>

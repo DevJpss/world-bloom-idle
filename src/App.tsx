@@ -147,9 +147,9 @@ import {
 import {
   collectWish,
   getNextWishDelay,
+  getWishLifetimeMs,
   pickWishKind,
   WISH_FIRST_DELAY_MS,
-  WISH_LIFETIME_MS,
 } from './game/wishes';
 import { Icon, type IconName } from './ui/icons';
 import { SaveBackupModal } from './ui/SaveBackupModal';
@@ -177,6 +177,7 @@ import {
 } from './ui/planetProgression';
 import { playSfx, setSfxMuted, setSfxVolume } from './ui/sfx';
 import { WardrobeModal } from './ui/WardrobeModal';
+import sceneSky from './assets/art/scene-sky.jpg';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
 const MUTED_KEY = 'world-bloom-idle:muted';
@@ -393,6 +394,9 @@ const GENERATOR_ICONS: Record<GeneratorId, IconName> = {
   quasar: 'quasar',
   nebula: 'nebula',
   infinity: 'infinity',
+  dream: 'dream',
+  starlight: 'starlight',
+  heart: 'heart',
 };
 const TRAIL_ICONS: Record<TrailId, IconName> = {
   global: 'note',
@@ -421,6 +425,9 @@ const TRAIL_ICONS: Record<TrailId, IconName> = {
   gen_quasar: 'quasar',
   gen_nebula: 'nebula',
   gen_infinity: 'infinity',
+  gen_dream: 'dream',
+  gen_starlight: 'starlight',
+  gen_heart: 'heart',
 };
 /** Ícone do card do gerador quando ele está em uma forma de era (senão usa GENERATOR_ICONS). */
 const FORM_ICONS: Record<string, IconName> = {
@@ -507,6 +514,34 @@ const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   nebula_bloom: 'nebula',
   eternal_bloom: 'flower',
   infinity_spark: 'infinity',
+  // Era 9 · Mundo dos Sonhos
+  dream_spinner: 'dream',
+  star_awakening: 'starlight',
+  cosmic_dream: 'planet',
+  heartbeat: 'heart',
+  // Milagres do Jardim (upgrades novos das eras 1 a 9)
+  mist: 'storm',
+  warm_rain: 'drop',
+  seed_song: 'seed',
+  sap: 'sprout',
+  grove: 'tree',
+  forest_touch: 'pointer',
+  bloom: 'flower',
+  golden_flock: 'bird',
+  village_bells: 'hut',
+  masons: 'workshop',
+  choir: 'temple',
+  star_map: 'observatory',
+  youth_spring: 'fountain',
+  twin_portal: 'portal',
+  star_fleet: 'rocket',
+  sky_harvest: 'sparkle',
+  cosmic_hand: 'hand',
+  sky_calendar: 'hourglass',
+  steward_eternal: 'butler',
+  comet_rain: 'comet',
+  dream_hand: 'hand',
+  steward_dream: 'butler',
 };
 
 function App() {
@@ -1316,7 +1351,8 @@ function App() {
       }
       setWishOrb((cur) => (cur && cur.id === id && !cur.collected ? null : cur));
     };
-    wishExpireTimer.current = window.setTimeout(expire, WISH_LIFETIME_MS);
+    // vida do orbe: 12s + 2s por nível da Bússola dos Desejos (o estado mais recente manda)
+    wishExpireTimer.current = window.setTimeout(expire, getWishLifetimeMs(stateRef.current.seedUpgrades));
     return true;
   };
 
@@ -1351,7 +1387,9 @@ function App() {
       wishNextTimer.current = window.setTimeout(() => {
         if (cancelled) return;
         const spawned = spawnWish();
-        schedule(spawned ? getNextWishDelay(Math.random()) : 15_000);
+        schedule(
+          spawned ? getNextWishDelay(Math.random(), stateRef.current.seedUpgrades) : 15_000,
+        );
       }, delay);
     };
     schedule(WISH_FIRST_DELAY_MS);
@@ -1693,6 +1731,9 @@ function App() {
   const ownedQuasar = state.generators.quasar ?? 0;
   const ownedNebula = state.generators.nebula ?? 0;
   const ownedInfinity = state.generators.infinity ?? 0;
+  const ownedDream = state.generators.dream ?? 0;
+  const ownedStarlight = state.generators.starlight ?? 0;
+  const ownedHeart = state.generators.heart ?? 0;
   const hutCount = Math.min(3, ownedVillage);
   const villageTier = getVillageTier(ownedVillage);
   const forestLevel = getForestLevel(ownedTree);
@@ -1834,6 +1875,7 @@ function App() {
             } as React.CSSProperties
           }
         >
+          <img className="scene-art" src={sceneSky} alt="" aria-hidden="true" draggable={false} />
           <span className="space-nebula neb-a" aria-hidden="true" />
           <span className="space-nebula neb-b" aria-hidden="true" />
           <span className="space-swirl" aria-hidden="true" />
@@ -2055,6 +2097,9 @@ function App() {
                   hasQuasar={ownedQuasar > 0}
                   hasNebula={ownedNebula > 0}
                   hasInfinity={ownedInfinity > 0}
+                  hasDream={ownedDream > 0}
+                  hasStarlight={ownedStarlight > 0}
+                  hasHeart={ownedHeart > 0}
                   villageForm={villageForm.form}
                   birdForm={birdForm.form}
                   treeForm={treeForm.form}
@@ -2193,6 +2238,9 @@ function App() {
             hasQuasar={ownedQuasar > 0}
             hasNebula={ownedNebula > 0}
             hasInfinity={ownedInfinity > 0}
+            hasDream={ownedDream > 0}
+            hasStarlight={ownedStarlight > 0}
+            hasHeart={ownedHeart > 0}
             villageForm={villageForm.form}
             workshopForm={workshopForm.form}
             templeForm={templeForm.form}

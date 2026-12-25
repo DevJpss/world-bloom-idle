@@ -46,6 +46,10 @@ type PlanetVisualProps = {
   hasQuasar: boolean;
   hasNebula: boolean;
   hasInfinity: boolean;
+  /** Mundo dos Sonhos (era 9): Nuvem de Sonhos, Estrela Adormecida e Coração do Cosmos ao redor do globo */
+  hasDream: boolean;
+  hasStarlight: boolean;
+  hasHeart: boolean;
   /** formas das eras no globo: vila (casinhas → tendas → prédios → torres), pássaros e árvores */
   villageForm: string;
   birdForm: string;
@@ -291,6 +295,9 @@ export const PlanetVisual = memo(function PlanetVisual({
   hasQuasar,
   hasNebula,
   hasInfinity,
+  hasDream,
+  hasStarlight,
+  hasHeart,
   villageForm,
   birdForm,
   treeForm,
@@ -630,7 +637,8 @@ export const PlanetVisual = memo(function PlanetVisual({
       {/* coisas do mundo que fazem sentido no espaço: a Estação Orbital orbita o planeta, a Forja
           Estelar e a Singularidade flutuam ao redor e o Manto Solar forma um arco de painéis no alto —
           tudo isso aparece também na tela de cima, não só na visualização da superfície. */}
-      {(hasStation || hasForge || hasDyson || hasSingularity || hasQuasar || hasNebula || hasInfinity) && (
+      {(hasStation || hasForge || hasDyson || hasSingularity || hasQuasar || hasNebula || hasInfinity ||
+        hasDream || hasStarlight || hasHeart) && (
         <span className="space-layer" aria-hidden="true">
           {hasDyson && (
             <svg className="space-dyson" viewBox="0 0 200 200">
@@ -666,6 +674,21 @@ export const PlanetVisual = memo(function PlanetVisual({
           {hasInfinity && (
             <span className="space-item space-infinity">
               <Icon name="infinity" size={34} />
+            </span>
+          )}
+          {hasDream && (
+            <span className="space-item space-dream">
+              <Icon name="dream" size={36} />
+            </span>
+          )}
+          {hasStarlight && (
+            <span className="space-item space-starlight">
+              <Icon name="starlight" size={32} />
+            </span>
+          )}
+          {hasHeart && (
+            <span className="space-item space-heart">
+              <Icon name="heart" size={34} />
             </span>
           )}
           {hasSingularity && (

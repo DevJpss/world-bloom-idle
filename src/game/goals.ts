@@ -96,7 +96,8 @@ function prestigeGoal(state: GameState): NextGoal {
  * primeiro clique → primeira chuva → estágios e primeiros geradores → primeiro upgrade →
  * primeira Cabana → primeiro Renascer → Oficina → Templo → Mundo Radiante (Observatório,
  * Fonte, Portal) → Mundo Estelar (Foguete, Estação, Farol) → Mundo Singular (Forja, Manto
- * Solar, Singularidade) → Renascer de novo.
+ * Solar, Singularidade) → Mundo Infinito (Quasar, Berçário, Semente do Infinito) → Mundo dos
+ * Sonhos (Nuvem de Sonhos, Estrela Adormecida, Coração do Cosmos) → Renascer de novo.
  * É só uma sugestão: nada aqui bloqueia ou altera o jogo.
  */
 export function getNextGoal(state: GameState): NextGoal {
@@ -289,6 +290,66 @@ export function getNextGoal(state: GameState): NextGoal {
       'Domestique uma Singularidade',
       state.essence,
       getGeneratorCost(generator('singularity'), 0),
+    );
+  }
+
+  // Era 8: Mundo Infinito (10^36 de essência na run) e a linha infinita
+  if (stage.level < 8) return stageGoal(8, state.totalEssence);
+
+  if ((owned.quasar ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_quasar',
+      'Acenda um Núcleo de Quasar',
+      state.essence,
+      getGeneratorCost(generator('quasar'), 0),
+    );
+  }
+
+  if ((owned.nebula ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_nebula',
+      'Monte um Berçário Estelar',
+      state.essence,
+      getGeneratorCost(generator('nebula'), 0),
+    );
+  }
+
+  if ((owned.infinity ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_infinity',
+      'Plante uma Semente do Infinito',
+      state.essence,
+      getGeneratorCost(generator('infinity'), 0),
+    );
+  }
+
+  // Era 9: Mundo dos Sonhos (10^50 de essência na run) e a linha onírica
+  if (stage.level < 9) return stageGoal(9, state.totalEssence);
+
+  if ((owned.dream ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_dream',
+      'Teça uma Nuvem de Sonhos',
+      state.essence,
+      getGeneratorCost(generator('dream'), 0),
+    );
+  }
+
+  if ((owned.starlight ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_starlight',
+      'Desperte uma Estrela Adormecida',
+      state.essence,
+      getGeneratorCost(generator('starlight'), 0),
+    );
+  }
+
+  if ((owned.heart ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_heart',
+      'Cultive o Coração do Cosmos',
+      state.essence,
+      getGeneratorCost(generator('heart'), 0),
     );
   }
 

@@ -20,6 +20,9 @@ import {
   StellarNursery,
   InfinitySeed,
   TechBuilding,
+  DreamCloud,
+  SleepingStar,
+  CosmosHeart,
 } from './WindowStructures';
 
 /**
@@ -77,6 +80,10 @@ type PlanetInteriorProps = {
   hasQuasar: boolean;
   hasNebula: boolean;
   hasInfinity: boolean;
+  /** Mundo dos Sonhos (era 9): Nuvem de Sonhos, Estrela Adormecida e Coração do Cosmos no céu */
+  hasDream: boolean;
+  hasStarlight: boolean;
+  hasHeart: boolean;
   /** forma ativa da vila (era 4: 'base'; era 5: village_tents; era 6: village_towers; era 7: village_spires) */
   villageForm: string;
   /** forma ativa da Oficina (base | workshop_arcane | workshop_reactor) */
@@ -422,6 +429,9 @@ export const PlanetInterior = memo(function PlanetInterior({
   hasQuasar,
   hasNebula,
   hasInfinity,
+  hasDream,
+  hasStarlight,
+  hasHeart,
   villageForm,
   workshopForm,
   templeForm,
@@ -457,7 +467,9 @@ export const PlanetInterior = memo(function PlanetInterior({
   const visibleSprouts = filterWindowDecor(WIN_SPROUTS, 'sprout', blocks);
   const visibleFlowers = filterWindowDecor(WIN_FLOWERS, 'flower', blocks);
   const visibleForest = filterWindowDecor(WIN_FOREST_SLOTS, 'forest', blocks);
-  const hasSkyStructures = hasStation || hasForge || hasSingularity || hasDyson || hasQuasar || hasNebula || hasInfinity;
+  const hasSkyStructures =
+    hasStation || hasForge || hasSingularity || hasDyson || hasQuasar || hasNebula || hasInfinity ||
+    hasDream || hasStarlight || hasHeart;
 
   // Eclipse acontece no sol atual da janela (se ele estiver visível); à noite,
   // usa um ponto fixo no céu para o sol e a lua não aparecerem atrás das colinas.
@@ -575,6 +587,9 @@ export const PlanetInterior = memo(function PlanetInterior({
             {hasNebula && <StellarNursery />}
             {hasQuasar && <QuasarCore x={150} y={44} />}
             {hasInfinity && <InfinitySeed x={262} y={40} />}
+            {hasDream && <DreamCloud x={40} y={44} />}
+            {hasStarlight && <SleepingStar x={118} y={20} />}
+            {hasHeart && <CosmosHeart x={364} y={30} />}
           </g>
         )}
 
@@ -938,6 +953,9 @@ export const PlanetInterior = memo(function PlanetInterior({
           {hasForge && <circle className="win-window-glow" cx="312" cy="33" r="12" fill="url(#winWarmGlow)" />}
           {hasQuasar && <circle className="win-window-glow" cx="150" cy="42" r="14" fill="url(#winWarmGlow)" />}
           {hasInfinity && <circle className="win-portal-night" cx="262" cy="36" r="12" fill="url(#winPortalGlow)" />}
+          {hasDream && <circle className="win-portal-night" cx="40" cy="42" r="13" fill="url(#winPortalGlow)" opacity="0.8" />}
+          {hasStarlight && <circle className="win-window-glow" cx="118" cy="18" r="11" fill="url(#winWarmGlow)" opacity="0.75" />}
+          {hasHeart && <circle className="win-portal-night" cx="364" cy="28" r="12" fill="url(#winPortalGlow)" opacity="0.8" />}
           {stageLevel >= 2 && (
             <g className="win-fireflies">
               <circle cx="88" cy="108" r="1.1" />

@@ -11,3 +11,7 @@ coverage/
 
 # eventos de telemetria locais (nunca versionar)
 telemetry/
+
+# cache do Python (scripts/art)
+__pycache__/
+*.pyc

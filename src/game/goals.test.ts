@@ -243,18 +243,67 @@ describe('próximo objetivo (faixa de orientação)', () => {
     expect(singularityGoal.progress).toBeCloseTo(2e25 / 4e25, 6);
 
     const allBuilt = { ...withDyson, generators: { ...withDyson.generators, singularity: 1 } };
-    const prestigeAgain = getNextGoal(state({ ...allBuilt, totalEssence: 1e25, lightSeeds: 3 }));
-    // prestigeCount 1 → custo 1.000; 10 × log10(10^25 / 1.000) = 10 × 22 = 220
+
+    // Era 8: Mundo Infinito (10^36) e a linha infinita
+    const toInfinity = getNextGoal(state({ ...allBuilt, totalEssence: 1e25, lightSeeds: 3 }));
+    expect(toInfinity).toMatchObject({ id: 'stage_8', title: 'Alcance o estágio Mundo Infinito' });
+    expect(toInfinity.progress).toBeCloseTo(1e25 / 1e36, 6);
+
+    const quasarGoal = getNextGoal(state({ ...allBuilt, totalEssence: 1e36, essence: 1e35 }));
+    expect(quasarGoal.id).toBe('first_quasar');
+    expect(quasarGoal.title).toBe('Acenda um Núcleo de Quasar');
+    expect(quasarGoal.progress).toBeCloseTo(1e35 / 2e35, 6);
+
+    const withQuasar = { ...allBuilt, generators: { ...allBuilt.generators, quasar: 1 } };
+    const nebulaGoal = getNextGoal(state({ ...withQuasar, totalEssence: 1e36, essence: 7.5e36 }));
+    expect(nebulaGoal.id).toBe('first_nebula');
+    expect(nebulaGoal.title).toBe('Monte um Berçário Estelar');
+    expect(nebulaGoal.progress).toBeCloseTo(7.5e36 / 1.5e37, 6);
+
+    const withNebula = { ...withQuasar, generators: { ...withQuasar.generators, nebula: 1 } };
+    const infinityGoal = getNextGoal(state({ ...withNebula, totalEssence: 1e36, essence: 4e38 }));
+    expect(infinityGoal.id).toBe('first_infinity');
+    expect(infinityGoal.title).toBe('Plante uma Semente do Infinito');
+    expect(infinityGoal.progress).toBeCloseTo(4e38 / 8e38, 6);
+
+    const withInfinity = { ...withNebula, generators: { ...withNebula.generators, infinity: 1 } };
+
+    // Era 9: Mundo dos Sonhos (10^50) e a linha onírica
+    const toDream = getNextGoal(state({ ...withInfinity, totalEssence: 1e40, lightSeeds: 3 }));
+    expect(toDream).toMatchObject({ id: 'stage_9', title: 'Alcance o estágio Mundo dos Sonhos' });
+    expect(toDream.progress).toBeCloseTo(1e40 / 1e50, 6);
+
+    const dreamGoal = getNextGoal(state({ ...withInfinity, totalEssence: 1e50, essence: 1e49 }));
+    expect(dreamGoal.id).toBe('first_dream');
+    expect(dreamGoal.title).toBe('Teça uma Nuvem de Sonhos');
+    expect(dreamGoal.progress).toBeCloseTo(1e49 / 2e49, 6);
+
+    const withDream = { ...withInfinity, generators: { ...withInfinity.generators, dream: 1 } };
+    const starlightGoal = getNextGoal(state({ ...withDream, totalEssence: 1e50, essence: 7.5e50 }));
+    expect(starlightGoal.id).toBe('first_starlight');
+    expect(starlightGoal.title).toBe('Desperte uma Estrela Adormecida');
+    expect(starlightGoal.progress).toBeCloseTo(7.5e50 / 1.5e51, 6);
+
+    const withStarlight = { ...withDream, generators: { ...withDream.generators, starlight: 1 } };
+    const heartGoal = getNextGoal(state({ ...withStarlight, totalEssence: 1e50, essence: 4e52 }));
+    expect(heartGoal.id).toBe('first_heart');
+    expect(heartGoal.title).toBe('Cultive o Coração do Cosmos');
+    expect(heartGoal.progress).toBeCloseTo(4e52 / 8e52, 6);
+
+    // com tudo construído (até o Coração do Cosmos), o próximo passo é Renascer de novo
+    const allDream = { ...withStarlight, generators: { ...withStarlight.generators, heart: 1 } };
+    const prestigeAgain = getNextGoal(state({ ...allDream, totalEssence: 1e52, lightSeeds: 3 }));
+    // prestigeCount 1 → custo 1.000; 10 × log10(10^52 / 1.000) = 10 × 49 = 490
     expect(prestigeAgain).toMatchObject({ id: 'prestige', ready: true, progress: 1 });
-    expect(prestigeAgain.title).toBe('Renasça o mundo: +220 Sementes de Luz');
+    expect(prestigeAgain.title).toBe('Renasça o mundo: +490 Sementes de Luz');
   });
 
   it('sem sementes suficientes no ciclo, mostra o total exigido (cresce com o custo dobrado)', () => {
-    // 73º ciclo (prestigeCount 72): custo 500 × 2^72 ≈ 2,36 × 10^24 → exige ~2,97 × 10^24 para 1 semente
+    // 161º ciclo (prestigeCount 160): custo 500 × 2^160 × 10^0,1 ≈ 9,2 × 10^50 > 10^50 (limiar do Mundo dos Sonhos)
     const base: StateSeed = {
       hasClicked: true,
-      prestigeCount: 72,
-      totalEssence: 1e24,
+      prestigeCount: 160,
+      totalEssence: 1e50,
       essence: 0,
       generators: {
         rain: 1,
@@ -273,16 +322,22 @@ describe('próximo objetivo (faixa de orientação)', () => {
         forge: 1,
         dyson: 1,
         singularity: 1,
+        quasar: 1,
+        nebula: 1,
+        infinity: 1,
+        dream: 1,
+        starlight: 1,
+        heart: 1,
       },
       upgrades: { touch: true },
     };
     const goal = getNextGoal(state(base));
     expect(goal.id).toBe('prestige_locked');
     expect(goal.ready).toBe(false);
-    const requirement = getPrestigeRequirement(72);
-    expect(requirement).toBeGreaterThan(1e24);
-    expect(goal.progress).toBeCloseTo(1e24 / requirement, 6);
-    expect(goal.detail).toBe(`${formatNumber(1e24)} / ${formatNumber(requirement)} de essência gerada nesta run`);
+    const requirement = getPrestigeRequirement(160);
+    expect(requirement).toBeGreaterThan(1e50);
+    expect(goal.progress).toBeCloseTo(1e50 / requirement, 6);
+    expect(goal.detail).toBe(`${formatNumber(1e50)} / ${formatNumber(requirement)} de essência gerada nesta run`);
 
     const ready = getNextGoal(state({ ...base, totalEssence: requirement }));
     expect(ready.id).toBe('prestige');

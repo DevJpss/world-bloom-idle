@@ -470,3 +470,97 @@ export function InfinitySeed({ x, y }: { x: number; y: number }) {
     </g>
   );
 }
+
+/** Nuvem de Sonhos (era 9): nuvem fofa e sonolenta que flutua no céu da janela. */
+export function DreamCloud({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-dream" transform={`translate(${x} ${y})`}>
+      <g className="win-hover slow">
+        <path
+          d="M-20 7c-7 0-10-6-8-11 2-4 7-5 11-3 2-7 10-9 15-5 4-5 12-3 13 3 6-1 10 4 8 9-1 4-5 7-9 7-2 3-6 4-10 3-3 3-8 3-11 0-3 1-7 0-9-3Z"
+          fill="#efe6ff"
+          stroke={INK}
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        <path d="M-15 2c-2-3-1-6 2-8" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
+        <path
+          d="M-10 2.6c1.4-1.6 3-1.6 4.4 0M1 2.6c1.4-1.6 3-1.6 4.4 0M-5 5.4c1.6 1.4 3.8 1.4 5.4 0"
+          fill="none"
+          stroke="#6b5bd6"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        <circle cx="13" cy="-9" r="2.2" fill="#ffe08a" />
+        <circle cx="19" cy="-4" r="1.3" fill="#ff9fcb" />
+        <circle cx="-18" cy="-1" r="1.2" fill="#ffe08a" />
+      </g>
+    </g>
+  );
+}
+
+/** Estrela Adormecida (era 9): estrela dourada de olhos fechados com sonzinho. */
+export function SleepingStar({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-starlight" transform={`translate(${x} ${y})`}>
+      <circle r="21" fill="#ffe08a" opacity="0.16" />
+      <g className="win-star-sleep">
+        <path
+          d="M0 -18 4.82 -6.63 17.12 -5.56 7.8 2.53 10.58 14.56 0 8.2 -10.58 14.56 -7.8 2.53 -17.12 -5.56 -4.82 -6.63Z"
+          fill="#ffd45c"
+          stroke={INK}
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M-7.8 -1.4c1.2-1.5 2.8-1.5 4 0M3.8 -1.4c1.2-1.5 2.8-1.5 4 0M-1.8 3c1.2 1.1 2.4 1.1 3.6 0"
+          fill="none"
+          stroke={INK}
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </g>
+      <path
+        d="M10 -19h5l-5 5h5M17 -13h3.4l-3.4 3.4h3.4"
+        className="win-star-z"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.85"
+      />
+    </g>
+  );
+}
+
+/** Coração do Cosmos (era 9): coração rosa pulsante com anel em órbita. */
+export function CosmosHeart({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-heart" transform={`translate(${x} ${y})`}>
+      <circle r="22" fill="#ff8fa8" opacity="0.18" />
+      <ellipse
+        className="win-heart-ring"
+        rx="22"
+        ry="6.4"
+        transform="rotate(-18)"
+        fill="none"
+        stroke="#ffd36e"
+        strokeWidth="1.8"
+        opacity="0.9"
+      />
+      <g className="win-heart-beat">
+        <path
+          d="M0 16C-13 6-17-2-14-8c3-5 10-4 14 2 4-6 11-7 14-2 3 6-1 14-14 24Z"
+          fill="#ff8fa8"
+          stroke={INK}
+          strokeWidth="2.8"
+          strokeLinejoin="round"
+        />
+        <path d="M-9-5c1-2 2.8-2.8 4.8-2" fill="none" stroke="#ffe1ea" strokeWidth="2" strokeLinecap="round" />
+        <circle cx="12" cy="-13" r="1.7" fill="#ffe08a" />
+        <circle cx="-15" cy="-13" r="1.3" fill="#8d7bff" />
+      </g>
+    </g>
+  );
+}

@@ -12,6 +12,7 @@ import {
 import type { GameState, MissionMetric } from '../game/types';
 import { Icon, type IconName } from './icons';
 import { useModalFocus } from './useModalFocus';
+import heroMissions from '../assets/art/hero-missions.jpg';
 
 const MISSION_ICONS: Record<MissionMetric, IconName> = {
   clicks: 'pointer',
@@ -69,7 +70,9 @@ export function MissionsModal({ state, onClaim, onClose }: MissionsModalProps) {
         aria-labelledby="missions-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="missions-head">
+        <img className="modal-hero" src={heroMissions} alt="" aria-hidden="true" draggable={false} />
+
+      <div className="missions-head">
           <span className="missions-orb" aria-hidden="true">
             <Icon name="calendar" size={24} />
           </span>

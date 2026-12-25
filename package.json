@@ -12,7 +12,8 @@
     "check": "tsc -b && vitest run && oxlint",
     "preview": "vite preview",
     "telemetry:report": "node scripts/telemetry-report.mjs",
-    "balance:sim": "node scripts/balance-sim.mjs"
+    "balance:sim": "node scripts/balance-sim.mjs",
+    "art": "python scripts/art/make_art.py"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",

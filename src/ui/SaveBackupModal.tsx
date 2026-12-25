@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
+import heroBackup from '../assets/art/hero-backup.jpg';
 
 type SaveBackupModalProps = {
   /** código de backup gerado agora para o progresso atual */
@@ -110,6 +111,8 @@ export function SaveBackupModal({ exportCode, onImport, onImported, onClose }: S
         aria-labelledby="backup-title"
         onClick={(e) => e.stopPropagation()}
       >
+        <img className="modal-hero" src={heroBackup} alt="" aria-hidden="true" draggable={false} />
+
         <div className="backup-head">
           <span className="backup-orb" aria-hidden="true">
             <Icon name="save" size={24} />

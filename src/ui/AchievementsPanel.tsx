@@ -7,6 +7,7 @@ import {
 } from '../game/logic';
 import type { AchievementGroupId } from '../game/types';
 import { Icon, type IconName } from './icons';
+import heroAchievements from '../assets/art/hero-achievements.jpg';
 
 /**
  * Aba de conquistas (300+): agrupada por tema/gerador em acordeões para a lista continuar
@@ -35,6 +36,9 @@ const GROUP_ICONS: Record<AchievementGroupId, IconName> = {
   gen_quasar: 'quasar',
   gen_nebula: 'nebula',
   gen_infinity: 'infinity',
+  gen_dream: 'dream',
+  gen_starlight: 'starlight',
+  gen_heart: 'heart',
   clicks: 'pointer',
   lifetime: 'leaf',
   seeds: 'seed',
@@ -112,6 +116,7 @@ export const AchievementsPanel = memo(function AchievementsPanel({
 
   return (
     <>
+      <img className="modal-hero ach-hero" src={heroAchievements} alt="" aria-hidden="true" draggable={false} />
       <p className="ach-summary">
         Bônus atual: <strong>+{unlocked}% de produção</strong> • {unlocked}/{ACHIEVEMENTS.length} desbloqueadas
       </p>

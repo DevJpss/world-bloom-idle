@@ -32,6 +32,7 @@ import {
 import type { GameState, GeneratorId } from '../game/types';
 import { Icon, type IconName } from './icons';
 import { useModalFocus } from './useModalFocus';
+import heroStats from '../assets/art/hero-stats.jpg';
 
 type StatsModalProps = {
   state: GameState;
@@ -58,6 +59,9 @@ const GEN_ICONS: Record<GeneratorId, IconName> = {
   quasar: 'quasar',
   nebula: 'nebula',
   infinity: 'infinity',
+  dream: 'dream',
+  starlight: 'starlight',
+  heart: 'heart',
 };
 
 const percent = (value: number) => `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;
@@ -124,6 +128,8 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
         aria-labelledby="stats-title"
         onClick={(e) => e.stopPropagation()}
       >
+        <img className="modal-hero" src={heroStats} alt="" aria-hidden="true" draggable={false} />
+
         <div className="stats-head">
           <span className="stats-orb" aria-hidden="true">
             <Icon name="chart" size={24} />

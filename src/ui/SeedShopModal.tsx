@@ -10,6 +10,7 @@ import {
 import type { GameState, SeedUpgradeId } from '../game/types';
 import { Icon, type IconName } from './icons';
 import { useModalFocus } from './useModalFocus';
+import heroSeeds from '../assets/art/hero-seeds.jpg';
 
 const SEED_ICONS: Record<SeedUpgradeId, IconName> = {
   steward_extra: 'butler',
@@ -24,6 +25,7 @@ const SEED_ICONS: Record<SeedUpgradeId, IconName> = {
   contract_star: 'scroll',
   mission_bloom: 'flower',
   wish_luck: 'sparkle',
+  wish_compass: 'eye',
 };
 
 type SeedShopModalProps = {
@@ -68,6 +70,8 @@ export function SeedShopModal({ seeds, totalSeeds, seedUpgrades, onBuy, onClose 
         aria-labelledby="seed-shop-title"
         onClick={(e) => e.stopPropagation()}
       >
+        <img className="modal-hero" src={heroSeeds} alt="" aria-hidden="true" draggable={false} />
+
         <div className="seed-head">
           <span className="seed-orb" aria-hidden="true">
             <Icon name="seed" size={24} />

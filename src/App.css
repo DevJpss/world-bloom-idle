@@ -7404,3 +7404,124 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
   .pc-ring.r1 { opacity: 0.6; transform: scale(1.35); }
   .pc-core, .pc-title, .pc-seeds, .pc-sub { animation: none !important; }
 }
+
+/* ============================================================
+   v11 — Era 9: Mundo dos Sonhos (planeta, janela, chip e ícones)
+   ============================================================ */
+.stage-chip-9 {
+  color: #2a1440;
+  background: linear-gradient(180deg, #ffe1f0 0%, #ffb3d9 45%, #c7b6ff 100%);
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: 0 3px 0 rgba(80, 40, 110, 0.55), 0 0 18px rgba(255, 170, 220, 0.55);
+}
+.planet-stage-9 {
+  --surface: linear-gradient(180deg, #ffe6f4 0%, #c9b6ff 46%, #8fd0ff 100%);
+  --rim: #6b4aa8;
+  --base: #3a2378;
+  --land-a: #a9f0c8;
+  --land-b: #ffc2e2;
+  --land-c: #ffe3a6;
+  --lava-opacity: 0;
+  --halo: rgba(255, 190, 230, 0.92);
+}
+.planet-stage-9 .world {
+  box-shadow:
+    0 14px 0 var(--base),
+    0 26px 38px rgba(20, 10, 60, 0.45),
+    0 0 56px rgba(255, 170, 220, 0.6),
+    0 0 110px rgba(150, 140, 255, 0.45);
+}
+.planet-stage-9 .mouth-smile { opacity: 0; }
+.planet-stage-9 .mouth-big { opacity: 1; }
+
+.gen-icon-dream { background: radial-gradient(circle at 35% 28%, #f6f0ff 0%, #c9b8ff 52%, #8f7bff 100%); }
+.gen-icon-starlight { background: radial-gradient(circle at 35% 28%, #fffbe8 0%, #ffe08a 52%, #ffb04a 100%); }
+.gen-icon-heart { background: radial-gradient(circle at 35% 28%, #fff0f6 0%, #ff9fcb 52%, #ff6f91 100%); }
+
+.space-dream { right: 4%; top: 37%; animation-duration: 5.4s; animation-delay: -1.2s; filter: drop-shadow(0 0 14px rgba(200, 180, 255, 0.85)); }
+.space-starlight { left: 9%; top: 3%; animation-duration: 5.8s; animation-delay: -2.1s; filter: drop-shadow(0 0 12px rgba(255, 225, 140, 0.85)); }
+.space-heart { left: 57%; bottom: -2%; animation-duration: 6.2s; animation-delay: -0.6s; filter: drop-shadow(0 0 12px rgba(255, 150, 190, 0.85)); }
+
+/* janela: céu e cenário do Mundo dos Sonhos */
+.window-stage-9, .window-village.window-stage-9 { background: linear-gradient(180deg, #160b46 0%, #4a2890 40%, #ffb0d0 100%); }
+.window-stage-9 .win-sky { background: linear-gradient(180deg, #120a3e 0%, #3d2388 38%, #9a5fd6 68%, #ffc2e0 100%); }
+.window-stage-9 .win-ground { fill: #a9f0df; }
+.window-stage-9 .win-hill { fill: #8a7be8; }
+.window-stage-9 .win-ridge-far { fill: #b79cf0; }
+.window-stage-9 .win-pond { fill: #8fd8ff; }
+.window-stage-9 .win-aurora {
+  opacity: 0.85;
+  background:
+    radial-gradient(46% 56% at 20% 38%, rgba(255, 160, 220, 0.85), transparent 70%),
+    radial-gradient(38% 52% at 54% 24%, rgba(190, 170, 255, 0.8), transparent 72%),
+    radial-gradient(42% 50% at 82% 44%, rgba(160, 240, 230, 0.75), transparent 70%);
+}
+.window-stage-9 .win-cloudlet { background: rgba(255, 215, 240, 0.5); opacity: calc((1 - var(--sky-night, 0) * 0.7) * 0.76); }
+.window-stage-9 .win-cloudlet.c2 { opacity: calc((1 - var(--sky-night, 0) * 0.7) * 0.42); }
+
+.win-dream, .win-starlight, .win-heart { filter: drop-shadow(0 3px 6px rgba(8, 10, 44, 0.4)); pointer-events: none; }
+.win-star-sleep { animation: winStarSleep 3.4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes winStarSleep {
+  from { transform: scale(0.96) rotate(-3deg); }
+  to { transform: scale(1.04) rotate(3deg); }
+}
+.win-heart-beat { animation: winHeartBeat 1.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes winHeartBeat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.12); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.08); }
+  58% { transform: scale(1); }
+}
+.win-heart-ring { animation: winHeartRing 4.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes winHeartRing {
+  from { transform: rotate(-22deg) scale(0.94); opacity: 0.6; }
+  to { transform: rotate(2deg) scale(1.06); opacity: 0.95; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .win-star-sleep, .win-heart-beat, .win-heart-ring { animation: none !important; }
+}
+
+/* ============================================================
+   v11b — arte ilustrada (fundo da cena e banners dos modais)
+   gerada por scripts/art/make_art.py (PIL + numpy), sem rede
+   ============================================================ */
+.scene-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: -1;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.96;
+}
+/* a arte já traz estrelas, nebulosas e planetas: acalma as camadas CSS decorativas antigas */
+.world-scene .space-swirl { opacity: 0.35; }
+.world-scene .space-nebula { opacity: 0.32; }
+.world-scene .scene-stars { opacity: 0.55; }
+.world-scene .scene-mini-planet { opacity: 0.85; }
+
+.modal-hero {
+  display: block;
+  width: 100%;
+  height: 96px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 16px;
+  border: 1.5px solid rgba(160, 215, 255, 0.36);
+  box-shadow: 0 10px 24px rgba(2, 4, 20, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  pointer-events: none;
+  user-select: none;
+}
+.modal-hero.ach-hero { height: 86px; border-radius: 14px; margin: 0 2px; width: calc(100% - 4px); }
+.prestige-modal { max-height: calc(100vh - 28px); overflow-y: auto; scrollbar-width: thin; }
+.prestige-modal .modal-hero { height: 88px; margin-bottom: 2px; }
+.backup-modal .modal-hero, .missions-modal .modal-hero, .wardrobe-modal .modal-hero, .stats-modal .modal-hero, .seed-modal .modal-hero { height: 92px; }
+@media (max-height: 760px) {
+  .modal-hero { height: 72px !important; }
+}

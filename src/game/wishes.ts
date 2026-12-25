@@ -37,6 +37,10 @@ export const WISH_SEED_BASE = 1;
 export const WISH_SEED_ERA_STEP = 3;
 /** Força ganha por nível da relíquia "Desejo Eterno". */
 export const WISH_LUCK_PER_LEVEL = 0.25;
+/** Bússola dos Desejos ("wish_compass"): -8% no intervalo entre orbes por nível (mín. ×0,25). */
+export const WISH_COMPASS_GAP_PER_LEVEL = 0.08;
+/** Bússola dos Desejos: +2s de vida do orbe na cena por nível. */
+export const WISH_COMPASS_LIFE_PER_LEVEL = 2_000;
 
 export const WISH_KINDS: WishKind[] = ['windfall', 'frenzy', 'seeds'];
 
@@ -51,10 +55,25 @@ export function isWishKind(value: unknown): value is WishKind {
   return value === 'windfall' || value === 'frenzy' || value === 'seeds';
 }
 
-/** Intervalo (ms) até o próximo orbe: 95s a 185s conforme o random 0..1. */
-export function getNextWishDelay(random: number): number {
+/** Fator de frequência dos orbes: 1 − 8% por nível de "Bússola dos Desejos" (mínimo 0,25). */
+export function getWishGapFactor(seedUpgrades?: Partial<Record<SeedUpgradeId, number>>): number {
+  const lv = getSeedUpgradeLevel(seedUpgrades, 'wish_compass');
+  return Math.max(0.25, 1 - WISH_COMPASS_GAP_PER_LEVEL * lv);
+}
+
+/** Intervalo (ms) até o próximo orbe: 95s a 185s conforme o random 0..1 (× fator da Bússola). */
+export function getNextWishDelay(
+  random: number,
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
+): number {
   const r = Number.isFinite(random) ? Math.min(0.999999, Math.max(0, random)) : 0.5;
-  return Math.round(WISH_GAP_MIN_MS + r * (WISH_GAP_MAX_MS - WISH_GAP_MIN_MS));
+  const base = WISH_GAP_MIN_MS + r * (WISH_GAP_MAX_MS - WISH_GAP_MIN_MS);
+  return Math.round(base * getWishGapFactor(seedUpgrades));
+}
+
+/** Quanto tempo o orbe fica na cena: 12s + 2s por nível de "Bússola dos Desejos" (até 20s). */
+export function getWishLifetimeMs(seedUpgrades?: Partial<Record<SeedUpgradeId, number>>): number {
+  return WISH_LIFETIME_MS + WISH_COMPASS_LIFE_PER_LEVEL * getSeedUpgradeLevel(seedUpgrades, 'wish_compass');
 }
 
 /** Sorteia o tipo de desejo pelo random 0..1 (faixas fixas e testáveis). */

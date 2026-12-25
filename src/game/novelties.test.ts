@@ -83,15 +83,16 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
     // totalEssence no limiar de cada era + o que cada uma deve revelar de novo (além do que já era das anteriores)
     const expected = [
       { total: 0, era: 0, gens: ['rain'], trails: ['gen_rain'], ups: ['touch', 'cloud', 'song', 'pulse', 'symphony'] },
-      { total: 30, era: 1, gens: ['seed'], trails: ['gen_seed'], ups: ['fertilizer'] },
-      { total: 200, era: 2, gens: ['tree'], trails: ['gen_tree', 'click'], ups: ['roots'] },
-      { total: 1000, era: 3, gens: ['bird'], trails: ['gen_bird'], ups: ['melody'] },
+      // Milagres do Jardim (v11): cada era ganhou upgrades únicos novos
+      { total: 30, era: 1, gens: ['seed'], trails: ['gen_seed'], ups: ['fertilizer', 'mist', 'warm_rain'] },
+      { total: 200, era: 2, gens: ['tree'], trails: ['gen_tree', 'click'], ups: ['roots', 'seed_song', 'sap', 'grove'] },
+      { total: 1000, era: 3, gens: ['bird'], trails: ['gen_bird'], ups: ['melody', 'forest_touch', 'bloom', 'golden_flock'] },
       {
         total: 5000,
         era: 4,
         gens: ['village', 'workshop', 'temple'],
         trails: ['gen_village', 'gen_workshop', 'gen_temple', 'global', 'comboWindow', 'comboMax'],
-        ups: ['hearth', 'cup', 'tools', 'faith'],
+        ups: ['hearth', 'cup', 'tools', 'faith', 'village_bells', 'masons', 'choir'],
       },
       {
         total: 10_000_000,
@@ -101,6 +102,7 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
         ups: [
           'tree_radiant', 'bird_spirits', 'village_tents', 'workshop_arcane', 'temple_sanctuary',
           'sky_eyes', 'pulse_max', 'lens', 'waters', 'comet', 'pulse_flow', 'heart', 'cosmos', 'sky_echo', 'alignment',
+          'star_map', 'youth_spring',
         ],
       },
       {
@@ -108,21 +110,28 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
         era: 6,
         gens: ['rocket', 'station', 'beacon'],
         trails: ['gen_rocket', 'gen_station', 'gen_beacon'],
-        ups: ['tree_circuit', 'bird_drones', 'village_towers', 'workshop_reactor', 'temple_starlight', 'constellation', 'fuel', 'greenhouse', 'prism'],
+        ups: ['tree_circuit', 'bird_drones', 'village_towers', 'workshop_reactor', 'temple_starlight', 'constellation', 'fuel', 'greenhouse', 'prism', 'twin_portal', 'sky_harvest', 'star_fleet'],
       },
       {
         total: 1e24,
         era: 7,
         gens: ['forge', 'dyson', 'singularity'],
         trails: ['gen_forge', 'gen_dyson', 'gen_singularity'],
-        ups: ['village_spires', 'bellows', 'swarm', 'awakening', 'horizon', 'steward_wind', 'steward_hands', 'steward_harmony', 'steward_overclock', 'steward_ascendant'],
+        ups: ['village_spires', 'bellows', 'swarm', 'awakening', 'horizon', 'steward_wind', 'steward_hands', 'steward_harmony', 'steward_overclock', 'steward_ascendant', 'sky_calendar', 'cosmic_hand'],
       },
       {
         total: 1e36,
         era: 8,
         gens: ['quasar', 'nebula', 'infinity'],
         trails: ['gen_quasar', 'gen_nebula', 'gen_infinity'],
-        ups: ['quasar_jet', 'nebula_bloom', 'eternal_bloom', 'infinity_spark'],
+        ups: ['quasar_jet', 'nebula_bloom', 'eternal_bloom', 'infinity_spark', 'steward_eternal', 'comet_rain'],
+      },
+      {
+        total: 1e50,
+        era: 9,
+        gens: ['dream', 'starlight', 'heart'],
+        trails: ['gen_dream', 'gen_starlight', 'gen_heart'],
+        ups: ['dream_spinner', 'star_awakening', 'cosmic_dream', 'heartbeat', 'dream_hand', 'steward_dream'],
       },
     ];
     let seen = emptyNoveltySeen();
@@ -151,7 +160,7 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
         expect(step.ups).toContain(form.upgradeId);
       }
     }
-    // todo o catálogo de upgrades (44) passou como novidade exatamente uma vez ao longo das 8 eras
+    // todo o catálogo de upgrades (76) passou como novidade exatamente uma vez ao longo das 10 eras
     expect(totalSeenUps).toBe(UPGRADES.length);
     expect(seen.upgrades).toHaveLength(UPGRADES.length);
     expect(seen.generators).toHaveLength(GENERATORS.length);

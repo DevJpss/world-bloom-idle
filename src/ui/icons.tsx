@@ -590,6 +590,32 @@ const ICONS = {
       <circle cx="24" cy="24" r="2.6" fill="#6ff0c0" stroke={INK} strokeWidth="1.6" />
     </>
   ),
+  dream: (
+    <>
+      <path d="M9 36c-6-9 2-18 10-14 3-8 17-7 18 2 7-1 10 8 5 12-5 7-18 8-23 3-6 3-14 0-10-3Z" fill="#d9ccff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M34 5a8.5 8.5 0 1 0 7.5 13 6.8 6.8 0 1 1-7.5-13Z" fill="#ffe08a" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M15 31c1.4-1.6 3.2-1.6 4.6 0M25 31c1.4-1.6 3.2-1.6 4.6 0M20 35c1.6 1.6 4 1.6 5.6 0" fill="none" stroke="#6b5bd6" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="41" cy="26" r="2" fill="#ffb3d9" />
+      <circle cx="14" cy="23" r="1.8" fill="#ffd45c" />
+    </>
+  ),
+  starlight: (
+    <>
+      <path d="M24 10 29.05 20.04 41.12 21.44 32.18 29.66 34.58 41.56 24 35.6 13.42 41.56 15.82 29.66 6.88 21.44 18.95 20.04Z" fill="#ffd45c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M18.6 27c1.2-1.6 2.8-1.6 4 0M25.4 27c1.2-1.6 2.8-1.6 4 0M22.4 31.4c1 1 2.6 1 3.6 0" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M36 5h5l-5 5h5M42 13h3.4l-3.4 3.4h3.4" fill="none" stroke="#8d7bff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  heart: (
+    <>
+      <ellipse cx="24" cy="26" rx="21.5" ry="7" transform="rotate(-18 24 26)" fill="none" stroke={INK} strokeWidth="4.4" />
+      <path d="M24 42C8 30 4 21 8 14c4-7 13-6 16 1 3-7 12-8 16-1 4 7 0 16-16 28Z" fill="#ff8fa8" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M12.5 17.5c1-2.6 3.6-3.6 6.2-2.6" fill="none" stroke="#ffe1ea" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="9" cy="9" r="2" fill="#ffe08a" />
+      <circle cx="40" cy="8" r="1.6" fill="#ffe08a" />
+      <circle cx="42" cy="39" r="1.8" fill="#8d7bff" />
+    </>
+  ),
   hourglass: (
     <>
       <path d="M12 6h24M12 42h24" fill="none" stroke={INK} strokeWidth="4.4" strokeLinecap="round" />

@@ -17,7 +17,10 @@ export type GeneratorId =
   | 'singularity'
   | 'quasar'
   | 'nebula'
-  | 'infinity';
+  | 'infinity'
+  | 'dream'
+  | 'starlight'
+  | 'heart';
 
 export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse' | 'aurora' | 'comet' | 'supernova';
 
@@ -91,7 +94,35 @@ export type UpgradeId =
   | 'quasar_jet'
   | 'nebula_bloom'
   | 'eternal_bloom'
-  | 'infinity_spark';
+  | 'infinity_spark'
+  // upgrades da era onírica (Mundo dos Sonhos — era 9)
+  | 'dream_spinner'
+  | 'star_awakening'
+  | 'cosmic_dream'
+  | 'heartbeat'
+  // Milagres do Jardim: upgrades novos espalhados por todas as eras (1 a 9)
+  | 'mist'
+  | 'warm_rain'
+  | 'seed_song'
+  | 'sap'
+  | 'grove'
+  | 'forest_touch'
+  | 'bloom'
+  | 'golden_flock'
+  | 'village_bells'
+  | 'masons'
+  | 'choir'
+  | 'star_map'
+  | 'youth_spring'
+  | 'twin_portal'
+  | 'star_fleet'
+  | 'sky_harvest'
+  | 'cosmic_hand'
+  | 'sky_calendar'
+  | 'steward_eternal'
+  | 'comet_rain'
+  | 'dream_hand'
+  | 'steward_dream';
 
 export type UpgradeTarget =
   | 'click'
@@ -134,7 +165,8 @@ export type SeedUpgradeId =
   | 'pulse_fountain'
   | 'contract_star'
   | 'mission_bloom'
-  | 'wish_luck';
+  | 'wish_luck'
+  | 'wish_compass';
 
 export type SeedUpgradeDef = {
   id: SeedUpgradeId;

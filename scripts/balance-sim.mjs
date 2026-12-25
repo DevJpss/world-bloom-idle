@@ -20,6 +20,8 @@ const trace = [];
 const TRACE_FROM = Number(args.traceFrom ?? 0);
 const TRACE_TO = Number(args.traceTo ?? 1e18);
 const MAX_T = DAYS * 86400;
+// teto de essência vitalícia que encerra a simulação (padrão 1e42; use --stop=1e55 para ver a era 9)
+const STOP_LIFETIME = Number(args.stop ?? 1e42);
 
 function fmtT(sec) {
   if (sec < 60) return `${sec.toFixed(0)}s`;
@@ -164,7 +166,7 @@ while (t < MAX_T) {
     }
   }
   // segurança para saltos gigantes: se já passou de 1e40 de essência vitalícia, encerra
-  if (s.lifetimeEssence > 1e42) { logs.push(`${fmtT(t)}  [fim: lifetime > 1e42]`); break; }
+  if (s.lifetimeEssence > STOP_LIFETIME) { logs.push(`${fmtT(t)}  [fim: lifetime > ${STOP_LIFETIME.toExponential(0)}]`); break; }
 }
 
 const stage = getWorldStage(s.totalEssence).level;

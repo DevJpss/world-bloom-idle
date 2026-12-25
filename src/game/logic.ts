@@ -69,6 +69,7 @@ const MAX_NAMED_TIER = LARGE_SCALE.length + 1;
 export const STAGE_THRESHOLDS = [
   0, 30, 200, 1000, 5000, 10_000_000, 100_000_000_000, 1_000_000_000_000_000_000_000_000,
   1_000_000_000_000_000_000_000_000_000_000_000_000,
+  100_000_000_000_000_000_000_000_000_000_000_000_000_000_000_000_000,
 ] as const;
 export const STAGE_NAMES = [
   'Em formação',
@@ -80,6 +81,7 @@ export const STAGE_NAMES = [
   'Mundo Estelar',
   'Mundo Singular',
   'Mundo Infinito',
+  'Mundo dos Sonhos',
 ] as const;
 export const MAX_STAGE_LEVEL = STAGE_THRESHOLDS.length - 1;
 
@@ -98,6 +100,7 @@ export const STAGE_THEME_NAMES = [
   'Tecnológica',
   'Cósmica',
   'Infinito',
+  'Onírica',
 ] as const;
 
 export function getEraTheme(level: number): string {
@@ -115,6 +118,7 @@ export const STAGE_UNLOCK_NOTES: Record<number, string> = {
   6: 'Era Tecnológica: prédios, fábrica e catedral + Foguete, Estação Orbital, Farol e Mordomo Estelar',
   7: 'Era Cósmica: torres quânticas + Forja Estelar, Manto Solar, Singularidade e Toque automático',
   8: 'Era Infinito: Quasar, Berçário Estelar e Semente do Infinito + espaço profundo',
+  9: 'Era Onírica: Nuvens de Sonhos, Estrelas Adormecidas e o Coração do Cosmos',
 };
 
 /** Cada gerador desbloqueado numa era lista aqui o nome/plural usado em conquistas e textos. */
@@ -294,9 +298,77 @@ export const GENERATORS: GeneratorDef[] = [
     baseProduction: 160_000_000_000_000_000_000_000_000_000_000_0,
     minStage: 8,
   },
+  // ---- Era 9: Mundo dos Sonhos (100 quindecilhões = 10^50 na run) — a era onírica ----
+  {
+    id: 'dream',
+    name: 'Nuvem de Sonhos',
+    description: 'Uma nuvem macia onde o mundo sonha e cresce.',
+    baseCost: 2e49,
+    costMultiplier: 1.15,
+    baseProduction: 5e43,
+    minStage: 9,
+  },
+  {
+    id: 'starlight',
+    name: 'Estrela Adormecida',
+    description: 'Dorme há bilhões de anos e transforma sonhos em luz.',
+    baseCost: 1.5e51,
+    costMultiplier: 1.15,
+    baseProduction: 3e45,
+    minStage: 9,
+  },
+  {
+    id: 'heart',
+    name: 'Coração do Cosmos',
+    description: 'O coração pulsante de tudo o que existe: bate uma vez e o mundo floresce.',
+    baseCost: 8e52,
+    costMultiplier: 1.15,
+    baseProduction: 1.6e47,
+    minStage: 9,
+  },
 ];
 
-export const UPGRADES: UpgradeDef[] = [
+/**
+ * "Milagres do Jardim": upgrades únicos novos espalhados por TODAS as eras (1 a 9), preenchendo
+ * as eras antigas com mais opções de compra (segundos ×2 para os geradores clássicos, offline e Pulso
+ * nas eras 1–3, cliques, eventos e Toque automático nas eras 6–9). Entram no catálogo
+ * junto com os 54 anteriores e são ordenados por custo (o teste garante a ordem).
+ */
+const GARDEN_MIRACLES: UpgradeDef[] = [
+  // Era 1 · Esfriando
+  { id: 'mist', name: 'Névoa Noturna', description: 'Com a aba fechada o mundo floresce por mais tempo: limite offline ×1,5 (8h → 12h).', cost: 4_000, target: 'offlineCap', multiplier: 1.5, minStage: 1 },
+  { id: 'warm_rain', name: 'Chuva Morna', description: 'Gotas de Chuva produzem o dobro.', cost: 1_600, target: 'generator', generatorId: 'rain', multiplier: 2, minStage: 1 },
+  // Era 2 · Brotando
+  { id: 'seed_song', name: 'Canto das Sementes', description: 'Sementes Mágicas produzem o dobro.', cost: 4_500, target: 'generator', generatorId: 'seed', multiplier: 2, minStage: 2 },
+  { id: 'sap', name: 'Seiva Doce', description: 'O Pulso acumula até 6 pilhas (×2,2 no valor do clique, antes ×2).', cost: 40_000, target: 'comboCap', multiplier: 1.2, minStage: 2 },
+  { id: 'grove', name: 'Bosque Frondoso', description: 'Árvores Anciãs produzem o dobro.', cost: 20_000, target: 'generator', generatorId: 'tree', multiplier: 2, minStage: 2 },
+  // Era 3 · Florescendo
+  { id: 'forest_touch', name: 'Toque da Floresta', description: 'Seu clique gera o dobro de essência.', cost: 36_000, target: 'click', multiplier: 2, minStage: 3 },
+  { id: 'bloom', name: 'Florescer Pleno', description: 'O Pulso demora 50% mais para esfriar: 1,3s → 1,95s entre cliques.', cost: 600_000, target: 'combo', multiplier: 1.5, minStage: 3 },
+  { id: 'golden_flock', name: 'Revoada Dourada', description: 'Ninhos de Pássaros produzem o dobro.', cost: 95_000, target: 'generator', generatorId: 'bird', multiplier: 2, minStage: 3 },
+  // Era 4 · Mundo Vivo
+  { id: 'village_bells', name: 'Sinos da Vila', description: 'Cabanas produzem o dobro.', cost: 420_000, target: 'generator', generatorId: 'village', multiplier: 2, minStage: 4 },
+  { id: 'masons', name: 'Mestres de Obra', description: 'Oficinas produzem o dobro.', cost: 3_200_000, target: 'generator', generatorId: 'workshop', multiplier: 2, minStage: 4 },
+  { id: 'choir', name: 'Coro do Templo', description: 'Templos produzem o dobro.', cost: 16_000_000, target: 'generator', generatorId: 'temple', multiplier: 2, minStage: 4 },
+  // Era 5 · Mundo Radiante
+  { id: 'star_map', name: 'Mapa das Estrelas', description: 'Observatórios produzem o dobro.', cost: 180_000_000, target: 'generator', generatorId: 'observatory', multiplier: 2, minStage: 5 },
+  { id: 'youth_spring', name: 'Fonte da Juventude', description: 'Fontes dos Desejos produzem o dobro.', cost: 1_800_000_000, target: 'generator', generatorId: 'fountain', multiplier: 2, minStage: 5 },
+  // Era 6 · Mundo Estelar
+  { id: 'twin_portal', name: 'Portal Gêmeo', description: 'Portais Estelares produzem o dobro.', cost: 22_000_000_000, target: 'generator', generatorId: 'portal', multiplier: 2, minStage: 6 },
+  { id: 'sky_harvest', name: 'Colheita do Céu', description: 'Buffs de eventos cósmicos ficam 25% mais fortes.', cost: 60_000_000_000, target: 'eventPower', multiplier: 1.25, minStage: 6 },
+  { id: 'star_fleet', name: 'Frota Estelar', description: 'Foguetes Sementes produzem o dobro.', cost: 180_000_000_000, target: 'generator', generatorId: 'rocket', multiplier: 2, minStage: 6 },
+  // Era 7 · Mundo Singular
+  { id: 'sky_calendar', name: 'Calendário Cósmico', description: 'Eventos cósmicos duram 50% mais (a chuva de estrelas rende 50% mais).', cost: 1.2e25, target: 'eventDuration', multiplier: 1.5, minStage: 7 },
+  { id: 'cosmic_hand', name: 'Mão Cósmica', description: 'Seu clique gera o dobro de essência.', cost: 2.5e25, target: 'click', multiplier: 2, minStage: 7 },
+  // Era 8 · Mundo Infinito
+  { id: 'steward_eternal', name: 'Mordomo Eterno', description: 'Cada toque automático do Mordomo rende o dobro de essência.', cost: 6e37, target: 'autoClickPower', multiplier: 2, minStage: 8 },
+  { id: 'comet_rain', name: 'Chuva de Cometas', description: 'Buffs de eventos cósmicos ficam 25% mais fortes.', cost: 4e38, target: 'eventPower', multiplier: 1.25, minStage: 8 },
+  // Era 9 · Mundo dos Sonhos
+  { id: 'dream_hand', name: 'Mão dos Sonhos', description: 'Seu clique gera o dobro de essência.', cost: 4e51, target: 'click', multiplier: 2, minStage: 9 },
+  { id: 'steward_dream', name: 'Mordomo dos Sonhos', description: 'Cada toque automático do Mordomo rende o dobro de essência.', cost: 6e53, target: 'autoClickPower', multiplier: 2, minStage: 9 },
+];
+
+const UPGRADE_LIST: UpgradeDef[] = [
   {
     id: 'touch',
     name: 'Toque de Vida',
@@ -759,7 +831,47 @@ export const UPGRADES: UpgradeDef[] = [
     generatorId: 'infinity',
     multiplier: 2,
   },
+  // ---- Upgrades do Mundo dos Sonhos (era 9) ----
+  {
+    id: 'dream_spinner',
+    name: 'Fiandeira de Sonhos',
+    description: 'Nuvens de Sonhos produzem o dobro.',
+    cost: 5e50,
+    target: 'generator',
+    generatorId: 'dream',
+    multiplier: 2,
+  },
+  {
+    id: 'star_awakening',
+    name: 'Despertar das Estrelas',
+    description: 'Estrelas Adormecidas produzem o dobro.',
+    cost: 3e52,
+    target: 'generator',
+    generatorId: 'starlight',
+    multiplier: 2,
+  },
+  {
+    id: 'cosmic_dream',
+    name: 'Sonho Cósmico',
+    description: 'Toda produção automática dobra, para sempre.',
+    cost: 1.5e53,
+    target: 'global',
+    multiplier: 2,
+    minStage: 9,
+  },
+  {
+    id: 'heartbeat',
+    name: 'Batimento Eterno',
+    description: 'Corações do Cosmos produzem o dobro.',
+    cost: 2e54,
+    target: 'generator',
+    generatorId: 'heart',
+    multiplier: 2,
+  },
+  ...GARDEN_MIRACLES,
 ];
+/** Catálogo de upgrades únicos em ordem de custo (base + Mundo dos Sonhos + Milagres do Jardim). */
+export const UPGRADES: UpgradeDef[] = UPGRADE_LIST.sort((a, b) => a.cost - b.cost);
 
 // ---- Relíquias de Luz: melhorias permanentes compradas com Sementes de Luz ----
 // A moeda é o SALDO (`lightSeeds`); o bônus passivo de +2% por semente usa o TOTAL já ganho
@@ -863,6 +975,14 @@ export const SEED_UPGRADES: SeedUpgradeDef[] = [
     costs: [500, 1_500, 4_000, 9_000],
     effectPerLevel: 0.25,
   },
+  {
+    id: 'wish_compass',
+    name: 'Bússola dos Desejos',
+    description: 'Orbes de Desejo aparecem 8% mais rápido e duram +2s na cena por nível (a pausa mínima continua).',
+    maxLevel: 4,
+    costs: [300, 900, 2_500, 6_000],
+    effectPerLevel: 0.08,
+  },
 ];
 
 export function emptySeedUpgrades(): Record<SeedUpgradeId, number> {
@@ -879,6 +999,7 @@ export function emptySeedUpgrades(): Record<SeedUpgradeId, number> {
     contract_star: 0,
     mission_bloom: 0,
     wish_luck: 0,
+    wish_compass: 0,
   };
 }
 
@@ -984,6 +1105,9 @@ export function formatSeedUpgradeEffect(def: SeedUpgradeDef, level: number): str
       return `+${Math.round(lv * def.effectPerLevel)} Semente(s) por missão diária`;
     case 'wish_luck':
       return `Força dos Orbes de Desejo +${Math.round(lv * def.effectPerLevel * 100)}%`;
+    case 'wish_compass':
+      // os multiplicadores moram em wishes.ts (WISH_COMPASS_*); aqui é só o texto curto da loja
+      return `Orbes ${Math.round(lv * 8)}% mais frequentes e +${lv * 2}s na cena`;
   }
 }
 
@@ -1011,6 +1135,9 @@ const GENERATOR_TRAILS: { def: GeneratorDef; name: string; baseCost: number; cos
   { def: GENERATORS[16], name: 'Jatos Eternos', baseCost: 5_000_000_000_000_000_000_000_000_000_000_000_000, costMultiplier: 25 },
   { def: GENERATORS[17], name: 'Nascimento Estelar', baseCost: 400_000_000_000_000_000_000_000_000_000_000_000_000, costMultiplier: 25 },
   { def: GENERATORS[18], name: 'Eternidade', baseCost: 20_000_000_000_000_000_000_000_000_000_000_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[19], name: 'Nuvens Eternas', baseCost: 5e51, costMultiplier: 25 },
+  { def: GENERATORS[20], name: 'Estrelas Vivas', baseCost: 4e53, costMultiplier: 25 },
+  { def: GENERATORS[21], name: 'Corações Infinitos', baseCost: 2e55, costMultiplier: 25 },
 ];
 
 export const TRAIL_GENERATOR_MAX_LEVEL = 14;
@@ -1634,6 +1761,9 @@ export const ACHIEVEMENT_GROUP_TITLES: Record<AchievementGroupId, string> = {
   gen_quasar: 'Núcleos de Quasar',
   gen_nebula: 'Berçários Estelares',
   gen_infinity: 'Sementes do Infinito',
+  gen_dream: 'Nuvens de Sonhos',
+  gen_starlight: 'Estrelas Adormecidas',
+  gen_heart: 'Corações do Cosmos',
   clicks: 'Toques & Pulso',
   lifetime: 'Colheita de Essência',
   seeds: 'Sementes de Luz',
@@ -1672,6 +1802,9 @@ const GENERATOR_PLURALS: Record<GeneratorId, string> = {
   quasar: 'Núcleos de Quasar',
   nebula: 'Berçários Estelares',
   infinity: 'Sementes do Infinito',
+  dream: 'Nuvens de Sonhos',
+  starlight: 'Estrelas Adormecidas',
+  heart: 'Corações do Cosmos',
 };
 
 /** Escada de unidades por gerador (10 níveis); níveis já cobertos por conquistas antigas são pulados. */
@@ -1695,6 +1828,9 @@ const HANDCRAFTED_GEN_TIERS: Partial<Record<GeneratorId, number[]>> = {
   quasar: [1],
   nebula: [1],
   infinity: [1],
+  dream: [1],
+  starlight: [1],
+  heart: [1],
 };
 
 function essenceAchievementName(exponent: number): string {
@@ -1930,6 +2066,30 @@ const NEW_CORE_ACHIEVEMENTS: Omit<AchievementDef, 'group'>[] = [
     check: (s) => s.totalEssence >= STAGE_THRESHOLDS[8],
   },
   {
+    id: 'first_dream',
+    name: 'Sonhador',
+    description: 'Compre uma Nuvem de Sonhos.',
+    check: (s) => (s.generators.dream ?? 0) >= 1,
+  },
+  {
+    id: 'first_starlight',
+    name: 'Estrela que acorda',
+    description: 'Compre uma Estrela Adormecida.',
+    check: (s) => (s.generators.starlight ?? 0) >= 1,
+  },
+  {
+    id: 'first_heart',
+    name: 'Coração do mundo',
+    description: 'Compre um Coração do Cosmos.',
+    check: (s) => (s.generators.heart ?? 0) >= 1,
+  },
+  {
+    id: 'era_dream',
+    name: 'Mundo dos Sonhos',
+    description: 'Alcance o estágio Mundo dos Sonhos.',
+    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[9],
+  },
+  {
     id: 'first_aurora',
     name: 'Luz dançante',
     description: 'Presencie uma aurora cósmica.',
@@ -2031,6 +2191,10 @@ const NEW_CORE_GROUPS: Record<string, AchievementGroupId> = {
   first_nebula: 'gen_nebula',
   first_infinity: 'gen_infinity',
   era_infinity: 'era',
+  first_dream: 'gen_dream',
+  first_starlight: 'gen_starlight',
+  first_heart: 'gen_heart',
+  era_dream: 'era',
   first_aurora: 'events',
   first_comet: 'events',
   first_supernova: 'events',
@@ -2120,6 +2284,9 @@ export const INITIAL_STATE: GameState = {
     quasar: 0,
     nebula: 0,
     infinity: 0,
+    dream: 0,
+    starlight: 0,
+    heart: 0,
   },
   upgrades: {
     touch: false,
@@ -2172,6 +2339,32 @@ export const INITIAL_STATE: GameState = {
     nebula_bloom: false,
     eternal_bloom: false,
     infinity_spark: false,
+    dream_spinner: false,
+    star_awakening: false,
+    cosmic_dream: false,
+    heartbeat: false,
+    mist: false,
+    warm_rain: false,
+    seed_song: false,
+    sap: false,
+    grove: false,
+    forest_touch: false,
+    bloom: false,
+    golden_flock: false,
+    village_bells: false,
+    masons: false,
+    choir: false,
+    star_map: false,
+    youth_spring: false,
+    twin_portal: false,
+    star_fleet: false,
+    sky_harvest: false,
+    cosmic_hand: false,
+    sky_calendar: false,
+    steward_eternal: false,
+    comet_rain: false,
+    dream_hand: false,
+    steward_dream: false,
   },
   trails: emptyTrails(),
   achievements: emptyAchievements(),
