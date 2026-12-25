@@ -3,7 +3,6 @@ import './App.css';
 import {
   ACHIEVEMENTS,
   applySpaceEvent,
-  AUTO_CLICK_INTERVAL_MS,
   buyGenerator,
   buyTrail,
   buyUpgrade,
@@ -29,6 +28,7 @@ import {
   GENERATORS,
   getActiveBuffLabel,
   getActiveContract,
+  getAutoClickStats,
   getClickComboMax,
   getClickComboMultiplier,
   getClickGain,
@@ -156,6 +156,8 @@ const SETTINGS_KEY = 'world-bloom-idle:settings';
 const STEWARD_KEY = 'world-bloom-idle:steward:v1';
 /** intervalo do Mordomo Estelar (auto-compra de geradores/milagres) */
 const STEWARD_TICK_MS = 800;
+/** Resolução do relógio do Toque automático (permite 1,5s, 1,0s e futuros upgrades mais rápidos). */
+const AUTO_CLICK_TICK_MS = 100;
 
 type StewardPrefs = { generators: boolean; upgrades: boolean; autoClick: boolean };
 
@@ -434,6 +436,9 @@ const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   workshop_reactor: 'gear',
   temple_sanctuary: 'temple',
   temple_starlight: 'temple',
+  steward_wind: 'wind',
+  steward_hands: 'hand',
+  steward_harmony: 'harmony',
 };
 
 function App() {
@@ -878,7 +883,8 @@ function App() {
   };
 
   // Mordomo Estelar (desbloqueia no Mundo Estelar): compra sozinho geradores e milagres;
-  // no Mundo Singular, o Toque automático dá um clique seco a cada 1,5s.
+  // no Mundo Singular, o Toque automático dá um toque a cada getAutoClickStats().intervalMs
+  // (1,5s base; 1,0s com "Mordomo Ágil"), com a mesma reação visual do clique manual.
   useEffect(() => {
     const canSteward = isStewardUnlocked(stage.level);
     const buyGens = canSteward && steward.generators;
@@ -888,6 +894,33 @@ function App() {
 
     let lastAutoClick = 0;
     let lastTrack = 0;
+
+    // Relógio próprio do Toque automático (resolução de 100ms): o intervalo efetivo vem dos
+    // upgrades comprados (getAutoClickStats) e é lido do estado mais recente a cada batida.
+    const autoTimer = autoClick
+      ? window.setInterval(() => {
+          const now = performance.now();
+          const prev = stateRef.current;
+          if (now - lastAutoClick < getAutoClickStats(prev.upgrades).intervalMs) return;
+          lastAutoClick = now;
+          const after = generateAutoEssence(prev);
+          if (after === prev) return;
+          const gained = Math.max(0, after.essence - prev.essence);
+          stateRef.current = after;
+          setState(after);
+          // o Toque automático parece um clique manual: o planeta reage (feliz), solta o
+          // "+valor" flutuante e as faíscas num ponto aleatório do mundo, com som de clique
+          const rect = document.querySelector('.world-button')?.getBoundingClientRect();
+          if (gained > 0 && rect && rect.width > 0) {
+            showClickFeedback(
+              gained,
+              rect.width * (0.3 + Math.random() * 0.4),
+              rect.height * (0.28 + Math.random() * 0.36),
+            );
+          }
+        }, AUTO_CLICK_TICK_MS)
+      : null;
+
     const timer = window.setInterval(() => {
       const prev = stateRef.current;
       let next = prev;
@@ -923,25 +956,6 @@ function App() {
         }
       }
       const now = performance.now();
-      if (autoClick && now - lastAutoClick >= AUTO_CLICK_INTERVAL_MS) {
-        lastAutoClick = now;
-        const beforeAuto = next;
-        const afterAuto = generateAutoEssence(next);
-        if (afterAuto !== next) {
-          const gained = Math.max(0, afterAuto.essence - beforeAuto.essence);
-          next = afterAuto;
-          // o Toque automático parece um clique manual: o planeta reage (feliz), solta o
-          // "+valor" flutuante e as faíscas num ponto aleatório do mundo, com som de clique
-          const rect = document.querySelector('.world-button')?.getBoundingClientRect();
-          if (gained > 0 && rect && rect.width > 0) {
-            showClickFeedback(
-              gained,
-              rect.width * (0.3 + Math.random() * 0.4),
-              rect.height * (0.28 + Math.random() * 0.36),
-            );
-          }
-        }
-      }
 
       if (next !== prev) {
         stateRef.current = next;
@@ -957,7 +971,10 @@ function App() {
         }
       }
     }, STEWARD_TICK_MS);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      if (autoTimer != null) window.clearInterval(autoTimer);
+    };
     // o intervalo lê o estado mais recente por stateRef; só reinicia quando as opções ou a era mudam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steward, stage.level]);
@@ -1037,6 +1054,8 @@ function App() {
     });
     playSfx('upgrade');
   };
+
+  const autoClickStats = getAutoClickStats(state.upgrades);
 
   const toggleSteward = (key: keyof StewardPrefs) => {
     setSteward((prev) => {
@@ -1888,7 +1907,7 @@ function App() {
                   disabled={!autoClickUnlocked}
                   title={
                     autoClickUnlocked
-                      ? 'Dá um toque automático no mundo a cada 1,5s (sem acumular Pulso)'
+                      ? `Toque automático a cada ${formatRate(autoClickStats.intervalMs / 1000)}s · ${formatRate(autoClickStats.power)}× essência por toque · ${autoClickStats.pulso ? 'acumula e usa o Pulso como um clique manual' : 'sem acumular Pulso'}`
                       : `Desbloqueia em: ${STAGE_NAMES[7]}`
                   }
                 >

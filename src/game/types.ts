@@ -71,7 +71,11 @@ export type UpgradeId =
   | 'village_towers'
   | 'workshop_reactor'
   | 'temple_starlight'
-  | 'village_spires';
+  | 'village_spires'
+  // upgrades do Toque automático do Mordomo Estelar (era 7)
+  | 'steward_wind'
+  | 'steward_hands'
+  | 'steward_harmony';
 
 export type UpgradeTarget =
   | 'click'
@@ -81,7 +85,11 @@ export type UpgradeTarget =
   | 'offlineCap'
   | 'comboCap'
   | 'eventDuration'
-  | 'eventPower';
+  | 'eventPower'
+  // Toque automático do Mordomo: velocidade (intervalo ÷), força (ganho ×) e flag de Pulso
+  | 'autoClickRate'
+  | 'autoClickPower'
+  | 'autoClickPulso';
 
 export type UpgradeDef = {
   id: UpgradeId;

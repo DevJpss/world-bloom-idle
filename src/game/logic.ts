@@ -615,6 +615,15 @@ export const UPGRADES: UpgradeDef[] = [
     minStage: 7,
   },
   {
+    id: 'steward_wind',
+    name: 'Mordomo Ágil',
+    description: 'O Toque automático do Mordomo fica 50% mais rápido: 1,5s → 1,0s entre toques.',
+    cost: 4_000_000_000_000_000_000_000_000,
+    target: 'autoClickRate',
+    multiplier: 1.5,
+    minStage: 7,
+  },
+  {
     id: 'swarm',
     name: 'Enxame Solar',
     description: 'Mantos Solares produzem o dobro.',
@@ -622,6 +631,15 @@ export const UPGRADES: UpgradeDef[] = [
     target: 'generator',
     generatorId: 'dyson',
     multiplier: 2,
+  },
+  {
+    id: 'steward_hands',
+    name: 'Mãos Cósmicas',
+    description: 'Cada Toque automático do Mordomo rende o dobro de essência.',
+    cost: 60_000_000_000_000_000_000_000_000,
+    target: 'autoClickPower',
+    multiplier: 2,
+    minStage: 7,
   },
   {
     id: 'awakening',
@@ -640,6 +658,16 @@ export const UPGRADES: UpgradeDef[] = [
     target: 'generator',
     generatorId: 'singularity',
     multiplier: 2,
+  },
+  {
+    id: 'steward_harmony',
+    name: 'Harmonia do Mordomo',
+    description:
+      'O Toque automático vira um clique com Pulso: soma pilha (até o teto), usa o multiplicador do Pulso e renova a janela.',
+    cost: 2_000_000_000_000_000_000_000_000_000,
+    target: 'autoClickPulso',
+    multiplier: 1,
+    minStage: 7,
   },
 ];
 
@@ -1636,6 +1664,9 @@ export const INITIAL_STATE: GameState = {
     workshop_reactor: false,
     temple_starlight: false,
     village_spires: false,
+    steward_wind: false,
+    steward_hands: false,
+    steward_harmony: false,
   },
   trails: emptyTrails(),
   achievements: emptyAchievements(),
@@ -2130,8 +2161,10 @@ export function applyAchievements(state: GameState): GameState {
 
 export const STEWARD_UNLOCK_STAGE = 6;
 export const AUTO_CLICK_UNLOCK_STAGE = 7;
-/** Intervalo entre toques automáticos (1 clique sem Pulso a cada 1,5s). */
+/** Intervalo base entre toques automáticos do Mordomo (1,5s). */
 export const AUTO_CLICK_INTERVAL_MS = 1500;
+/** Menor intervalo possível entre toques automáticos (trava de segurança para upgrades futuros). */
+export const AUTO_CLICK_MIN_INTERVAL_MS = 250;
 
 export function isStewardUnlocked(stageLevel: number): boolean {
   return stageLevel >= STEWARD_UNLOCK_STAGE;
@@ -2141,12 +2174,57 @@ export function isAutoClickUnlocked(stageLevel: number): boolean {
   return stageLevel >= AUTO_CLICK_UNLOCK_STAGE;
 }
 
+export type AutoClickStats = {
+  /** Intervalo entre toques automáticos (ms): cai com "Mordomo Ágil". */
+  intervalMs: number;
+  /** Multiplicador de essência por toque: sobe com "Mãos Cósmicas". */
+  power: number;
+  /** true com "Harmonia do Mordomo": o toque vira clique com Pulso (soma pilha e usa o multiplicador). */
+  pulso: boolean;
+};
+
+/** Efeitos dos upgrades do Toque automático do Mordomo (velocidade, força e Pulso). */
+export function getAutoClickStats(upgrades: GameState['upgrades']): AutoClickStats {
+  let intervalMs = AUTO_CLICK_INTERVAL_MS;
+  let power = 1;
+  let pulso = false;
+  for (const def of UPGRADES) {
+    if (!upgrades[def.id]) continue;
+    if (def.target === 'autoClickRate') intervalMs /= def.multiplier;
+    else if (def.target === 'autoClickPower') power *= def.multiplier;
+    else if (def.target === 'autoClickPulso') pulso = true;
+  }
+  return {
+    intervalMs: Math.max(AUTO_CLICK_MIN_INTERVAL_MS, Math.round(intervalMs)),
+    power,
+    pulso,
+  };
+}
+
 /**
- * Toque automático: gera um clique "seco" (valor base do clique, sem multiplicador de Pulso
- * e sem acumular pilhas) e conta como clique normal nas estatísticas.
+ * Toque automático do Mordomo Estelar. Sem a "Harmonia do Mordomo" é um clique "seco":
+ * valor base do clique × força ("Mãos Cósmicas" / `power`), sem Pulso e sem acumular pilhas.
+ * Com a Harmonia ele vira um clique com Pulso igual ao manual: soma pilha (até o teto de
+ * getClickComboMax), multiplica pelo Pulso atual e renova a janela do Pulso. Em ambos os
+ * casos conta como clique normal nas estatísticas e nunca passa do teto de número do jogo.
  */
 export function generateAutoEssence(state: GameState): GameState {
-  const amount = clampGameNumber(getClickValue(state));
+  const stats = getAutoClickStats(state.upgrades);
+  const base = getClickValue(state) * stats.power;
+  if (!stats.pulso) {
+    const amount = clampGameNumber(base);
+    return applyAchievements({
+      ...state,
+      essence: clampGameNumber(state.essence + amount),
+      totalEssence: clampGameNumber(state.totalEssence + amount),
+      lifetimeEssence: clampGameNumber(state.lifetimeEssence + amount),
+      totalClicks: state.totalClicks + 1,
+      hasClicked: true,
+    });
+  }
+  const maxStacks = getClickComboMax(state.upgrades, state.trails);
+  const stackBefore = state.clickComboTime > 0 ? Math.min(maxStacks, state.clickCombo) : 0;
+  const amount = clampGameNumber(base * (1 + CLICK_COMBO_STEP * stackBefore));
   return applyAchievements({
     ...state,
     essence: clampGameNumber(state.essence + amount),
@@ -2154,6 +2232,8 @@ export function generateAutoEssence(state: GameState): GameState {
     lifetimeEssence: clampGameNumber(state.lifetimeEssence + amount),
     totalClicks: state.totalClicks + 1,
     hasClicked: true,
+    clickCombo: Math.min(maxStacks, stackBefore + 1),
+    clickComboTime: getClickComboWindow(state.upgrades, state.trails),
   });
 }
 

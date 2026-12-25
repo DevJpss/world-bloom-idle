@@ -536,6 +536,34 @@ const ICONS = {
       <circle cx="41" cy="35" r="2.1" fill="#6fd0ff" stroke={INK} strokeWidth="1.6" />
     </>
   ),
+  wind: (
+    <>
+      <path d="M7 15h18c6 0 8.4-7.4 3.4-9.8-3.4-1.6-6.2.6-6.2 3.2" fill="none" stroke={INK} strokeWidth="6.4" strokeLinecap="round" />
+      <path d="M7 15h18c6 0 8.4-7.4 3.4-9.8-3.4-1.6-6.2.6-6.2 3.2" fill="none" stroke="#6fd0ff" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M9 25h25c6.4 0 8.6 7.6 3.6 10-3.4 1.6-6.2-.8-6.2-3.4" fill="none" stroke={INK} strokeWidth="6.4" strokeLinecap="round" />
+      <path d="M9 25h25c6.4 0 8.6 7.6 3.6 10-3.4 1.6-6.2-.8-6.2-3.4" fill="none" stroke="#b9a6ff" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M13 37h13" fill="none" stroke={INK} strokeWidth="6.4" strokeLinecap="round" />
+      <path d="M13 37h13" fill="none" stroke="#ffd45c" strokeWidth="3.2" strokeLinecap="round" />
+    </>
+  ),
+  hand: (
+    <>
+      <path d="M14 41c-4.4-3-6.4-8.4-5.6-14l2-9.4c.6-2.8 4.6-2.2 4.4.8L16 24l1-13c.2-3 4.4-3 4.4 0v11l.8-12c.2-3 4.4-2.8 4.4.2V23l1.2-9c.4-2.8 4.6-2.2 4.2.8L31 31c-.6 5-3.2 8-7 10H14Z" fill="#ffd9c2" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M18.4 34.4c2.4 1.6 5.6 1.6 8 0" fill="none" stroke="#e0a684" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M37 4c1.1 4.8 3.3 7 8.1 8.1-4.8 1.1-7 3.3-8.1 8.1-1.1-4.8-3.3-7-8.1-8.1 4.8-1.1 7-3.3 8.1-8.1Z" fill="#ffd45c" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+    </>
+  ),
+  harmony: (
+    <>
+      <circle cx="18" cy="24" r="10.6" fill="none" stroke={INK} strokeWidth="7.4" />
+      <circle cx="18" cy="24" r="10.6" fill="none" stroke="#6fd0ff" strokeWidth="3.2" />
+      <circle cx="30" cy="24" r="10.6" fill="none" stroke={INK} strokeWidth="7.4" />
+      <circle cx="30" cy="24" r="10.6" fill="none" stroke="#ff9fcb" strokeWidth="3.2" />
+      <path d="M24 18c-2.6-3.2-7-1.4-7 2.2 0 3.2 4 5.8 7 8 3-2.2 7-4.8 7-8 0-3.6-4.4-5.4-7-2.2Z" fill="#ffd45c" stroke={INK} strokeWidth="2.4" strokeLinejoin="round" />
+      <circle cx="8" cy="8" r="2.2" fill="#ffd45c" stroke={INK} strokeWidth="1.6" />
+      <circle cx="41" cy="41" r="2.2" fill="#6fd0ff" stroke={INK} strokeWidth="1.6" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

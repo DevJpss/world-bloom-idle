@@ -115,7 +115,7 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
         era: 7,
         gens: ['forge', 'dyson', 'singularity'],
         trails: ['gen_forge', 'gen_dyson', 'gen_singularity'],
-        ups: ['village_spires', 'bellows', 'swarm', 'awakening', 'horizon'],
+        ups: ['village_spires', 'bellows', 'swarm', 'awakening', 'horizon', 'steward_wind', 'steward_hands', 'steward_harmony'],
       },
     ];
     let seen = emptyNoveltySeen();
@@ -144,7 +144,7 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
         expect(step.ups).toContain(form.upgradeId);
       }
     }
-    // todo o catálogo de upgrades (41) passou como novidade exatamente uma vez ao longo das 8 eras
+    // todo o catálogo de upgrades (44) passou como novidade exatamente uma vez ao longo das 8 eras
     expect(totalSeenUps).toBe(UPGRADES.length);
     expect(seen.upgrades).toHaveLength(UPGRADES.length);
     expect(seen.generators).toHaveLength(GENERATORS.length);

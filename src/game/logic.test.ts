@@ -5,6 +5,7 @@ import {
   ACHIEVEMENT_GROUP_TITLES,
   applyAchievements,
   applySpaceEvent,
+  AUTO_CLICK_MIN_INTERVAL_MS,
   buyGenerator,
   buyTrail,
   buyUpgrade,
@@ -12,6 +13,7 @@ import {
   canBuyUpgrade,
   canPrestige,
   CLICK_COMBO_MAX,
+  CLICK_COMBO_STEP,
   CLICK_COMBO_WINDOW,
   CLICK_EPS_SHARE,
   clampGameNumber,
@@ -38,6 +40,7 @@ import {
   GENERATORS,
   getActiveBuffLabel,
   getActiveContract,
+  getAutoClickStats,
   getClickComboMax,
   getClickComboMultiplier,
   getClickComboWindow,
@@ -557,8 +560,8 @@ describe('ferramentas de desenvolvimento', () => {
     expect(next.totalEssence).toBeCloseTo(60, 5);
   });
 
-  it('UPGRADES tem 41 definições únicas, ordenadas por custo, cobrindo todos os 16 geradores (com as formas das eras) + utilidades', () => {
-    expect(UPGRADES).toHaveLength(41);
+  it('UPGRADES tem 44 definições únicas, ordenadas por custo, cobrindo todos os 16 geradores (com as formas das eras) + utilidades', () => {
+    expect(UPGRADES).toHaveLength(44);
     expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
     const costs = UPGRADES.map((u) => u.cost);
     expect(costs).toEqual([...costs].sort((a, b) => a - b));
@@ -578,6 +581,10 @@ describe('ferramentas de desenvolvimento', () => {
     expect(UPGRADES.some((u) => u.target === 'comboCap')).toBe(true);
     expect(UPGRADES.some((u) => u.target === 'eventDuration')).toBe(true);
     expect(UPGRADES.some((u) => u.target === 'eventPower')).toBe(true);
+    // 3 upgrades do Toque automático do Mordomo (todos da era 7)
+    const autoUps = UPGRADES.filter((u) => u.target.startsWith('autoClick'));
+    expect(autoUps.map((u) => u.id)).toEqual(['steward_wind', 'steward_hands', 'steward_harmony']);
+    for (const def of autoUps) expect(getUpgradeUnlockStage(def)).toBe(7);
     for (const def of generatorUpgrades) {
       expect(def.multiplier).toBeGreaterThan(1);
     }
@@ -1411,6 +1418,85 @@ describe('contratos cósmicos, Mordomo Estelar e Toque automático', () => {
     expect(auto.totalClicks).toBe(s.totalClicks + 1);
     expect(auto.clickCombo).toBe(0);
     expect(auto.essence - s.essence).toBeCloseTo(getClickValue(s), 6);
+  });
+
+  it('upgrades do Toque automático: Mordomo Ágil (÷1,5 no intervalo), Mãos Cósmicas (×2 no ganho) e Harmonia (Pulso)', () => {
+    const defs = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
+    expect(defs.steward_wind).toMatchObject({ target: 'autoClickRate', multiplier: 1.5, minStage: 7 });
+    expect(defs.steward_hands).toMatchObject({ target: 'autoClickPower', multiplier: 2, minStage: 7 });
+    expect(defs.steward_harmony).toMatchObject({ target: 'autoClickPulso', minStage: 7 });
+    // custos crescentes dentro da era 7 (ordenados junto com os outros upgrades do Mundo Singular)
+    expect(defs.steward_wind.cost).toBeLessThan(defs.steward_hands.cost);
+    expect(defs.steward_hands.cost).toBeLessThan(defs.steward_harmony.cost);
+
+    const base = INITIAL_STATE.upgrades;
+    expect(getAutoClickStats(base)).toEqual({ intervalMs: 1500, power: 1, pulso: false });
+    expect(getAutoClickStats({ ...base, steward_wind: true })).toEqual({ intervalMs: 1000, power: 1, pulso: false });
+    expect(getAutoClickStats({ ...base, steward_hands: true })).toEqual({ intervalMs: 1500, power: 2, pulso: false });
+    expect(getAutoClickStats({ ...base, steward_harmony: true })).toEqual({ intervalMs: 1500, power: 1, pulso: true });
+    const all = getAutoClickStats({ ...base, steward_wind: true, steward_hands: true, steward_harmony: true });
+    expect(all).toEqual({ intervalMs: 1000, power: 2, pulso: true });
+    // trava de segurança para upgrades futuros mais rápidos
+    expect(AUTO_CLICK_MIN_INTERVAL_MS).toBeGreaterThanOrEqual(100);
+    expect(all.intervalMs).toBeGreaterThanOrEqual(AUTO_CLICK_MIN_INTERVAL_MS);
+  });
+
+  it('Toque automático com Harmonia vira Pulso (soma pilha, usa o multiplicador e renova a janela) e Mãos Cósmicas dobra tudo', () => {
+    const gens = { ...INITIAL_STATE.generators, rain: 10 };
+    const ups = (extra: Partial<GameState['upgrades']>) => ({ ...INITIAL_STATE.upgrades, ...extra });
+
+    // Mãos Cósmicas: clique seco em dobro, sem acumular Pulso
+    const strongState = recalcDerived(makeState({ generators: gens, upgrades: ups({ steward_hands: true }) }));
+    const strong = generateAutoEssence(strongState);
+    expect(strong.clickCombo).toBe(0);
+    expect(strong.clickComboTime).toBe(0);
+    expect(strong.totalClicks).toBe(strongState.totalClicks + 1);
+    expect(strong.essence - strongState.essence).toBeCloseTo(getClickValue(strongState) * 2, 6);
+
+    // Harmonia: o 1º toque vale como 1º clique (sem pilha anterior), soma 1 pilha e abre a janela
+    const harmonyState = recalcDerived(makeState({ generators: gens, upgrades: ups({ steward_harmony: true }) }));
+    const win = getClickComboWindow(harmonyState.upgrades, harmonyState.trails);
+    const first = generateAutoEssence(harmonyState);
+    expect(first.clickCombo).toBe(1);
+    expect(first.clickComboTime).toBeCloseTo(win, 6);
+    expect(first.essence - harmonyState.essence).toBeCloseTo(getClickValue(harmonyState), 6);
+
+    // 2º toque emenda: usa a pilha anterior (×1,2) e sobe para 2
+    const second = generateAutoEssence(first);
+    expect(second.clickCombo).toBe(2);
+    expect(second.clickComboTime).toBeCloseTo(win, 6);
+    // o 1º toque também libera conquistas (que aumentam a produção); o valor base é o do estado atual
+    expect(second.essence - first.essence).toBeCloseTo(getClickValue(first) * (1 + CLICK_COMBO_STEP), 6);
+
+    // Harmonia + Mãos Cósmicas: ×2 em cima do Pulso
+    const full = recalcDerived(
+      makeState({ generators: gens, upgrades: ups({ steward_hands: true, steward_harmony: true }) }),
+    );
+    const fullFirst = generateAutoEssence(full);
+    expect(fullFirst.essence - full.essence).toBeCloseTo(getClickValue(full) * 2, 6);
+    const fullSecond = generateAutoEssence(fullFirst);
+    expect(fullSecond.essence - fullFirst.essence).toBeCloseTo(getClickValue(fullFirst) * 2 * (1 + CLICK_COMBO_STEP), 6);
+
+    // Pulso frio não conta pilha antiga: usa 0 antes e ainda assim liga o Pulso
+    const cold = generateAutoEssence({ ...fullSecond, clickCombo: 4, clickComboTime: 0 });
+    expect(cold.clickCombo).toBe(1);
+    expect(cold.clickComboTime).toBeCloseTo(win, 6);
+    expect(cold.essence - fullSecond.essence).toBeCloseTo(getClickValue(fullSecond) * 2, 6);
+
+    // teto de pilhas respeitado (não passa de getClickComboMax e usa o teto no multiplicador)
+    const maxStacks = getClickComboMax(harmonyState.upgrades, harmonyState.trails);
+    const atMax = generateAutoEssence({ ...first, clickCombo: maxStacks, clickComboTime: win });
+    expect(atMax.clickCombo).toBe(maxStacks);
+    expect(atMax.essence - first.essence).toBeCloseTo(
+      getClickValue(first) * (1 + CLICK_COMBO_STEP * maxStacks),
+      6,
+    );
+
+    // dano gigante nunca passa do teto do jogo
+    const huge = { ...full, essence: MAX_GAME_NUMBER - 1, totalEssence: MAX_GAME_NUMBER, lifetimeEssence: MAX_GAME_NUMBER };
+    const capped = generateAutoEssence(huge);
+    expect(capped.essence).toBe(MAX_GAME_NUMBER);
+    expect(capped.totalEssence).toBe(MAX_GAME_NUMBER);
   });
 
   it('devMaxTrails leva todas as trilhas ao máximo e libera conquistas de trilha', () => {
