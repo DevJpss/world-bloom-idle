@@ -5687,3 +5687,112 @@
 .window-stage-7 .win-cloudlet.c2 {
   opacity: calc((1 - var(--sky-night, 0) * 0.7) * 0.38);
 }
+
+/* ============================================================
+   NOVIDADES — selos numéricos nas abas que contam o que há de novo
+   e somem ao clicar na aba; chips "Novo"/"Nova" nos itens recém-vistos
+   ============================================================ */
+.tab-badge.is-new {
+  background: linear-gradient(180deg, #ffe08a 0%, #ff9f4a 100%);
+  color: #2a1204;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 2px rgba(255, 150, 70, 0.28), 0 0 14px rgba(255, 170, 80, 0.65);
+  animation: newBadgePulse 1.5s ease-in-out infinite;
+}
+@keyframes newBadgePulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 2px rgba(255, 150, 70, 0.28), 0 0 10px rgba(255, 170, 80, 0.5);
+  }
+  50% {
+    transform: scale(1.14);
+    box-shadow: 0 0 0 4px rgba(255, 150, 70, 0.16), 0 0 16px rgba(255, 170, 80, 0.8);
+  }
+}
+.novo-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #2a1204;
+  background: linear-gradient(180deg, #fff2c2 0%, #ffb84d 100%);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 2px rgba(255, 160, 70, 0.2), 0 0 10px rgba(255, 170, 80, 0.42);
+  vertical-align: middle;
+}
+.gen-title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.afford-note {
+  margin: 0 2px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #9fb0e8;
+}
+.afford-note strong {
+  color: #9af8d6;
+  font-weight: 800;
+}
+.afford-inline {
+  color: #9af8d6;
+  font-weight: 700;
+}
+.ach-group-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.ach-group-new {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #2a1204;
+  background: linear-gradient(180deg, #ffe08a 0%, #ffb04d 100%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 0 10px rgba(255, 170, 80, 0.4);
+}
+.ach-group.has-new {
+  border-color: rgba(255, 190, 90, 0.55);
+}
+.ach-group .ach-group-top {
+  gap: 6px;
+}
+.ach-group .ach-group-top > strong {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ach-new {
+  margin-left: 2px;
+}
+.ach-group-list .achievement-card.is-new {
+  border-color: rgba(255, 190, 90, 0.7);
+  box-shadow: inset 4px 0 0 var(--gold), 0 0 18px rgba(255, 180, 80, 0.2), 0 3px 0 rgba(6, 8, 32, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-badge.is-new {
+    animation: none !important;
+  }
+}

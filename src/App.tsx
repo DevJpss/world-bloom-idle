@@ -74,6 +74,15 @@ import {
   type CosmeticId,
 } from './game/cosmetics';
 import {
+  countNovelties,
+  emptyNoveltySeen,
+  getNewNoveltyIds,
+  markNoveltySeen,
+  NOVELTY_STORAGE_KEY,
+  sanitizeNoveltySeen,
+  type NoveltySeen,
+} from './game/novelties';
+import {
   AUTOSAVE_INTERVAL_MS,
   clearSave,
   loadGame,
@@ -169,6 +178,17 @@ function loadCosmetic(): CosmeticId {
     return sanitizeCosmeticId(localStorage.getItem(COSMETIC_SELECTION_KEY));
   } catch {
     return 'none';
+  }
+}
+
+/** "Novidades" já vistas por aba (selos numéricos que somem ao clicar na aba). */
+function loadNoveltySeen(): NoveltySeen {
+  try {
+    const raw = localStorage.getItem(NOVELTY_STORAGE_KEY);
+    if (!raw) return emptyNoveltySeen();
+    return sanitizeNoveltySeen(JSON.parse(raw) as unknown);
+  } catch {
+    return emptyNoveltySeen();
   }
 }
 
@@ -408,6 +428,10 @@ function App() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [steward, setSteward] = useState<StewardPrefs>(loadSteward);
   const [contractFlash, setContractFlash] = useState<{ id: number; text: string } | null>(null);
+  // "novidades" das abas: noveltySeen = o que já foi visto (persistido); noveltyHighlight = o que
+  // ganhou o chip "Novo"/"Nova" ao clicar na aba agora (some ao trocar de aba ou clicar de novo)
+  const [noveltySeen, setNoveltySeen] = useState<NoveltySeen>(loadNoveltySeen);
+  const [noveltyHighlight, setNoveltyHighlight] = useState<NoveltySeen>(emptyNoveltySeen);
   // deslocamento (px) do centro da lua até o centro do sol + escala para cobri-lo no eclipse
   const [eclipseGeom, setEclipseGeom] = useState<{ dx: number; dy: number; scale: number } | null>(null);
   const [eventFlash, setEventFlash] = useState<{ id: number; text: string } | null>(null);
@@ -758,6 +782,15 @@ function App() {
     }
   }, [steward]);
 
+  // "Novidades" vistas por aba (selos somem ao clicar; sobrevivem a recargas e ao Renascer)
+  useEffect(() => {
+    try {
+      localStorage.setItem(NOVELTY_STORAGE_KEY, JSON.stringify(noveltySeen));
+    } catch {
+      // storage indisponível: ignora
+    }
+  }, [noveltySeen]);
+
   // Mordomo Estelar (desbloqueia no Mundo Estelar): compra sozinho geradores e milagres;
   // no Mundo Singular, o Toque automático dá um clique seco a cada 1,5s.
   useEffect(() => {
@@ -1004,6 +1037,8 @@ function App() {
     if (contractFlashTimer.current != null) window.clearTimeout(contractFlashTimer.current);
     prevAchievementsRef.current = fresh.achievements;
     prevContractsRef.current = fresh.contractsDone;
+    setNoveltySeen(emptyNoveltySeen());
+    setNoveltyHighlight(emptyNoveltySeen());
     saveGame(fresh);
   };
 
@@ -1189,9 +1224,21 @@ function App() {
   ).length;
   const affordableUpgrades = UPGRADES.filter((def) => canBuyUpgrade(state, def)).length;
   const affordableTrails = TRAILS.filter((def) => canBuyTrail(state, def)).length;
+  // Novidades por aba: o que já está liberado/desbloqueado e ainda não foi visto desde o último clique.
+  // O selo numérico da aba mostra essa contagem e some quando o jogador clica na aba.
+  const newNovelties = getNewNoveltyIds(state, noveltySeen);
+  const newCounts = countNovelties(newNovelties);
+  const highlight = noveltyHighlight;
+  const openShopTab = (tab: ShopTab) => {
+    setShopTab(tab);
+    const fresh = newNovelties[tab];
+    setNoveltyHighlight((prev) => ({ ...prev, [tab]: [...fresh] }));
+    if (fresh.length > 0) {
+      setNoveltySeen((prev) => markNoveltySeen(prev, tab, fresh));
+    }
+  };
   const nextGoal = getNextGoal(state);
   const offlineCapLabel = formatOfflineCap(getOfflineCapSeconds(state.upgrades, state.trails));
-  const unlockedAchievements = countUnlockedAchievements(state.achievements);
   const trailLevelsOwned = countTrailLevels(state.trails);
   const prestigeGain = getPrestigeGain(state.totalEssence, state.prestigeCount);
   const canPrestigeNow = canPrestige(state);
@@ -1738,13 +1785,17 @@ function App() {
               role="tab"
               aria-selected={shopTab === 'generators'}
               className={`shop-tab ${shopTab === 'generators' ? 'active' : ''}`}
-              onClick={() => setShopTab('generators')}
+              onClick={() => openShopTab('generators')}
             >
               <Icon name="sprout" size={18} />
               Geradores
-              {affordableGenerators > 0 && (
-                <span className="tab-badge" aria-label={`${affordableGenerators} disponíveis`}>
-                  {affordableGenerators}
+              {newCounts.generators > 0 && (
+                <span
+                  className="tab-badge is-new"
+                  aria-label={`${newCounts.generators} ${newCounts.generators === 1 ? 'novidade' : 'novidades'} — Geradores`}
+                  title="O que há de novo aqui — clique na aba para marcar como visto"
+                >
+                  {newCounts.generators}
                 </span>
               )}
             </button>
@@ -1752,13 +1803,17 @@ function App() {
               role="tab"
               aria-selected={shopTab === 'upgrades'}
               className={`shop-tab ${shopTab === 'upgrades' ? 'active' : ''}`}
-              onClick={() => setShopTab('upgrades')}
+              onClick={() => openShopTab('upgrades')}
             >
               <Icon name="sparkle" size={18} />
               Upgrades
-              {affordableUpgrades > 0 && (
-                <span className="tab-badge" aria-label={`${affordableUpgrades} disponíveis`}>
-                  {affordableUpgrades}
+              {newCounts.upgrades > 0 && (
+                <span
+                  className="tab-badge is-new"
+                  aria-label={`${newCounts.upgrades} ${newCounts.upgrades === 1 ? 'novidade' : 'novidades'} — Upgrades`}
+                  title="O que há de novo aqui — clique na aba para marcar como visto"
+                >
+                  {newCounts.upgrades}
                 </span>
               )}
             </button>
@@ -1766,13 +1821,17 @@ function App() {
               role="tab"
               aria-selected={shopTab === 'trails'}
               className={`shop-tab ${shopTab === 'trails' ? 'active' : ''}`}
-              onClick={() => setShopTab('trails')}
+              onClick={() => openShopTab('trails')}
             >
               <Icon name="wave" size={18} />
               Trilhas
-              {affordableTrails > 0 && (
-                <span className="tab-badge" aria-label={`${affordableTrails} trilhas disponíveis`}>
-                  {affordableTrails}
+              {newCounts.trails > 0 && (
+                <span
+                  className="tab-badge is-new"
+                  aria-label={`${newCounts.trails} ${newCounts.trails === 1 ? 'novidade' : 'novidades'} — Trilhas`}
+                  title="O que há de novo aqui — clique na aba para marcar como visto"
+                >
+                  {newCounts.trails}
                 </span>
               )}
             </button>
@@ -1780,13 +1839,17 @@ function App() {
               role="tab"
               aria-selected={shopTab === 'achievements'}
               className={`shop-tab ${shopTab === 'achievements' ? 'active' : ''}`}
-              onClick={() => setShopTab('achievements')}
+              onClick={() => openShopTab('achievements')}
             >
               <Icon name="trophy" size={18} />
               Conquistas
-              {unlockedAchievements > 0 && (
-                <span className="tab-badge" aria-label={`${unlockedAchievements} desbloqueadas`}>
-                  {unlockedAchievements}
+              {newCounts.achievements > 0 && (
+                <span
+                  className="tab-badge is-new"
+                  aria-label={`${newCounts.achievements} ${newCounts.achievements === 1 ? 'novidade' : 'novidades'} — Conquistas`}
+                  title="O que há de novo aqui — clique na aba para marcar como visto"
+                >
+                  {newCounts.achievements}
                 </span>
               )}
             </button>
@@ -1809,7 +1872,15 @@ function App() {
 
           <div className="shop-list">
             {shopTab === 'generators' ? (
-              GENERATORS.map((def, index) => {
+              <>
+                {affordableGenerators > 0 && (
+                  <p className="afford-note">
+                    <strong>{affordableGenerators}</strong>{' '}
+                    {affordableGenerators === 1 ? 'gerador disponível' : 'geradores disponíveis'} para
+                    comprar agora
+                  </p>
+                )}
+                {GENERATORS.map((def, index) => {
                 const eraDivider =
                   index === 0 || GENERATORS[index - 1].minStage !== def.minStage ? (
                     <div className="gen-era-divider" key={`era-${def.minStage}`}>
@@ -1847,6 +1918,7 @@ function App() {
                 }
 
                 const owned = state.generators[def.id] ?? 0;
+                const isNewGen = highlight.generators.includes(def.id);
                 const each = def.baseProduction * getGeneratorMultiplier(state, def.id, owned);
                 const echo = getEraEchoMultiplier(def.minStage, stage.level);
                 const msMult = getMilestoneMultiplier(owned);
@@ -1886,6 +1958,11 @@ function App() {
                         <span className="gen-top">
                           <span className="gen-name">{def.name}</span>
                           <span className="gen-tags">
+                            {isNewGen && (
+                              <span className="novo-chip" title="Gerador recém-desbloqueado">
+                                Novo
+                              </span>
+                            )}
                             {echo > 1 && (
                               <span
                                 className="gen-eco"
@@ -1928,19 +2005,31 @@ function App() {
                     </button>
                   </Fragment>
                 );
-              })
+              })}
+              </>
             ) : shopTab === 'upgrades' ? (
               <>
                 <p className="catalog-note">
                   Catálogo: <strong>{UPGRADES.length}</strong> milagres únicos +{' '}
                   <strong>{TRAIL_LEVELS_TOTAL}</strong> níveis de trilha ={' '}
                   <strong>{UPGRADE_CATALOG_SIZE}</strong> upgrades
+                  {affordableUpgrades > 0 && (
+                    <>
+                      {' '}
+                      ·{' '}
+                      <span className="afford-inline">
+                        {affordableUpgrades} {affordableUpgrades === 1 ? 'disponível' : 'disponíveis'}{' '}
+                        agora
+                      </span>
+                    </>
+                  )}
                 </p>
                 {UPGRADES.map((def) => {
                   const bought = state.upgrades[def.id];
                   const unlocked = isUpgradeUnlocked(state, def);
                   const canBuy = canBuyUpgrade(state, def);
                   const unlockStage = getUpgradeUnlockStage(def);
+                  const isNewUpgrade = highlight.upgrades.includes(def.id);
                   return (
                     <button
                       key={def.id}
@@ -1954,7 +2043,14 @@ function App() {
                       </span>
                       <span className="up-body">
                         <span className="gen-top">
-                          <span className="gen-name">{def.name}</span>
+                          <span className="gen-title">
+                            <span className="gen-name">{def.name}</span>
+                            {isNewUpgrade && (
+                              <span className="novo-chip" title="Upgrade recém-liberado pela era">
+                                Novo
+                              </span>
+                            )}
+                          </span>
                           <span className="gen-owned">
                             {bought ? 'Comprado' : !unlocked ? 'bloqueado' : formatNumber(def.cost)}
                           </span>
@@ -1978,6 +2074,15 @@ function App() {
                 <p className="catalog-note">
                   Trilhas são upgrades repetíveis: cada nível fica mais caro e zeram no Renascer. Níveis
                   comprados nesta run: <strong>{trailLevelsOwned}</strong>/{TRAIL_LEVELS_TOTAL}.
+                  {affordableTrails > 0 && (
+                    <>
+                      {' '}
+                      ·{' '}
+                      <span className="afford-inline">
+                        {affordableTrails} {affordableTrails === 1 ? 'disponível' : 'disponíveis'} agora
+                      </span>
+                    </>
+                  )}
                 </p>
                 {TRAILS.map((def) => {
                   const level = getTrailLevel(state.trails, def.id);
@@ -1986,6 +2091,7 @@ function App() {
                   const cost = getTrailCost(def, level);
                   const canBuy = canBuyTrail(state, def);
                   const nextLevel = Math.min(def.maxLevel, level + 1);
+                  const isNewTrail = highlight.trails.includes(def.id);
                   return (
                     <button
                       key={def.id}
@@ -1999,7 +2105,14 @@ function App() {
                       </span>
                       <span className="up-body">
                         <span className="gen-top">
-                          <span className="gen-name">{def.name}</span>
+                          <span className="gen-title">
+                            <span className="gen-name">{def.name}</span>
+                            {isNewTrail && (
+                              <span className="novo-chip" title="Trilha recém-liberada pela era">
+                                Novo
+                              </span>
+                            )}
+                          </span>
                           <span className="gen-owned">
                             {maxed ? 'Máxima' : !unlocked ? 'bloqueada' : `Nv ${level}/${def.maxLevel}`}
                           </span>
@@ -2035,7 +2148,7 @@ function App() {
                 })}
               </>
             ) : (
-              <AchievementsPanel achievements={state.achievements} />
+              <AchievementsPanel achievements={state.achievements} newIds={highlight.achievements} />
             )}
           </div>
 

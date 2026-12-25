@@ -50,11 +50,17 @@ type Group = {
 
 type AchievementsPanelProps = {
   achievements: Record<string, boolean>;
+  /** conquistas recém-desbloqueadas e ainda não vistas: ganham o chip "Nova" e destaque no grupo */
+  newIds?: string[];
 };
 
-export const AchievementsPanel = memo(function AchievementsPanel({ achievements }: AchievementsPanelProps) {
+export const AchievementsPanel = memo(function AchievementsPanel({
+  achievements,
+  newIds,
+}: AchievementsPanelProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const unlocked = countUnlockedAchievements(achievements);
+  const newSet = useMemo(() => new Set(newIds ?? []), [newIds]);
 
   const groups = useMemo<Group[]>(() => {
     const byGroup = new Map<AchievementGroupId, typeof ACHIEVEMENTS>();
@@ -83,10 +89,16 @@ export const AchievementsPanel = memo(function AchievementsPanel({ achievements 
           const next = group.items.find((a) => !achievements[a.id]);
           const complete = !next;
           const isOpen = !!open[group.id];
+          const freshCount = group.items.reduce(
+            (count, a) => count + (achievements[a.id] && newSet.has(a.id) ? 1 : 0),
+            0,
+          );
           return (
             <section
               key={group.id}
-              className={`ach-group${complete ? ' is-complete' : ''}${isOpen ? ' is-open' : ''}`}
+              className={`ach-group${complete ? ' is-complete' : ''}${isOpen ? ' is-open' : ''}${
+                freshCount > 0 ? ' has-new' : ''
+              }`}
             >
               <button
                 type="button"
@@ -101,8 +113,15 @@ export const AchievementsPanel = memo(function AchievementsPanel({ achievements 
                 <span className="ach-group-body">
                   <span className="ach-group-top">
                     <strong>{group.title}</strong>
-                    <span className="ach-group-count">
-                      {got}/{group.items.length}
+                    <span className="ach-group-meta">
+                      {freshCount > 0 && (
+                        <em className="ach-group-new">
+                          +{freshCount} nova{freshCount === 1 ? '' : 's'}
+                        </em>
+                      )}
+                      <span className="ach-group-count">
+                        {got}/{group.items.length}
+                      </span>
                     </span>
                   </span>
                   <span className="ach-group-next">
@@ -132,17 +151,25 @@ export const AchievementsPanel = memo(function AchievementsPanel({ achievements 
                 <div className="ach-group-list">
                   {group.items.map((def) => {
                     const ok = !!achievements[def.id];
+                    const isNew = ok && newSet.has(def.id);
                     return (
                       <div
                         key={def.id}
-                        className={`achievement-card ${ok ? 'unlocked' : 'locked'}`}
+                        className={`achievement-card ${ok ? 'unlocked' : 'locked'}${isNew ? ' is-new' : ''}`}
                       >
                         <span className="up-emoji" aria-hidden="true">
                           <Icon name={GROUP_ICONS[group.id]} size={22} />
                         </span>
                         <span className="up-body">
                           <span className="gen-top">
-                            <span className="gen-name">{def.name}</span>
+                            <span className="gen-title">
+                              <span className="gen-name">{def.name}</span>
+                              {isNew && (
+                                <em className="novo-chip ach-new" title="Conquista recém-desbloqueada">
+                                  Nova
+                                </em>
+                              )}
+                            </span>
                             <span className="gen-owned">{ok ? 'Desbloqueada' : 'Bloqueada'}</span>
                           </span>
                           <span className="gen-desc">{def.description}</span>
