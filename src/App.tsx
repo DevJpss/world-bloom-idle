@@ -1,0 +1,571 @@
+import { useEffect, useRef, useState } from 'react';
+import './App.css';
+import {
+  buyGenerator,
+  buyUpgrade,
+  devAddEssence,
+  devAddGenerators,
+  devJumpStage,
+  devSimulate,
+  devUnlockUpgrades,
+  formatDuration,
+  formatNumber,
+  formatRate,
+  generateEssence,
+  GENERATORS,
+  getGeneratorBulkCost,
+  getGeneratorCost,
+  getGeneratorMultiplier,
+  getMaxAffordable,
+  getWorldStage,
+  INITIAL_STATE,
+  tick,
+  UPGRADES,
+  type BuyAmount,
+} from './game/logic';
+import {
+  AUTOSAVE_INTERVAL_MS,
+  clearSave,
+  loadGame,
+  saveGame,
+  type LoadResult,
+  type OfflineReport,
+} from './game/save';
+import type { FloatingText, GameState, GeneratorId, UpgradeId } from './game/types';
+import { Icon, type IconName } from './ui/icons';
+import { PlanetVisual } from './ui/PlanetVisual';
+import { DevPanel } from './ui/DevPanel';
+
+const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
+
+type ShopTab = 'generators' | 'upgrades';
+
+type BurstPart = { dx: number; dy: number; delay: number; size: number; color: string };
+type Burst = { id: number; x: number; y: number; parts: BurstPart[] };
+
+const BURST_COLORS = ['#ffe066', '#7be08f', '#bfe9ff', '#ffb3d9', '#ffffff'];
+
+type EssenceOrb = { id: number; x: number; y: number; tx: number; ty: number; dur: number };
+
+// estrelas do fundo espacial (posições determinísticas)
+const STARS = [
+  { left: '4%', top: '8%', size: 3, delay: '0s' },
+  { left: '11%', top: '22%', size: 2, delay: '1.2s' },
+  { left: '18%', top: '6%', size: 2.5, delay: '0.6s' },
+  { left: '26%', top: '16%', size: 2, delay: '2s' },
+  { left: '33%', top: '30%', size: 2, delay: '0.4s' },
+  { left: '41%', top: '9%', size: 3, delay: '1.6s' },
+  { left: '48%', top: '21%', size: 2, delay: '2.4s' },
+  { left: '56%', top: '5%', size: 2.5, delay: '0.9s' },
+  { left: '63%', top: '17%', size: 2, delay: '1.9s' },
+  { left: '71%', top: '8%', size: 3, delay: '0.2s' },
+  { left: '78%', top: '24%', size: 2, delay: '1.4s' },
+  { left: '86%', top: '10%', size: 2.5, delay: '2.8s' },
+  { left: '93%', top: '20%', size: 2, delay: '0.7s' },
+  { left: '6%', top: '40%', size: 2, delay: '1.1s' },
+  { left: '14%', top: '54%', size: 2.5, delay: '2.2s' },
+  { left: '9%', top: '70%', size: 2, delay: '0.5s' },
+  { left: '5%', top: '86%', size: 2.5, delay: '1.7s' },
+  { left: '20%', top: '90%', size: 2, delay: '0.3s' },
+  { left: '34%', top: '78%', size: 2, delay: '2.6s' },
+  { left: '46%', top: '92%', size: 2.5, delay: '1s' },
+  { left: '58%', top: '80%', size: 2, delay: '0.8s' },
+  { left: '70%', top: '90%', size: 3, delay: '2.1s' },
+  { left: '82%', top: '76%', size: 2, delay: '1.3s' },
+  { left: '92%', top: '86%', size: 2.5, delay: '0.1s' },
+  { left: '96%', top: '58%', size: 2, delay: '2.5s' },
+  { left: '88%', top: '44%', size: 2.5, delay: '1.5s' },
+];
+
+// Mapeamento UI: a lógica do jogo não conhece ícones, só ids.
+const GENERATOR_ICONS: Record<GeneratorId, IconName> = {
+  rain: 'drop',
+  seed: 'seed',
+  tree: 'tree',
+  bird: 'bird',
+};
+const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
+  touch: 'pointer',
+  cloud: 'storm',
+  fertilizer: 'flower',
+  song: 'note',
+};
+
+function App() {
+  const [boot] = useState<LoadResult>(() => loadGame());
+  const [state, setState] = useState<GameState>(boot.state);
+  const [offline, setOffline] = useState<OfflineReport | null>(boot.offline);
+  const [floaters, setFloaters] = useState<FloatingText[]>([]);
+  const [bursts, setBursts] = useState<Burst[]>([]);
+  const [shopTab, setShopTab] = useState<ShopTab>('generators');
+  const [buyMode, setBuyMode] = useState<BuyAmount>(1);
+  const [orbs, setOrbs] = useState<EssenceOrb[]>([]);
+  const [happy, setHappy] = useState(false);
+  const nextId = useRef(0);
+  const nextBurstId = useRef(0);
+  const orbId = useRef(0);
+  const lastTime = useRef<number | null>(null);
+  const stateRef = useRef(state);
+  const happyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  // Loop de produção automática
+  useEffect(() => {
+    let frame = 0;
+    const loop = (time: number) => {
+      if (lastTime.current != null) {
+        const delta = Math.min((time - lastTime.current) / 1000, 1);
+        setState((prev) => tick(prev, delta));
+      }
+      lastTime.current = time;
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // Save automático + save ao sair/ocultar a aba
+  useEffect(() => {
+    const persist = () => saveGame(stateRef.current);
+    const interval = window.setInterval(persist, AUTOSAVE_INTERVAL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') persist();
+    };
+    window.addEventListener('beforeunload', persist);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('beforeunload', persist);
+      document.removeEventListener('visibilitychange', onVisibility);
+      persist();
+    };
+  }, []);
+
+  // Essência visual: orbes saem dos elementos comprados e voam até o HUD
+  useEffect(() => {
+    const spawnOrb = () => {
+      const s = stateRef.current;
+      if (s.essencePerSecond <= 0) return;
+      const target = document.querySelector('.hud-resource');
+      if (!target) return;
+      const tr = target.getBoundingClientRect();
+
+      const sources = Array.from(
+        document.querySelectorAll('.plant-sway.tree, .plant-sway.flower, .plant-sway.sprout, .birds svg, .rain-cloud'),
+      );
+      let x: number;
+      let y: number;
+      if (sources.length > 0) {
+        const el = sources[Math.floor(Math.random() * sources.length)];
+        const r = el.getBoundingClientRect();
+        x = r.left + r.width / 2 + (Math.random() - 0.5) * 12;
+        y = r.top + r.height * 0.4 + (Math.random() - 0.5) * 8;
+      } else {
+        const btn = document.querySelector('.world-button');
+        if (!btn) return;
+        const r = btn.getBoundingClientRect();
+        x = r.left + r.width * (0.35 + Math.random() * 0.3);
+        y = r.top + r.height * (0.35 + Math.random() * 0.3);
+      }
+
+      const id = orbId.current++;
+      const dur = 760 + Math.random() * 320;
+      setOrbs((prev) => [
+        ...prev,
+        { id, x, y, tx: tr.left + tr.width / 2 - x, ty: tr.top + tr.height / 2 - y, dur },
+      ]);
+      window.setTimeout(() => setOrbs((prev) => prev.filter((o) => o.id !== id)), dur + 90);
+    };
+    const interval = window.setInterval(spawnOrb, 480);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const handleGenerate = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const amount = state.essencePerClick;
+    setState((prev) => generateEssence(prev));
+
+    // expressão de felicidade por um instante ao clicar
+    setHappy(true);
+    if (happyTimer.current != null) window.clearTimeout(happyTimer.current);
+    happyTimer.current = window.setTimeout(() => setHappy(false), 460);
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    // fallback pro centro quando o clique vem do teclado (Enter/Espaço)
+    const fromKeyboard = e.clientX === 0 && e.clientY === 0;
+    const x = fromKeyboard ? rect.width / 2 : e.clientX - rect.left;
+    const y = fromKeyboard ? rect.height / 2 : e.clientY - rect.top;
+
+    const id = nextId.current++;
+    setFloaters((prev) => [...prev, { id, value: amount, x, y }]);
+    setTimeout(() => {
+      setFloaters((prev) => prev.filter((f) => f.id !== id));
+    }, 900);
+
+    const burstId = nextBurstId.current++;
+    const parts: BurstPart[] = Array.from({ length: 7 }, (_, i) => {
+      const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.5;
+      const dist = 38 + Math.random() * 34;
+      return {
+        dx: Math.cos(angle) * dist,
+        dy: Math.sin(angle) * dist,
+        delay: Math.round(Math.random() * 70),
+        size: 6 + Math.round(Math.random() * 5),
+        color: BURST_COLORS[i % BURST_COLORS.length],
+      };
+    });
+    setBursts((prev) => [...prev, { id: burstId, x, y, parts }]);
+    setTimeout(() => {
+      setBursts((prev) => prev.filter((b) => b.id !== burstId));
+    }, 700);
+  };
+
+  const handleBuyGenerator = (id: GeneratorId) => setState((prev) => buyGenerator(prev, id, buyMode));
+  const handleBuyUpgrade = (id: UpgradeId) => setState((prev) => buyUpgrade(prev, id));
+
+  const handleReset = () => {
+    if (!window.confirm('Apagar todo o progresso e recomeçar o mundo do zero?')) return;
+    clearSave();
+    const fresh = INITIAL_STATE;
+    stateRef.current = fresh;
+    setState(fresh);
+    setOffline(null);
+    setFloaters([]);
+    setBursts([]);
+    setOrbs([]);
+    saveGame(fresh);
+  };
+
+  const stage = getWorldStage(state.totalEssence);
+  const affordableGenerators = GENERATORS.filter(
+    (def) => state.essence >= getGeneratorCost(def, state.generators[def.id] ?? 0),
+  ).length;
+  const affordableUpgrades = UPGRADES.filter(
+    (def) => !state.upgrades[def.id] && state.essence >= def.cost,
+  ).length;
+
+  // tudo que aparece no planeta vem do que o jogador já conquistou
+  const ownedRain = state.generators.rain ?? 0;
+  const ownedSeed = state.generators.seed ?? 0;
+  const ownedTree = state.generators.tree ?? 0;
+  const ownedBird = state.generators.bird ?? 0;
+  const hasRain = ownedRain > 0;
+  const raindrops = Math.min(8, ownedRain + (state.upgrades.cloud ? 3 : 0));
+  const sproutCount = Math.min(6, ownedSeed);
+  const treeCount = Math.min(7, ownedTree);
+  const flowerCount = Math.min(
+    5,
+    (state.upgrades.fertilizer ? 3 : 0) + (stage.level >= 3 ? 1 : 0) + (stage.level >= 4 ? 1 : 0),
+  );
+  const birdCount = Math.min(3, ownedBird);
+
+  return (
+    <div className="game">
+      <header className="hud">
+        <div className="hud-brand">
+          <span className="brand-orb" aria-hidden="true" />
+          <div className="brand-text">
+            <span className="brand-name">World Bloom</span>
+            <span className="brand-sub">Idle</span>
+          </div>
+        </div>
+
+        <div className="hud-resource">
+          <span className="resource-icon" aria-hidden="true"><Icon name="leaf" size={26} /></span>
+          <span className="resource-value">{formatNumber(state.essence)}</span>
+          <span className="resource-rate">+{formatRate(state.essencePerSecond)}/s</span>
+        </div>
+
+        <div className="hud-side">
+          <span className="hud-chip" title="Ganho por clique">
+            <Icon name="pointer" size={16} /> +{formatRate(state.essencePerClick)}
+          </span>
+          <span className={`hud-chip stage-chip stage-chip-${stage.level}`} title="Estágio do mundo">
+            <Icon name="planet" size={16} /> {stage.name}
+          </span>
+        </div>
+      </header>
+
+      <main className="stage">
+        <section className="world-scene" aria-label="Mundo">
+          <span className="space-nebula neb-a" aria-hidden="true" />
+          <span className="space-nebula neb-b" aria-hidden="true" />
+          <span className="scene-sun" aria-hidden="true" />
+          <span className="scene-stars" aria-hidden="true">
+            {STARS.map((s, i) => (
+              <i
+                key={i}
+                style={{
+                  left: s.left,
+                  top: s.top,
+                  width: s.size,
+                  height: s.size,
+                  animationDelay: s.delay,
+                }}
+              />
+            ))}
+          </span>
+
+          {offline && (
+            <div className="offline-card" role="status">
+              <span className="offline-icon" aria-hidden="true"><Icon name="moon" size={24} /></span>
+              <div className="offline-text">
+                <strong>Bem-vindo de volta!</strong>
+                <p>
+                  O mundo floresceu por {formatDuration(offline.seconds)}
+                  {offline.capped ? ' (limite offline de 8h atingido)' : ''} e gerou{' '}
+                  <strong>+{formatNumber(offline.gained)}</strong> essência.
+                </p>
+              </div>
+              <button
+                className="offline-close"
+                onClick={() => setOffline(null)}
+                aria-label="Fechar aviso de progresso offline"
+              >
+                ×
+              </button>
+            </div>
+          )}
+
+          <button
+            className={`world-button ${!state.hasClicked ? 'is-new' : ''}`}
+            onClick={handleGenerate}
+            aria-label="Gerar essência"
+          >
+            <span className={`planet planet-stage-${stage.level} ${happy ? 'is-happy' : ''}`}>
+              <PlanetVisual
+                stageLevel={stage.level}
+                showTapRing={!state.hasClicked}
+                hasRain={hasRain}
+                heavyRain={state.upgrades.cloud}
+                raindrops={raindrops}
+                sproutCount={sproutCount}
+                treeCount={treeCount}
+                flowerCount={flowerCount}
+                birdCount={birdCount}
+                song={state.upgrades.song}
+                touch={state.upgrades.touch}
+              />
+
+              {floaters.map((f) => (
+                <span key={f.id} className="floater" style={{ left: f.x, top: f.y }}>
+                  +{formatNumber(f.value)}
+                </span>
+              ))}
+
+              {bursts.map((b) => (
+                <span key={b.id} className="burst" style={{ left: b.x, top: b.y }}>
+                  {b.parts.map((p, i) => (
+                    <span
+                      key={i}
+                      className="burst-dot"
+                      style={
+                        {
+                          width: p.size,
+                          height: p.size,
+                          background: p.color,
+                          animationDelay: `${p.delay}ms`,
+                          '--dx': `${p.dx}px`,
+                          '--dy': `${p.dy}px`,
+                        } as React.CSSProperties
+                      }
+                    />
+                  ))}
+                </span>
+              ))}
+            </span>
+          </button>
+
+          <div className="tip-slot">
+            {!state.hasClicked && (
+              <p className="world-tip">
+                <span className="tip-hand" aria-hidden="true"><Icon name="pointer" size={18} /></span>
+                Clique no mundo para gerar essência
+              </p>
+            )}
+          </div>
+        </section>
+
+        <aside className="shop" aria-label="Loja do mundo">
+          <div className="shop-tabs" role="tablist" aria-label="Categorias da loja">
+            <button
+              role="tab"
+              aria-selected={shopTab === 'generators'}
+              className={`shop-tab ${shopTab === 'generators' ? 'active' : ''}`}
+              onClick={() => setShopTab('generators')}
+            >
+              <Icon name="sprout" size={18} />
+              Geradores
+              {affordableGenerators > 0 && (
+                <span className="tab-badge" aria-label={`${affordableGenerators} disponíveis`}>
+                  {affordableGenerators}
+                </span>
+              )}
+            </button>
+            <button
+              role="tab"
+              aria-selected={shopTab === 'upgrades'}
+              className={`shop-tab ${shopTab === 'upgrades' ? 'active' : ''}`}
+              onClick={() => setShopTab('upgrades')}
+            >
+              <Icon name="sparkle" size={18} />
+              Upgrades
+              {affordableUpgrades > 0 && (
+                <span className="tab-badge" aria-label={`${affordableUpgrades} disponíveis`}>
+                  {affordableUpgrades}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {shopTab === 'generators' && (
+            <div className="buy-mode" role="group" aria-label="Quantidade de compra">
+              {([1, 10, 'max'] as const).map((mode) => (
+                <button
+                  key={String(mode)}
+                  className={`buy-mode-btn ${buyMode === mode ? 'active' : ''}`}
+                  onClick={() => setBuyMode(mode)}
+                  aria-pressed={buyMode === mode}
+                >
+                  {mode === 1 ? 'x1' : mode === 10 ? 'x10' : 'Máx'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="shop-list">
+            {shopTab === 'generators'
+              ? GENERATORS.map((def) => {
+                  const owned = state.generators[def.id] ?? 0;
+                  const each = def.baseProduction * getGeneratorMultiplier(state, def.id);
+                  let amount = 1;
+                  let cost = getGeneratorCost(def, owned);
+                  if (buyMode === 10) {
+                    amount = 10;
+                    cost = getGeneratorBulkCost(def, owned, 10);
+                  } else if (buyMode === 'max') {
+                    const maxInfo = getMaxAffordable(def, owned, state.essence);
+                    amount = maxInfo.count > 0 ? maxInfo.count : 1;
+                    cost = maxInfo.count > 0 ? maxInfo.cost : getGeneratorCost(def, owned);
+                  }
+                  const canBuy = state.essence >= cost;
+                  const progress = Math.min(100, (state.essence / cost) * 100);
+                  const costLabel =
+                    buyMode === 1
+                      ? `Custo: ${formatNumber(cost)}`
+                      : buyMode === 10
+                        ? `Custo x10: ${formatNumber(cost)}`
+                        : canBuy
+                          ? `Máx x${amount}: ${formatNumber(cost)}`
+                          : `Máx: ${formatNumber(cost)}`;
+                  return (
+                    <button
+                      key={def.id}
+                      className={`generator-card ${canBuy ? 'can-buy' : 'locked'}`}
+                      onClick={() => handleBuyGenerator(def.id)}
+                      disabled={!canBuy}
+                    >
+                      <span className="gen-icon" aria-hidden="true">
+                        <Icon name={GENERATOR_ICONS[def.id]} size={32} />
+                      </span>
+                      <span className="gen-body">
+                        <span className="gen-top">
+                          <span className="gen-name">{def.name}</span>
+                          <span className="gen-owned">x{owned}</span>
+                        </span>
+                        <span className="gen-desc">{def.description}</span>
+                        <span className="gen-meta">
+                          <span className="gen-prod">+{formatRate(each)}/s cada</span>
+                          <span className="gen-cost">{costLabel}</span>
+                        </span>
+                        <span className="buy-bar" aria-hidden="true">
+                          <span
+                            className={`buy-fill ${canBuy ? 'ready' : ''}`}
+                            style={{ width: `${progress}%` }}
+                          />
+                        </span>
+                        {!canBuy && (
+                          <span className="buy-missing">
+                            Faltam {formatNumber(cost - state.essence)} de essência
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })
+              : UPGRADES.map((def) => {
+                  const bought = state.upgrades[def.id];
+                  const canBuy = !bought && state.essence >= def.cost;
+                  return (
+                    <button
+                      key={def.id}
+                      className={`upgrade-card ${bought ? 'bought' : canBuy ? 'can-buy' : 'locked'}`}
+                      onClick={() => handleBuyUpgrade(def.id)}
+                      disabled={bought || !canBuy}
+                    >
+                      <span className="up-emoji" aria-hidden="true">
+                        <Icon name={UPGRADE_ICONS[def.id]} size={28} />
+                      </span>
+                      <span className="up-body">
+                        <span className="gen-top">
+                          <span className="gen-name">{def.name}</span>
+                          <span className="gen-owned">{bought ? 'Comprado' : formatNumber(def.cost)}</span>
+                        </span>
+                        <span className="gen-desc">{def.description}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+          </div>
+
+          <footer className="shop-foot">
+            <div className="foot-info">
+              <span className="foot-total">
+                Total gerado: <strong>{formatNumber(state.totalEssence)}</strong>
+              </span>
+              <span className="foot-save" title="Offline: 100% da produção por até 8h">
+                <Icon name="save" size={13} /> salvo automaticamente
+              </span>
+            </div>
+            <button className="reset-btn" onClick={handleReset}>Apagar progresso</button>
+          </footer>
+        </aside>
+      </main>
+
+      <div className="essence-fx" aria-hidden="true">
+        {orbs.map((o) => (
+          <span
+            key={o.id}
+            className="essence-orb"
+            style={
+              {
+                left: o.x,
+                top: o.y,
+                '--tx': `${o.tx}px`,
+                '--ty': `${o.ty}px`,
+                animationDuration: `${o.dur}ms`,
+              } as React.CSSProperties
+            }
+          >
+            <Icon name="leaf" size={18} />
+          </span>
+        ))}
+      </div>
+
+      {DEV_ENABLED && (
+        <DevPanel
+          onAddEssence={(amount) => setState((prev) => devAddEssence(prev, amount))}
+          onAddGenerators={(count) => setState((prev) => devAddGenerators(prev, count))}
+          onUnlockUpgrades={() => setState((prev) => devUnlockUpgrades(prev))}
+          onJumpStage={(level) => setState((prev) => devJumpStage(prev, level))}
+          onSimulate={(seconds) => setState((prev) => devSimulate(prev, seconds))}
+          onReset={handleReset}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

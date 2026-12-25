@@ -1,0 +1,40 @@
+# World Bloom Idle — guia para agentes
+
+Idle web (Vite + React 19 + TS). UI em tela cheia (nunca rola a página), cena em SVG/CSS,
+ícones SVG próprios (sem emojis), save/offline em localStorage.
+
+## Comandos
+
+- `npm run dev -- --host 127.0.0.1 --port 5173` — servidor de dev
+- `npm run check` — `tsc -b` + `vitest run` + `oxlint` (rodar sempre antes de entregar)
+- `npm run build` / `npm run preview`
+
+Se o Vite servir módulo desatualizado após muitas edições (watcher no Windows às vezes atrasa),
+mate o processo da porta 5173 e suba o dev server de novo.
+
+## Regras de arquitetura
+
+- `src/game/` é **lógica pura** (sem React/DOM). Tudo que for regra de jogo mora aqui e ganha teste em `*.test.ts`.
+- Persistência: `src/game/save.ts` (chave `world-bloom-idle:save:v1`). Campos derivados (`essencePerClick`, `essencePerSecond`) são recalculados no load; campos persistentes novos precisam entrar em `PersistentState`, `sanitize*` e nos testes.
+- UI: `src/App.tsx` (HUD, loja, orbes de essência, gatilhos dev) + `src/ui/`.
+  - `ui/icons.tsx`: registro `ICONS` (viewBox 48x48, contorno `#3a3056`, stroke 3, fills chapados). `Icon` = HTML; `Sprite` = aninhado em SVG; `FlyingBird` = pássaro com asa animada. Não usar emojis.
+  - `ui/planetLayout.ts`: ilhas (blobs), encaixes de plantas (coordenadas SVG 0..200 dentro das ilhas, escala por perspectiva) e rotas de pássaros.
+  - `ui/PlanetVisual.tsx`: cena SVG do planeta, **memoizada** (não deve re-renderizar com o tick de essência).
+  - `ui/DevPanel.tsx`: painel de teste (F2 ou `?dev=1`), sempre em `import.meta.env.DEV`.
+- Mapeamento id→ícone fica na UI (`GENERATOR_ICONS`, `UPGRADE_ICONS`); a lógica não conhece ícones.
+
+## UI/visual
+
+- Viewport fixa: `html, body, #root { height: 100% }`, `.game { position: fixed; inset: 0 }`. Nunca introduzir scroll de página.
+- Paleta: espaço índigo (`#0d1233`→`#1e2254`), painéis creme (`#fffdf8`/`#fff8ea`), acentos azul `#3f93d8`, verde `#1f7a4a`/`#7bdc93`, amarelo `#ffd45c`.
+- O planeta tem 5 estágios (`planet-stage-0..4`) controlados por CSS vars em `.planet`; a sombra de terminador gira com `.world-night`.
+- O rosto do planeta tem camadas (`eyes-sleep/eyes-normal/eyes-happy`, `mouth-sleep/smile/big/happy`) controladas por CSS a partir de `.planet-stage-N` e `.planet.is-happy`. Sem bochechas.
+- Orbes de essência (`essence-fx`/`essence-orb`) nascem nos elementos comprados e voam até `.hud-resource`.
+
+## Fluxo recomendado
+
+1. Regra nova → `src/game/` + teste.
+2. UI nova → `App.tsx`/`ui/` + CSS.
+3. `npm run check` + `npm run build`.
+4. Validar no browser (screenshot; conferir `scrollWidth/Height == innerWidth/Height`).
+5. Deixar o jogo rodando em `http://127.0.0.1:5173/` e a aba aberta/recarregada.

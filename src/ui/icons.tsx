@@ -1,0 +1,319 @@
+import type { ReactNode } from 'react';
+
+/**
+ * Sistema de ícones do World Bloom Idle.
+ * SVGs desenhados à mão no código, no estilo "adesivo gordinho":
+ * contorno grosso arredondado (INK), preenchimentos chapados e paleta do jogo.
+ * Tudo em viewBox 48x48 para manter proporção consistente em qualquer tamanho.
+ */
+
+const INK = '#3a3056';
+
+const ICONS = {
+  leaf: (
+    <>
+      <path
+        d="M10 38C10 21 21 10 38 9c2 17-8 29-28 29Z"
+        fill="#7bdc93"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M14 34c5-7 12-13 20-17" fill="none" stroke="#2f8a55" strokeWidth="3" strokeLinecap="round" />
+      <path d="M26 24c0-4 2-7 6-8" fill="none" stroke="#2f8a55" strokeWidth="2.5" strokeLinecap="round" />
+    </>
+  ),
+  pointer: (
+    <>
+      <path
+        d="M17 7l22 15.5-10.5 2.2 6.3 12.8-7 3.3-6-12.6L14 33.5Z"
+        fill="#ffffff"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <circle cx="10" cy="10" r="2.6" fill="#ffd45c" />
+      <circle cx="41" cy="11" r="2" fill="#ffd45c" />
+    </>
+  ),
+  planet: (
+    <>
+      <circle cx="24" cy="24" r="17" fill="#6fd0ff" stroke={INK} strokeWidth="3" />
+      <path
+        d="M11 22c3-5 9-6 13-3 3 3 2 7-1 9-4 2-9 1-12-2-1-1-1-3 0-4Z"
+        fill="#58c97a"
+      />
+      <path
+        d="M27 27c5-3 11 0 10 5-1 4-6 6-10 4-3-2-3-7 0-9Z"
+        fill="#7bdc93"
+      />
+      <circle cx="17" cy="15" r="2.4" fill="#ffffff" opacity="0.75" />
+    </>
+  ),
+  sprout: (
+    <>
+      <path d="M24 42V25" fill="none" stroke="#2f8a55" strokeWidth="4" strokeLinecap="round" />
+      <path
+        d="M24 27c-1-8-7-12-15-11 0 8 6 13 15 11Z"
+        fill="#7bdc93"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M24 23c1-9 7-13 16-12 0 9-7 14-16 12Z"
+        fill="#58c97a"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  drop: (
+    <>
+      <path
+        d="M24 6S10 22 10 31a14 14 0 0 0 28 0C38 22 24 6 24 6Z"
+        fill="#6fd0ff"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M17 30c0-4 2-8 5-11" fill="none" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+    </>
+  ),
+  seed: (
+    <>
+      <path d="M24 36V23" fill="none" stroke="#2f8a55" strokeWidth="4" strokeLinecap="round" />
+      <path
+        d="M24 25c-1-7-6-10-13-9 0 7 5 11 13 9Z"
+        fill="#7bdc93"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M24 21c1-7 6-11 14-10 0 8-6 12-14 10Z"
+        fill="#58c97a"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 38c5-4 10-5 16-5s11 1 16 5c-4 3-10 5-16 5s-12-2-16-5Z"
+        fill="#a9744f"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <circle cx="17" cy="39" r="1.6" fill="#7a5235" />
+      <circle cx="30" cy="40" r="1.6" fill="#7a5235" />
+    </>
+  ),
+  tree: (
+    <>
+      <path
+        d="M20 30h8c1 0 2 1 2 2v10c0 2-1 4-6 4s-6-2-6-4V32c0-1 1-2 2-2Z"
+        fill="#a9744f"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M24 6c6 0 11 4 12 10 5 1 8 5 7 10-1 5-5 8-11 8H16c-6 0-10-3-11-8-1-5 2-9 7-10 1-6 6-10 12-10Z"
+        fill="#58c97a"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M17 16c2-3 5-5 9-5" fill="none" stroke="#9beebb" strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
+  bird: (
+    <>
+      <path d="M12 29 4 23l2 10-4 7 12-3Z" fill="#4fa9dd" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="24" cy="29" r="12" fill="#6fd0ff" stroke={INK} strokeWidth="3" />
+      <path d="M17 28c4-2 9-1 12 3-4 4-10 4-13 0-1-1-1-2 1-3Z" fill="#4fa9dd" />
+      <circle cx="33" cy="18" r="8" fill="#6fd0ff" stroke={INK} strokeWidth="3" />
+      <path d="M40 16l6 2.5L40 22Z" fill="#ffd45c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="35" cy="16" r="2.2" fill={INK} />
+    </>
+  ),
+  sparkle: (
+    <>
+      <path
+        d="M24 5C26 15 33 22 43 24 33 26 26 33 24 43 22 33 15 26 5 24 15 22 22 15 24 5Z"
+        fill="#ffd45c"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <circle cx="40" cy="9" r="2.6" fill="#ffd45c" />
+      <circle cx="8" cy="40" r="2.4" fill="#ffd45c" />
+    </>
+  ),
+  storm: (
+    <>
+      <path
+        d="M14 31c-5 0-9-4-9-8s4-8 9-8c1-6 6-10 12-10 7 0 12 5 13 12 4 1 7 4 7 8 0 4-4 6-8 6H14Z"
+        fill="#cfe3f7"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M26 29l-8 11h6l-3 8 10-12h-6l4-7Z"
+        fill="#ffd45c"
+        stroke={INK}
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  flower: (
+    <>
+      <path d="M24 26v16" fill="none" stroke="#2f8a55" strokeWidth="4" strokeLinecap="round" />
+      <path
+        d="M24 36c-5 0-9-3-10-8 5-1 9 3 10 8Z"
+        fill="#7bdc93"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <circle cx="24" cy="9" r="6" fill="#ff9fcb" stroke={INK} strokeWidth="3" />
+      <circle cx="31.6" cy="14.5" r="6" fill="#ff9fcb" stroke={INK} strokeWidth="3" />
+      <circle cx="28.7" cy="23.5" r="6" fill="#ff9fcb" stroke={INK} strokeWidth="3" />
+      <circle cx="19.3" cy="23.5" r="6" fill="#ff9fcb" stroke={INK} strokeWidth="3" />
+      <circle cx="16.4" cy="14.5" r="6" fill="#ff9fcb" stroke={INK} strokeWidth="3" />
+      <circle cx="24" cy="17" r="5.5" fill="#ffd45c" stroke={INK} strokeWidth="3" />
+    </>
+  ),
+  note: (
+    <>
+      <circle cx="14.5" cy="33.5" r="6" fill="#ffd45c" stroke={INK} strokeWidth="3" />
+      <circle cx="33.5" cy="29.5" r="6" fill="#ffd45c" stroke={INK} strokeWidth="3" />
+      <path d="M19 33V13M38 29V9" fill="none" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
+      <path
+        d="M19 12L38 8v8l-19 4Z"
+        fill="#ffd45c"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  moon: (
+    <>
+      <path
+        d="M31 7a17 17 0 1 0 10 28 14 14 0 0 1-10-28Z"
+        fill="#ffd45c"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M37 10c.6 3 1.8 4.2 4.8 4.8-3 .6-4.2 1.8-4.8 4.8-.6-3-1.8-4.2-4.8-4.8 3-.6 4.2-1.8 4.8-4.8Z"
+        fill="#fff2b0"
+        stroke={INK}
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  save: (
+    <>
+      <circle cx="24" cy="24" r="17" fill="#7bdc93" stroke={INK} strokeWidth="3" />
+      <path
+        d="M15 24.5l6.5 6.5L33.5 17"
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth="4.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M8 14h32M8 24h32M8 34h32" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      <circle cx="18" cy="14" r="5" fill="#ffd45c" stroke={INK} strokeWidth="3" />
+      <circle cx="31" cy="24" r="5" fill="#6fd0ff" stroke={INK} strokeWidth="3" />
+      <circle cx="21" cy="34" r="5" fill="#ff9fcb" stroke={INK} strokeWidth="3" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof ICONS;
+
+type IconProps = {
+  name: IconName;
+  size?: number;
+  className?: string;
+};
+
+export function Icon({ name, size = 24, className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+type SpriteProps = {
+  name: IconName;
+  /** posição em coordenadas do viewBox do planeta (0..200) */
+  x: number;
+  y: number;
+  size: number;
+  className?: string;
+};
+
+/** Versão aninhável do ícone, para usar dentro do SVG do planeta. */
+export function Sprite({ name, x, y, size, className }: SpriteProps) {
+  return (
+    <svg
+      className={className}
+      x={x}
+      y={y}
+      width={size}
+      height={size}
+      viewBox="0 0 48 48"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+/** Pássaro com asa animada (usado voando entre as ilhas). */
+export function FlyingBird({ delay = 0, className }: { delay?: number; className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="20"
+      height="20"
+      viewBox="0 0 48 48"
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M12 29 4 23l2 10-4 7 12-3Z" fill="#4fa9dd" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="24" cy="29" r="12" fill="#6fd0ff" stroke={INK} strokeWidth="3" />
+      <g className="bird-wing" style={{ animationDelay: `${delay}s` }}>
+        <path d="M17 28c4-2 9-1 12 3-4 4-10 4-13 0-1-1-1-2 1-3Z" fill="#4fa9dd" />
+      </g>
+      <circle cx="33" cy="18" r="8" fill="#6fd0ff" stroke={INK} strokeWidth="3" />
+      <path d="M40 16l6 2.5L40 22Z" fill="#ffd45c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="35" cy="16" r="2.2" fill={INK} />
+    </svg>
+  );
+}

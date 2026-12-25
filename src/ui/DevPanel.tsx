@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react';
+import { Icon } from './icons';
+
+/**
+ * Painel de ferramentas de desenvolvimento (não aparece em produção,
+ * a menos que a URL tenha ?dev=1). Atalho: F2.
+ */
+
+type DevPanelProps = {
+  onAddEssence: (amount: number) => void;
+  onAddGenerators: (count: number) => void;
+  onUnlockUpgrades: () => void;
+  onJumpStage: (level: number) => void;
+  onSimulate: (seconds: number) => void;
+  onReset: () => void;
+};
+
+const ESSENCE_CHOICES = [
+  { label: '+100', value: 100 },
+  { label: '+1K', value: 1000 },
+  { label: '+10K', value: 10000 },
+  { label: '+100K', value: 100000 },
+];
+
+const STAGE_NAMES = ['Formação', 'Esfriando', 'Brotando', 'Florescendo', 'Mundo Vivo'];
+
+export function DevPanel({
+  onAddEssence,
+  onAddGenerators,
+  onUnlockUpgrades,
+  onJumpStage,
+  onSimulate,
+  onReset,
+}: DevPanelProps) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'F2') {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div className={`dev-tools ${open ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="dev-toggle"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label="Ferramentas de teste (F2)"
+        title="Ferramentas de teste (F2)"
+      >
+        <Icon name="sliders" size={20} />
+      </button>
+
+      {open && (
+        <div className="dev-panel" role="dialog" aria-label="Ferramentas de teste">
+          <div className="dev-head">
+            <strong>Ferramentas de teste</strong>
+            <span className="dev-tag">dev</span>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Essência</span>
+            <div className="dev-row">
+              {ESSENCE_CHOICES.map((c) => (
+                <button key={c.value} type="button" className="dev-btn" onClick={() => onAddEssence(c.value)}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Geradores</span>
+            <div className="dev-row">
+              <button type="button" className="dev-btn" onClick={() => onAddGenerators(1)}>
+                +1 de cada
+              </button>
+              <button type="button" className="dev-btn" onClick={() => onAddGenerators(10)}>
+                +10 de cada
+              </button>
+            </div>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Upgrades</span>
+            <div className="dev-row">
+              <button type="button" className="dev-btn" onClick={onUnlockUpgrades}>
+                Liberar todos
+              </button>
+            </div>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Estágio do mundo</span>
+            <div className="dev-row">
+              {STAGE_NAMES.map((name, level) => (
+                <button key={name} type="button" className="dev-btn" onClick={() => onJumpStage(level)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Tempo</span>
+            <div className="dev-row">
+              <button type="button" className="dev-btn" onClick={() => onSimulate(60)}>
+                +1 min de produção
+              </button>
+              <button type="button" className="dev-btn" onClick={() => onSimulate(3600)}>
+                +1 h de produção
+              </button>
+            </div>
+          </div>
+
+          <button type="button" className="dev-btn dev-danger" onClick={onReset}>
+            Apagar progresso
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
