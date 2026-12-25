@@ -56,8 +56,29 @@ import {
   type OfflineReport,
 } from './game/save';
 import { formatOfflineCap, getNextGoal } from './game/goals';
+import {
+  buildLeaderboardScore,
+  LEADERBOARD_NAME_ERRORS,
+  validatePlayerName,
+  type LeaderboardView,
+} from './game/leaderboard';
 import { buildTelemetrySnapshot } from './game/telemetry';
 import { initTelemetry, isTelemetryEnabled, setTelemetryEnabled, track } from './telemetry';
+import {
+  clearSavedPlayerName,
+  clearSkippedNamePrompt,
+  fetchLeaderboard,
+  getLeaderboardPlayerId,
+  hasSkippedNamePrompt,
+  LEADERBOARD_POLL_MS,
+  LEADERBOARD_RETRY_MS,
+  loadLeaderboardCollapsed,
+  loadPlayerName,
+  saveLeaderboardCollapsed,
+  savePlayerName,
+  skipNamePrompt,
+  submitLeaderboardScore,
+} from './leaderboard';
 import type {
   AchievementId,
   FloatingText,
@@ -68,6 +89,8 @@ import type {
 } from './game/types';
 import { Icon, type IconName } from './ui/icons';
 import { DevPanel } from './ui/DevPanel';
+import { Leaderboard } from './ui/Leaderboard';
+import { NameModal } from './ui/NameModal';
 import { PlanetInterior } from './ui/PlanetInterior';
 import { PlanetVisual } from './ui/PlanetVisual';
 import { PrestigeModal } from './ui/PrestigeModal';
@@ -237,6 +260,17 @@ function App() {
     newPlayer:
       !boot.state.hasClicked && boot.state.totalClicks === 0 && boot.state.playTimeSeconds === 0,
   }));
+  // Ranking de essência: identidade anônima local + nome escolhido pelo jogador
+  const [lbPlayerId] = useState(() => getLeaderboardPlayerId());
+  const [playerName, setPlayerName] = useState(() => loadPlayerName());
+  const [nameModal, setNameModal] = useState<'first' | 'edit' | null>(() =>
+    loadPlayerName() || hasSkippedNamePrompt() ? null : 'first',
+  );
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [nameSubmitting, setNameSubmitting] = useState(false);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardView | null>(null);
+  const [lbUnavailable, setLbUnavailable] = useState(false);
+  const [lbCollapsed, setLbCollapsed] = useState(() => loadLeaderboardCollapsed());
   const [floaters, setFloaters] = useState<FloatingText[]>([]);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [shopTab, setShopTab] = useState<ShopTab>('generators');
@@ -303,6 +337,69 @@ function App() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Ranking: com nome, envia a pontuação a cada 3s (a resposta já traz o ranking atualizado);
+  // sem nome, só consulta para exibir o painel. Falha de rede não interrompe o jogo.
+  useEffect(() => {
+    let cancelled = false;
+    let timer = 0;
+
+    const refresh = async () => {
+      if (cancelled) return;
+      let delay: number = LEADERBOARD_POLL_MS;
+      try {
+        if (playerName) {
+          const result = await submitLeaderboardScore({
+            playerId: lbPlayerId,
+            name: playerName,
+            ...buildLeaderboardScore(stateRef.current),
+          });
+          if (cancelled) return;
+          if (result.ok) {
+            setLeaderboard(result.view);
+            setLbUnavailable(false);
+          } else if (result.error === 'name_taken') {
+            clearSavedPlayerName();
+            setPlayerName('');
+            setNameError('Esse nome já está em uso. Escolha outro.');
+            setNameModal('edit');
+            return;
+          } else if (result.error === 'invalid_name' || result.error === 'name_too_short') {
+            clearSavedPlayerName();
+            setPlayerName('');
+            setNameError('Esse nome não é válido. Escolha outro.');
+            setNameModal('edit');
+            return;
+          } else {
+            setLbUnavailable(true);
+            delay = LEADERBOARD_RETRY_MS;
+          }
+        } else {
+          const view = await fetchLeaderboard(lbPlayerId);
+          if (cancelled) return;
+          if (view) {
+            setLeaderboard(view);
+            setLbUnavailable(false);
+          } else {
+            setLbUnavailable(true);
+            delay = LEADERBOARD_RETRY_MS;
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setLbUnavailable(true);
+          delay = LEADERBOARD_RETRY_MS;
+        }
+      }
+      if (!cancelled) timer = window.setTimeout(refresh, delay);
+    };
+
+    void refresh();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [playerName, lbPlayerId]);
 
   // Loop de produção automática.
   // O delta aceita até o teto offline (8h): quando a aba fica escondida o rAF para,
@@ -606,6 +703,76 @@ function App() {
     saveGame(fresh);
   };
 
+  const handleNameSubmit = async (rawName: string) => {
+    if (nameSubmitting) return;
+    const validation = validatePlayerName(rawName);
+    if (!validation.ok) {
+      setNameError(LEADERBOARD_NAME_ERRORS[validation.error]);
+      return;
+    }
+    setNameSubmitting(true);
+    setNameError(null);
+    const result = await submitLeaderboardScore({
+      playerId: lbPlayerId,
+      name: validation.name,
+      ...buildLeaderboardScore(stateRef.current),
+    });
+    setNameSubmitting(false);
+
+    if (result.ok) {
+      savePlayerName(validation.name);
+      clearSkippedNamePrompt();
+      setPlayerName(validation.name);
+      setLeaderboard(result.view);
+      setLbUnavailable(false);
+      setNameModal(null);
+      setNameError(null);
+      return;
+    }
+    if (result.error === 'name_taken') {
+      setNameError('Esse nome já está em uso. Escolha outro.');
+      return;
+    }
+    if (result.error === 'invalid_name' || result.error === 'name_too_short') {
+      setNameError(
+        result.error === 'name_too_short'
+          ? LEADERBOARD_NAME_ERRORS.too_short
+          : LEADERBOARD_NAME_ERRORS.empty,
+      );
+      return;
+    }
+    if (result.error === 'invalid_player' || result.error === 'invalid_payload') {
+      setNameError('Não foi possível entrar no ranking agora. Tente de novo.');
+      return;
+    }
+    // rede/servidor fora: guarda o nome localmente; a pontuação sobe quando o servidor responder
+    savePlayerName(validation.name);
+    clearSkippedNamePrompt();
+    setPlayerName(validation.name);
+    setLbUnavailable(true);
+    setNameModal(null);
+    setNameError(null);
+  };
+
+  const handleNameSkip = () => {
+    if (nameModal === 'first' && !playerName) skipNamePrompt();
+    setNameModal(null);
+    setNameError(null);
+  };
+
+  const openNameModal = () => {
+    setNameError(null);
+    setNameModal(playerName ? 'edit' : 'first');
+  };
+
+  const toggleLeaderboard = () => {
+    setLbCollapsed((prev) => {
+      const next = !prev;
+      saveLeaderboardCollapsed(next);
+      return next;
+    });
+  };
+
   const triggerSpaceEvent = (type?: SpaceEventKind, dir?: 'left' | 'right') => {
     const kind = type ?? pickSpaceEventKind(Math.random());
     const direction: 'left' | 'right' = dir ?? (Math.random() < 0.5 ? 'left' : 'right');
@@ -895,6 +1062,16 @@ function App() {
               </div>
             )}
           </div>
+
+          <Leaderboard
+            view={leaderboard}
+            playerId={lbPlayerId}
+            playerName={playerName}
+            collapsed={lbCollapsed}
+            unavailable={lbUnavailable}
+            onToggleCollapse={toggleLeaderboard}
+            onJoin={openNameModal}
+          />
 
           {stageUp && (
             <div className="stage-toast" key={stageUp.key} role="status">
@@ -1362,6 +1539,17 @@ function App() {
       )}
 
       {statsOpen && <StatsModal state={state} onClose={() => setStatsOpen(false)} />}
+
+      {nameModal && (
+        <NameModal
+          mode={nameModal}
+          initialName={playerName}
+          error={nameError}
+          submitting={nameSubmitting}
+          onSubmit={handleNameSubmit}
+          onSkip={handleNameSkip}
+        />
+      )}
 
       {DEV_ENABLED && (
         <DevPanel

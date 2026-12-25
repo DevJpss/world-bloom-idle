@@ -7,7 +7,7 @@ import type {
   SpaceEventKind,
   UpgradeDef,
   UpgradeId,
-} from './types';
+} from './types.ts';
 
 export const GENERATORS: GeneratorDef[] = [
   {

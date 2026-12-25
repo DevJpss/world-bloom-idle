@@ -33,8 +33,10 @@ src/
     goals.ts          # "próximo objetivo" (faixa de orientação) + texto do limite offline
     save.ts           # localStorage, backup automático, versão/migração, progresso offline
     telemetry.ts      # eventos anônimos puros: snapshot, log/outbox com limite, ids, export
-    *.test.ts         # testes (102)
+    leaderboard.ts    # ranking puro: nome (sanitizar/validar/único), normalizar pontuação, ordenar, diário
+    *.test.ts         # testes (116)
   telemetry.ts        # cliente de telemetria no browser: localStorage, fila, envio em lote, opt-out, export
+  leaderboard.ts      # cliente do ranking: identidade/nome locais, POST/GET /api/leaderboard, poll 3s
   ui/
     icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
@@ -45,6 +47,8 @@ src/
     orbPacing.ts      # ritmo dos orbes de essência conforme a produção (+ teste)
     sfx.ts            # efeitos sonoros procedurais (Web Audio, sem arquivos)
     SettingsMenu.tsx  # menu de configurações (números, sons, estatísticas anônimas, exportar registro)
+    Leaderboard.tsx   # painel de ranking no canto esquerdo da cena (top 6 + sua posição, recolhível)
+    NameModal.tsx     # modal "Como podemos te chamar?" (entrar/trocar nome no ranking)
     StatsModal.tsx    # tela de estatísticas do mundo (botão de gráfico no HUD)
     PrestigeModal.tsx # modal de "Renascer o mundo" (prestígio; +2% por semente e custo crescente)
     modalFocus.ts     # próximo índice de foco ao Tab/Shift+Tab dentro de um modal (+ teste)
@@ -138,13 +142,23 @@ O jogo registra **eventos anônimos de jogo** para descobrir onde os jogadores p
 - **Produção estática (Netlify/Vercel/itch/GitHub Pages):** a API do plugin não existe nesses hosts; o jogo continua funcionando (log local + exportar), mas o envio para `/api/telemetry` falha em silêncio. Para coletar de lá, faça o build com `VITE_TELEMETRY_URL=https://seu-coletor` apontando para um endpoint próprio (ex.: Cloudflare Worker/D1, Vercel Function, Apps Script) que aceite `POST` JSON `{ v, app: "world-bloom-idle", playerId, sessionId, dev, sentAt, events: [...] }` e responda 2xx (com CORS se for outro domínio). Para desligar a rede no build: `VITE_TELEMETRY_URL=off`.
 - **Exemplo prático:** no link do túnel (preview), quem abrir sem `?dev=1` cai em `telemetry/events.ndjson`; rode `npm run telemetry:report` depois de alguns testes para ver onde as pessoas param e ajustar custos, metas e duração dos buffs.
 
+## Ranking de essência (entre amigos, em tempo real)
+
+- **Ao entrar:** na primeira visita (sem nome salvo) abre o modal **“Como podemos te chamar?”** — nome de 2 a 16 caracteres, único sem diferenciar maiúsculas/minúsculas; “Agora não” deixa jogar sem entrar no ranking (o painel depois tem o botão “Entrar no ranking”). Depois de escolhido, o nome fica salvo e não pergunta de novo; pode ser trocado pelo link **“trocar nome”** no rodapé do painel. Esc fecha/cancela; o foco fica preso no modal.
+- **Painel no lado esquerdo da cena** (`.leaderboard`, canto superior esquerdo do `.world-scene`): mostra o **top 6** por **essência vitalícia** (total gerado desde o início, nunca zera no Renascer), a sua linha destacada em menta (mesmo que você esteja fora do top 6, ela aparece embaixo) e o rodapé “Você: #N de M”. O cabeçalho tem o troféu, sua posição (`#N`), um ponto “ao vivo” e o botão de recolher/expandir (estado salvo em `world-bloom-idle:leaderboard:collapsed:v1`); recolhido vira uma pílula “Ranking #N”. Em `npm run dev` o painel desce para não cobrir o botão do painel dev. O título de cada linha mostra a essência completa e a produção/s atual.
+- **Tempo real:** a cada **3 segundos** o cliente com nome envia sua pontuação (`POST /api/leaderboard`) e usa a própria resposta (já com o ranking atualizado); sem nome, só consulta (`GET /api/leaderboard?player=<id>`). Falha de rede mantém o último ranking visível, marca o ponto como offline e tenta de novo a cada 8s; nunca atrapalha o jogo.
+- **Métrica/desempate:** `lifetimeEssence` (piso); empate por `essencePerSecond`, depois `prestigeCount`, depois nome (pt-BR) e `playerId`. O servidor também limita valores absurdos, exige `playerId` válido e nome válido; nome repetido devolve `409 name_taken` (o modal mostra “Esse nome já está em uso. Escolha outro.”). Jogadores ativos aparecem por 7 dias; o diário guarda por 30 dias (máx. 500 jogadores).
+- **Armazenamento local:** `world-bloom-idle:player-name:v1` (nome), `world-bloom-idle:leaderboard:player:v1` (ID anônimo do ranking, separado do ID da telemetria), `world-bloom-idle:player-name-skipped:v1` (“Agora não”) e `world-bloom-idle:leaderboard:collapsed:v1`.
+- **Servidor (dev/preview/túnel):** `vite.config.ts` registra `/api/leaderboard` (GET/POST) em `npm run dev` e `npm run preview`. O ranking vive num **diário append-only** `telemetry/leaderboard.ndjson` (uma linha JSON por envio, fora do git): o GET reduz pela versão mais recente de cada jogador e filtra inativos; o POST relê o diário, valida nome único, acrescenta a linha e compacta (tmp + rename) quando passa de 300 linhas. Assim `npm run dev` (porta 5173) e `npm run preview` (4173/túnel) **compartilham o mesmo ranking** sem um sobrescrever o outro.
+- **Limitações/privacidade:** o nome escolhido é público no ranking; não há login nem senha e o cliente envia a própria pontuação — é um ranking social para testar com amigos, não uma competição à prova de trapaça. Em hospedagem estática o endpoint não existe: o painel mostra “Ranking indisponível agora” e o jogo segue normal; para usar em produção aponte `VITE_LEADERBOARD_URL` para uma API que implemente o mesmo GET/POST (ou `VITE_LEADERBOARD_URL=off` para desligar). Para zerar o ranking: pare dev/preview, apague `telemetry/leaderboard.ndjson` e suba de novo (quem estiver com o jogo aberto volta a entrar no próximo envio).
+
 ## Publicar para testar com alguém
 
 - `npm run build` gera `dist/` (site 100% estático; `base: './'` no `vite.config.ts` já deixa o build portátil para subpasta ou domínio próprio).
 - Opções de hospedagem gratuita: **Netlify Drop** (arrastar a pasta `dist/` em app.netlify.com/drop), **Cloudflare Pages / Vercel** (build `npm run build`, saída `dist`), **GitHub Pages** ou **itch.io** (zipar o conteúdo de `dist/` como projeto HTML5).
 - O painel dev aparece só em `npm run dev` ou com `?dev=1` na URL; para amigos, compartilhe o link sem `?dev=1`.
 - O save fica no `localStorage` do navegador de quem joga (cada domínio tem seu próprio save).
-- Telemetria no link temporário: o `npm run preview` já inclui o coletor `/api/telemetry` (grava em `telemetry/events.ndjson`); em hospedagem estática veja a seção de telemetria acima.
+- Telemetria no link temporário: o `npm run preview` já inclui o coletor `/api/telemetry` (grava em `telemetry/events.ndjson`) e a API do ranking `/api/leaderboard` (grava em `telemetry/leaderboard.ndjson`); em hospedagem estática veja as seções de telemetria e ranking acima.
 - Alternativa temporária sem conta: `npm run preview -- --host 127.0.0.1 --port 4173` + um túnel (ex.: `npx cloudflared tunnel --url http://127.0.0.1:4173`) enquanto o PC estiver ligado.
 - No itch.io, o build precisa de `index.html` na raiz do zip (já está) e caminhos relativos (já está, via `base: './'`). Se o jogo usa arte/IA generativa, marque a seção de divulgação de IA na página; sem isso, a página pode ser removida.
 
