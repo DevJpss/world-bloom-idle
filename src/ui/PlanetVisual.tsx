@@ -158,30 +158,28 @@ export const PlanetVisual = memo(function PlanetVisual({
             </g>
             <g className="mouth-layer mouth-big">
               <path
-                d="M88.5 91 q11.5 16 23 0 q-11.5 5 -23 0 Z"
+                d="M89 92 q11 12 22 0 q-11 4 -22 0 Z"
                 fill="#3d2a4d"
                 stroke="#241f33"
                 strokeWidth="3"
                 strokeLinejoin="round"
               />
-              <path d="M95 99.5 q5 5 10 0 q-5 2.5 -10 0 Z" fill="#ff8fa8" />
             </g>
             <g className="mouth-layer mouth-happy">
               <path
-                d="M86 89.5 q14 19 28 0 q-14 6 -28 0 Z"
+                d="M86 90 q14 17 28 0 q-14 5 -28 0 Z"
                 fill="#3d2a4d"
                 stroke="#241f33"
                 strokeWidth="3"
                 strokeLinejoin="round"
               />
-              <path d="M93.5 99 q6.5 6.5 13 0 q-6.5 3.5 -13 0 Z" fill="#ff8fa8" />
             </g>
           </g>
 
           {/* vida no planeta (só nas ilhas, com perspectiva por escala) */}
-          <PlantGroup slots={TREE_SLOTS} count={treeCount} icon="tree" baseSize={20} kind="tree" />
-          <PlantGroup slots={SPROUT_SLOTS} count={sproutCount} icon="sprout" baseSize={12} kind="sprout" />
-          <PlantGroup slots={FLOWER_SLOTS} count={flowerCount} icon="flower" baseSize={12} kind="flower" />
+          <PlantGroup slots={TREE_SLOTS} count={treeCount} icon="tree" baseSize={18} kind="tree" />
+          <PlantGroup slots={SPROUT_SLOTS} count={sproutCount} icon="sprout" baseSize={11} kind="sprout" />
+          <PlantGroup slots={FLOWER_SLOTS} count={flowerCount} icon="flower" baseSize={11} kind="flower" />
 
           {/* pássaros voando de verdade entre as ilhas */}
           {birdCount > 0 && (

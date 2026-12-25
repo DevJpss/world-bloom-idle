@@ -111,28 +111,22 @@ export const ISLANDS: IslandSpec[] = ISLAND_SPECS.map((s) => ({
 export const TREE_SLOTS: PlantSlot[] = [
   { x: 44.4, y: 135.7, scale: 1.04 }, // ilha A
   { x: 145.9, y: 74.0, scale: 0.86 }, // ilha B
-  { x: 67.0, y: 138.5, scale: 1.08 }, // ilha A
   { x: 112.0, y: 158.5, scale: 1.06 }, // ilha C
-  { x: 58.6, y: 121.5, scale: 0.9 }, // ilha A (mais no alto = menor)
-  { x: 157.8, y: 71.8, scale: 0.8 }, // ilha B
   { x: 51.1, y: 65.2, scale: 0.76 }, // ilha D
 ];
 
 export const SPROUT_SLOTS: PlantSlot[] = [
   { x: 37.0, y: 140.7, scale: 1.05 }, // ilha A
-  { x: 150.5, y: 80.3, scale: 0.98 }, // ilha B
+  { x: 155.3, y: 81.5, scale: 0.98 }, // ilha B
   { x: 73.5, y: 141.7, scale: 1.1 }, // ilha A
-  { x: 126.2, y: 160.3, scale: 1.1 }, // ilha C
-  { x: 46.0, y: 72.1, scale: 0.8 }, // ilha D
-  { x: 38.8, y: 124.3, scale: 0.95 }, // ilha A
+  { x: 129.0, y: 157.5, scale: 1.06 }, // ilha C
 ];
 
 export const FLOWER_SLOTS: PlantSlot[] = [
   { x: 59.7, y: 129.5, scale: 1.0 }, // ilha A
-  { x: 108.5, y: 163.9, scale: 1.08 }, // ilha C
+  { x: 118.7, y: 166.0, scale: 1.08 }, // ilha C
   { x: 136.9, y: 82.7, scale: 0.94 }, // ilha B
-  { x: 35.9, y: 146.9, scale: 1.1 }, // ilha A
-  { x: 59.3, y: 67.7, scale: 0.78 }, // ilha D
+  { x: 50.3, y: 149.0, scale: 1.12 }, // ilha A
 ];
 
 /**
@@ -141,7 +135,7 @@ export const FLOWER_SLOTS: PlantSlot[] = [
  */
 export const BIRD_ROUTES: BirdRoute[] = [
   {
-    // A → D (contorno esquerdo) → topo → B → borda direita → C → A
+    // rota externa: A → D (contorno esquerdo) → topo → B → borda direita → C → A
     path:
       'M 52 118 C 36 108 28 90 38 76 C 44 68 52 64 62 64 C 78 52 100 50 118 58 ' +
       'C 130 64 138 70 146 80 C 156 90 168 98 164 112 C 158 132 140 150 118 152 ' +
@@ -151,21 +145,21 @@ export const BIRD_ROUTES: BirdRoute[] = [
     scale: 1,
   },
   {
+    // vai e volta entre B e C pela borda direita (não passa pelo rosto)
+    path:
+      'M 148 82 C 160 92 168 110 162 126 C 156 142 140 154 124 156 ' +
+      'C 112 158 104 152 108 142 C 114 132 132 128 144 116 C 152 108 152 92 148 82 Z',
+    dur: 11.5,
+    delay: 8,
+    scale: 0.86,
+  },
+  {
     // volta mais baixa: A → C → B → por baixo do rosto → A
     path:
       'M 66 136 C 82 148 100 156 116 152 C 132 148 146 134 152 120 ' +
       'C 154 110 148 100 138 94 C 126 92 116 102 104 114 C 92 126 78 132 66 136 Z',
     dur: 10.5,
     delay: 6,
-    scale: 0.86,
-  },
-  {
-    // vai e volta entre B e C pela borda direita
-    path:
-      'M 148 82 C 160 92 168 110 162 126 C 156 142 140 154 124 156 ' +
-      'C 112 158 104 152 108 142 C 114 132 132 128 144 116 C 152 108 152 92 148 82 Z',
-    dur: 11.5,
-    delay: 8,
-    scale: 0.74,
+    scale: 0.78,
   },
 ];

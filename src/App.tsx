@@ -253,13 +253,13 @@ function App() {
   const ownedBird = state.generators.bird ?? 0;
   const hasRain = ownedRain > 0;
   const raindrops = Math.min(8, ownedRain + (state.upgrades.cloud ? 3 : 0));
-  const sproutCount = Math.min(6, ownedSeed);
-  const treeCount = Math.min(7, ownedTree);
+  const sproutCount = Math.min(4, ownedSeed);
+  const treeCount = Math.min(4, ownedTree);
   const flowerCount = Math.min(
-    5,
-    (state.upgrades.fertilizer ? 3 : 0) + (stage.level >= 3 ? 1 : 0) + (stage.level >= 4 ? 1 : 0),
+    4,
+    (state.upgrades.fertilizer ? 2 : 0) + (stage.level >= 3 ? 1 : 0) + (stage.level >= 4 ? 1 : 0),
   );
-  const birdCount = Math.min(3, ownedBird);
+  const birdCount = Math.min(2, ownedBird);
 
   return (
     <div className="game">
