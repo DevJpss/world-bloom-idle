@@ -59,7 +59,19 @@ export type UpgradeId =
   | 'bellows'
   | 'swarm'
   | 'awakening'
-  | 'horizon';
+  | 'horizon'
+  // formas das eras (transformam construções/animais antigos)
+  | 'tree_radiant'
+  | 'bird_spirits'
+  | 'village_tents'
+  | 'workshop_arcane'
+  | 'temple_sanctuary'
+  | 'tree_circuit'
+  | 'bird_drones'
+  | 'village_towers'
+  | 'workshop_reactor'
+  | 'temple_starlight'
+  | 'village_spires';
 
 export type UpgradeTarget =
   | 'click'

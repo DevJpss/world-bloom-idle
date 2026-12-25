@@ -494,6 +494,48 @@ const ICONS = {
       <path d="M24 24v4.2M21 28.2h6v3.6h-6Z" fill="#ff7a6b" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
     </>
   ),
+  // ---- ícones das formas das eras (tendas mágicas, prédios, torres, ateliê) ----
+  tent: (
+    <>
+      <path d="M24 6 6 40h36L24 6Z" fill="#f3ecff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M24 6 14.6 40h18.8L24 6Z" fill="#ff9fcb" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M24 6v-3.6" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      <path d="M24 2.6l7 2.4-7 2.4Z" fill="#ffd45c" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M24 40V26l-4.2 5.6M24 32l3.8-5" fill="none" stroke="#6a3d9e" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="10.6" cy="37.4" r="1.5" fill="#ffd45c" />
+      <circle cx="37.4" cy="37.4" r="1.5" fill="#ffd45c" />
+    </>
+  ),
+  building: (
+    <>
+      <rect x="7" y="17" width="13" height="25" rx="1.6" fill="#b9d4ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <rect x="20" y="9" width="19" height="33" rx="1.6" fill="#e8f1ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M11 23h5M11 29h5M11 35h5" fill="none" stroke="#3e7fd6" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M25 15h3.4M31 15h3.4M25 21h3.4M31 21h3.4M25 27h3.4M31 27h3.4M25 33h3.4M31 33h3.4" fill="none" stroke="#3e7fd6" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M29.5 9V4.4" fill="none" stroke={INK} strokeWidth="2.8" strokeLinecap="round" />
+      <circle cx="29.5" cy="4" r="2" fill="#ff7a6b" stroke={INK} strokeWidth="1.6" />
+    </>
+  ),
+  spire: (
+    <>
+      <path d="M24 4 31.4 20 28 41H20l-3.4-21L24 4Z" fill="#d9c8ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M24 5v35" fill="none" stroke="#8d7bff" strokeWidth="2.4" />
+      <path d="M18.6 27h10.8M19.6 34h8.8" fill="none" stroke="#6fd0ff" strokeWidth="2.4" strokeLinecap="round" />
+      <ellipse cx="24" cy="20" rx="18" ry="5.4" fill="none" stroke={INK} strokeWidth="4.4" />
+      <ellipse cx="24" cy="20" rx="18" ry="5.4" fill="none" stroke="#ffd36e" strokeWidth="2.2" />
+      <circle cx="24" cy="11.4" r="2.2" fill="#ffffff" />
+      <rect x="14.6" y="41" width="18.8" height="3.8" rx="1.9" fill="#b9a6ff" stroke={INK} strokeWidth="2.4" />
+    </>
+  ),
+  wand: (
+    <>
+      <path d="M8 40 29 19" fill="none" stroke={INK} strokeWidth="8.4" strokeLinecap="round" />
+      <path d="M8 40 29 19" fill="none" stroke="#c9a6ff" strokeWidth="4" strokeLinecap="round" />
+      <path d="M33 5c1.4 6.2 4.2 9 10.4 10.4C37.2 16.8 34.4 19.6 33 25.8 31.6 19.6 28.8 16.8 22.6 15.4 28.8 14 31.6 11.2 33 5Z" fill="#ffd45c" stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+      <circle cx="11" cy="14" r="2.1" fill="#ff9fcb" stroke={INK} strokeWidth="1.6" />
+      <circle cx="41" cy="35" r="2.1" fill="#6fd0ff" stroke={INK} strokeWidth="1.6" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

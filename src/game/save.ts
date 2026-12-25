@@ -1,8 +1,10 @@
 import {
   ACHIEVEMENT_IDS,
   applyAchievements,
+  clampGameNumber,
   getOfflineCapSeconds,
   INITIAL_STATE,
+  MAX_GAME_NUMBER,
   OFFLINE_CAP_BASE_SECONDS,
   recalcDerived,
   TRAILS,
@@ -119,11 +121,15 @@ function sanitizeAchievements(raw: unknown): GameState['achievements'] {
 function parseState(raw: unknown): GameState | null {
   if (!raw || typeof raw !== 'object') return null;
   const saved = raw as Partial<PersistentState>;
-  const totalEssence = toNonNegativeNumber(saved.totalEssence);
-  const lifetimeEssence = Math.max(toNonNegativeNumber(saved.lifetimeEssence), totalEssence);
+  // tudo preso ao teto do jogo (1e300): um save antigo/estranho com 1e305 não vira Infinity nas contas
+  const totalEssence = Math.min(MAX_GAME_NUMBER, toNonNegativeNumber(saved.totalEssence));
+  const lifetimeEssence = Math.min(
+    MAX_GAME_NUMBER,
+    Math.max(toNonNegativeNumber(saved.lifetimeEssence), totalEssence),
+  );
   return recalcDerived({
     ...INITIAL_STATE,
-    essence: toNonNegativeNumber(saved.essence),
+    essence: Math.min(MAX_GAME_NUMBER, toNonNegativeNumber(saved.essence)),
     totalEssence,
     lifetimeEssence,
     // saves antigos (sem o campo) já têm progresso, então não repetem o tutorial
@@ -239,7 +245,7 @@ export function loadGame(now: number = Date.now()): LoadResult {
       const elapsedSeconds = Math.max(0, (now - savedAt) / 1000);
       const capSeconds = getOfflineCapSeconds(state.upgrades);
       const effectiveSeconds = Math.min(elapsedSeconds, capSeconds);
-      const gained = state.essencePerSecond * effectiveSeconds * OFFLINE_EFFICIENCY;
+      const gained = clampGameNumber(state.essencePerSecond * effectiveSeconds * OFFLINE_EFFICIENCY);
       if (elapsedSeconds >= MIN_OFFLINE_SECONDS && gained > 0) {
         offline = {
           seconds: elapsedSeconds,
@@ -247,9 +253,9 @@ export function loadGame(now: number = Date.now()): LoadResult {
           capped: elapsedSeconds > capSeconds,
           capSeconds,
         };
-        state.essence += gained;
-        state.totalEssence += gained;
-        state.lifetimeEssence += gained;
+        state.essence = clampGameNumber(state.essence + gained);
+        state.totalEssence = clampGameNumber(state.totalEssence + gained);
+        state.lifetimeEssence = clampGameNumber(state.lifetimeEssence + gained);
       }
     }
 

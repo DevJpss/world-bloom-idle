@@ -33,6 +33,20 @@ type PlanetVisualProps = {
   forestLevel: number;
   /** cosmético escolhido no guarda-roupa (chapéu, coroa, óculos...) */
   cosmetic: CosmeticId;
+  /** construções do mundo que também aparecem na tela de cima: no globo e/ou ao redor dele no espaço */
+  hasObservatory: boolean;
+  hasFountain: boolean;
+  hasPortal: boolean;
+  hasBeacon: boolean;
+  hasRocket: boolean;
+  hasStation: boolean;
+  hasForge: boolean;
+  hasDyson: boolean;
+  hasSingularity: boolean;
+  /** formas das eras no globo: vila (casinhas → tendas → prédios → torres), pássaros e árvores */
+  villageForm: string;
+  birdForm: string;
+  treeForm: string;
 };
 
 const BADGE_PETALS = [-72, -36, 0, 36, 72];
@@ -144,6 +158,18 @@ const GLOBE_HUTS = [
   { x: 56.5, y: 139.4, scale: 0.88 },
 ];
 
+// Manto Solar visto de cima: 5 painéis num arco de 113 de raio ao redor do alto à direita do globo
+// (o arco fica FORA da esfera do planeta, na camada espacial sobreposta ao botão do mundo).
+const DYSON_GLOBE = [-72, -60, -48, -36, -24].map((deg) => {
+  const rad = (deg * Math.PI) / 180;
+  const r = 113;
+  return {
+    x: Number((100 + r * Math.cos(rad)).toFixed(1)),
+    y: Number((100 + r * Math.sin(rad)).toFixed(1)),
+    angle: deg + 90,
+  };
+});
+
 type PlantGroupProps = {
   slots: PlantSlot[];
   count: number;
@@ -152,10 +178,12 @@ type PlantGroupProps = {
   kind: 'tree' | 'sprout' | 'flower';
   /** bônus de tamanho/aura das árvores por marco */
   boost?: number;
+  /** classe da forma da era (ex.: 'form-tree_radiant' / 'form-tree_circuit') */
+  formClass?: string;
 };
 
 /** Plantas ancoradas na base, dentro das ilhas, com sombra de contato e balanço próprio. */
-function PlantGroup({ slots, count, icon, baseSize, kind, boost = 0 }: PlantGroupProps) {
+function PlantGroup({ slots, count, icon, baseSize, kind, boost = 0, formClass = '' }: PlantGroupProps) {
   if (count <= 0) return null;
   return (
     <>
@@ -171,7 +199,7 @@ function PlantGroup({ slots, count, icon, baseSize, kind, boost = 0 }: PlantGrou
             <ellipse className="plant-shadow" cx="0" cy="1" rx={size * 0.34} ry={size * 0.1} />
             <g className="plant-pop" style={{ animationDelay: `${i * 0.1}s` }}>
               <g
-                className={`plant-sway ${kind}`}
+                className={`plant-sway ${kind} ${formClass}`}
                 style={{ animationDelay: `${i * 0.4}s`, animationDuration: `${swayDur}s` }}
               >
                 <Sprite name={icon} x={-size / 2} y={-size} size={size} />
@@ -207,7 +235,24 @@ export const PlanetVisual = memo(function PlanetVisual({
   villageTier,
   forestLevel,
   cosmetic,
+  hasObservatory,
+  hasFountain,
+  hasPortal,
+  hasBeacon,
+  hasRocket,
+  hasStation,
+  hasForge,
+  hasDyson,
+  hasSingularity,
+  villageForm,
+  birdForm,
+  treeForm,
 }: PlanetVisualProps) {
+  const treeFormClass = treeForm !== 'base' ? `form-${treeForm}` : '';
+  const birdFormClass = birdForm !== 'base' ? `form-${birdForm}` : '';
+  // o Observatório ocupa a ilhota D (em vez da 4ª árvore); o Farol encosta na 6ª árvore da floresta
+  const treeSlots = hasObservatory ? TREE_SLOTS.filter((_, i) => i !== 3) : TREE_SLOTS;
+  const forestSlots = hasBeacon ? FOREST_SLOTS.filter((_, i) => i !== 5) : FOREST_SLOTS;
   return (
     <>
       <span className="planet-halo" aria-hidden="true" />
@@ -312,28 +357,77 @@ export const PlanetVisual = memo(function PlanetVisual({
           {/* vida no planeta (só nas ilhas, com perspectiva por escala) */}
           {forestLevel > 0 && (
             <PlantGroup
-              slots={FOREST_SLOTS.slice(0, forestLevel >= 2 ? 6 : 3)}
+              slots={forestSlots.slice(0, forestLevel >= 2 ? 6 : 3)}
               count={forestLevel >= 2 ? 6 : 3}
               icon="tree"
               baseSize={11}
               kind="tree"
+              formClass={treeFormClass}
             />
           )}
-          <PlantGroup slots={TREE_SLOTS} count={treeCount} icon="tree" baseSize={18} kind="tree" boost={treeBoost} />
+          <PlantGroup
+            slots={treeSlots}
+            count={treeCount}
+            icon="tree"
+            baseSize={18}
+            kind="tree"
+            boost={treeBoost}
+            formClass={treeFormClass}
+          />
           <PlantGroup slots={SPROUT_SLOTS} count={sproutCount} icon="sprout" baseSize={11} kind="sprout" />
           <PlantGroup slots={FLOWER_SLOTS} count={flowerCount} icon="flower" baseSize={11} kind="flower" />
 
-          {/* cabanas (gerador Cabana): cada unidade vira uma casinha na ilha; 3 formam uma vila */}
+          {/* vila (gerador Cabana) no globo, com as formas das eras: casinha → tenda mágica → prédio → torre */}
           {hutCount > 0 && (
-            <g className="village-globe">
-              {GLOBE_HUTS.slice(0, hutCount).map((hut, i) => (
-                <g key={i} transform={`translate(${hut.x} ${hut.y}) scale(${hut.scale})`}>
-                  <path d="M-4.6 0V-3.4L0-7l4.6 3.6V0Z" fill="#f2d9b0" stroke="#3a3056" strokeWidth="1.1" strokeLinejoin="round" />
-                  <path d="M-5.8 -3.2 0 -7.8l5.8 4.6-1.1.6L0 -6l-4.7 3.4Z" fill="#d96b4f" stroke="#3a3056" strokeWidth="1" strokeLinejoin="round" />
-                  <rect x="-1" y="-2.6" width="2" height="2.6" fill="#8a5a3c" />
-                </g>
-              ))}
-              {hutCount >= 3 && <circle className="village-light" cx="61.5" cy="137.8" r="1.7" />}
+            <g className={`village-globe village-form-${villageForm}`}>
+              {GLOBE_HUTS.slice(0, hutCount).map((hut, i) => {
+                const t = `translate(${hut.x} ${hut.y}) scale(${hut.scale})`;
+                if (villageForm === 'village_tents') {
+                  return (
+                    <g key={i} transform={t}>
+                      <path d="M0 -9 5.6 0h-11.2Z" fill="#f3ecff" stroke="#3a3056" strokeWidth="1" strokeLinejoin="round" />
+                      <path d="M0 -9 2.5 0h-5Z" fill="#ff9fcb" />
+                      <path d="M0 -9v-2.4l2.8.8-2.8.9Z" fill="#ffd36e" stroke="#3a3056" strokeWidth="0.6" strokeLinejoin="round" />
+                    </g>
+                  );
+                }
+                if (villageForm === 'village_towers') {
+                  return (
+                    <g key={i} transform={t}>
+                      <rect x="-3.6" y="-12.6" width="7.2" height="12.6" rx="0.8" fill="#d5e6ff" stroke="#3a3056" strokeWidth="1" />
+                      <path
+                        d="M-1.8 -10.2h1.5M0.4 -10.2h1.5M-1.8 -7.2h1.5M0.4 -7.2h1.5M-1.8 -4.2h1.5M0.4 -4.2h1.5"
+                        fill="none"
+                        stroke="#3e7fd6"
+                        strokeWidth="1"
+                        strokeLinecap="round"
+                      />
+                      <path d="M0 -12.6v-2.2" fill="none" stroke="#3a3056" strokeWidth="0.8" />
+                      <circle cx="0" cy="-15.4" r="0.9" fill="#ff7a6b" />
+                    </g>
+                  );
+                }
+                if (villageForm === 'village_spires') {
+                  return (
+                    <g key={i} transform={t}>
+                      <path d="M-2.4 0 -2 -11.6 0 -16 2 -11.6 2.4 0Z" fill="#d9c8ff" stroke="#3a3056" strokeWidth="1" strokeLinejoin="round" />
+                      <path d="M0 -13V-1.6" fill="none" stroke="#6ff0c0" strokeWidth="0.9" />
+                      <ellipse cx="0" cy="-10.6" rx="4.8" ry="1.3" fill="none" stroke="#ffd36e" strokeWidth="0.8" />
+                      <circle cx="0" cy="-17" r="0.9" fill="#fff2b0" />
+                    </g>
+                  );
+                }
+                return (
+                  <g key={i} transform={t}>
+                    <path d="M-4.6 0V-3.4L0-7l4.6 3.6V0Z" fill="#f2d9b0" stroke="#3a3056" strokeWidth="1.1" strokeLinejoin="round" />
+                    <path d="M-5.8 -3.2 0 -7.8l5.8 4.6-1.1.6L0 -6l-4.7 3.4Z" fill="#d96b4f" stroke="#3a3056" strokeWidth="1" strokeLinejoin="round" />
+                    <rect x="-1" y="-2.6" width="2" height="2.6" fill="#8a5a3c" />
+                  </g>
+                );
+              })}
+              {hutCount >= 3 && (villageForm === 'base' || villageForm === 'village_tents') && (
+                <circle className="village-light" cx="61.5" cy="137.8" r="1.7" />
+              )}
               {villageTier >= 3 && (
                 <g className="village-lanterns">
                   <path d="M53.6 128.6 C 58.6 133.4 64 127.6 70 131.2" />
@@ -346,29 +440,79 @@ export const PlanetVisual = memo(function PlanetVisual({
             </g>
           )}
 
-          {/* Mundo Estelar (era 6+): rampa e foguete no planeta; no Singular, estrelas ao redor */}
-          {stageLevel >= 6 && (
+          {/* construções do mundo na tela de cima (as mesmas da janela, em miniatura no globo) */}
+          {hasObservatory && (
+            <g className="globe-landmark globe-observatory" transform="translate(52 67) scale(0.8)">
+              <ellipse cx="0" cy="0.6" rx="9.4" ry="2.2" fill="rgba(10,18,48,.28)" />
+              <rect x="-8.4" y="-4.2" width="16.8" height="4.2" rx="1.2" fill="#c7d8ff" stroke="#3a3056" strokeWidth="1.3" />
+              <path d="M-7.4 -4.2 C -7.4 -13.4 7.4 -13.4 7.4 -4.2 Z" fill="#b9caf7" stroke="#3a3056" strokeWidth="1.4" strokeLinejoin="round" />
+              <path d="M-2.2 -5 V-11 c0 -1.8 4.4 -1.8 4.4 0 V-5 Z" fill="#3a4a86" />
+              <path d="M-0.6 -10 8 -18.6" fill="none" stroke="#3a3056" strokeWidth="3.6" strokeLinecap="round" />
+              <path d="M-0.6 -10 8 -18.6" fill="none" stroke="#ffd36e" strokeWidth="1.8" strokeLinecap="round" />
+              <circle cx="8.8" cy="-19.4" r="1.6" fill="#bdeeff" stroke="#3a3056" strokeWidth="0.8" />
+            </g>
+          )}
+          {hasFountain && (
+            <g className="globe-landmark globe-fountain" transform="translate(65 147.6) scale(0.82)">
+              <ellipse cx="0" cy="0.6" rx="8" ry="2.2" fill="rgba(10,18,48,.26)" />
+              <ellipse cx="0" cy="0" rx="7" ry="2.4" fill="#e2eeff" stroke="#3a3056" strokeWidth="1.1" />
+              <ellipse cx="0" cy="-0.5" rx="5.2" ry="1.6" fill="#56c8ff" />
+              <rect x="-1.1" y="-5.6" width="2.2" height="5" fill="#eef3ff" stroke="#3a3056" strokeWidth="0.8" />
+              <path d="M-3.4 -6.4h6.8c0 1.6-1.6 2.6-3.4 2.6s-3.4-1-3.4-2.6Z" fill="#eef3ff" stroke="#3a3056" strokeWidth="0.9" />
+              <path d="M0 -6.6V-11" fill="none" stroke="#56c8ff" strokeWidth="1.5" strokeLinecap="round" />
+              <circle cx="0" cy="-11.6" r="1.3" fill="#bdeeff" stroke="#3a3056" strokeWidth="0.7" />
+              <path d="M-4 -4.4c-1.6 1.4-2 3-1.8 4.6M4 -4.4c1.6 1.4 2 3 1.8 4.6" fill="none" stroke="#56c8ff" strokeWidth="1" strokeLinecap="round" />
+            </g>
+          )}
+          {hasPortal && (
+            <g className="globe-landmark globe-portal" transform="translate(133 163) scale(0.86)">
+              <ellipse cx="0" cy="0.4" rx="5.6" ry="1.8" fill="rgba(10,18,48,.3)" />
+              <rect x="-4.4" y="-1.6" width="8.8" height="2.2" rx="0.8" fill="#d9e6ff" stroke="#3a3056" strokeWidth="1" />
+              <ellipse cx="0" cy="-9.6" rx="4" ry="8.2" fill="#2a2f86" stroke="#ffd36e" strokeWidth="1.5" />
+              <ellipse cx="0" cy="-9.6" rx="2.4" ry="5.8" fill="#6f7bff" />
+              <ellipse cx="0" cy="-9.6" rx="2.4" ry="5.8" fill="#9fe8ff" className="globe-portal-glow" />
+              <circle cx="-0.8" cy="-11.4" r="0.7" fill="#ffffff" />
+              <path d="M0 -14l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5Z" fill="#ffe08a" />
+            </g>
+          )}
+          {hasBeacon && (
+            <g className="globe-landmark globe-beacon" transform="translate(168 81) scale(0.82)">
+              <ellipse cx="0" cy="0.4" rx="5.4" ry="1.6" fill="rgba(10,18,48,.28)" />
+              <path d="M-2.6 0 -1.8 -16 H1.8 L2.6 0 Z" fill="#f4f1ff" stroke="#3a3056" strokeWidth="1.2" strokeLinejoin="round" />
+              <path d="M-2.4 -6H2.4M-2.2 -11H2.2" fill="none" stroke="#ff7a6b" strokeWidth="1.5" />
+              <rect x="-1.8" y="-19" width="3.6" height="3.2" fill="#ffd36e" stroke="#3a3056" strokeWidth="0.9" />
+              <path d="M-2.4 -19 0 -22.4 2.4 -19 Z" fill="#8d7bff" stroke="#3a3056" strokeWidth="0.9" strokeLinejoin="round" />
+              <g className="globe-beacon-beam">
+                <path d="M0 -17.4 -11 -23 -12 -17.6 Z" fill="#ffe08a" opacity="0.42" />
+                <path d="M0 -17.4 11 -23 12 -17.6 Z" fill="#ffe08a" opacity="0.42" />
+              </g>
+              <circle cx="0" cy="-17.4" r="1.3" fill="#fff6cf" />
+            </g>
+          )}
+
+          {/* Foguete Semente: rampa e foguete no planeta (quando comprado); no Singular, estrelas ao redor */}
+          {hasRocket && (
             <g className="globe-cosmic">
-              <g transform="translate(72 134.4) scale(0.9)">
+              <g transform="translate(74 134.4) scale(0.9)">
                 <rect x="-5" y="-1.6" width="10" height="2.4" rx="0.8" fill="#8d95c9" stroke="#3a3056" strokeWidth="0.8" />
                 <path d="M-1.6 0 C -1.6 -4.6 -0.8 -7.6 0 -9.4 C 0.8 -7.6 1.6 -4.6 1.6 0 Z" fill="#f4f1ff" stroke="#3a3056" strokeWidth="0.8" />
                 <path d="M-1.6 -1.8 L-3.4 0 H-1.6 Z M1.6 -1.8 L3.4 0 H1.6 Z" fill="#ff7a6b" />
                 <circle cx="0" cy="-4.6" r="0.9" fill="#6fd0ff" />
                 <path d="M0 0 C -0.6 1.8 -0.3 3 0 4.2 C 0.3 3 0.6 1.8 0 0 Z" fill="#ffd36e" className="globe-flame" />
               </g>
-              {stageLevel >= 7 && (
-                <g className="globe-stars">
-                  <path d="M166 58l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4Z" />
-                  <path d="M36 86l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z" />
-                  <path d="M150 120l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1Z" />
-                </g>
-              )}
+            </g>
+          )}
+          {stageLevel >= 7 && (
+            <g className="globe-stars">
+              <path d="M166 58l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4Z" />
+              <path d="M36 86l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z" />
+              <path d="M150 120l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1Z" />
             </g>
           )}
 
           {/* pássaros voando de verdade entre as ilhas */}
           {birdCount > 0 && (
-            <g className="birds">
+            <g className={`birds ${birdFormClass}`}>
               {BIRD_ROUTES.slice(0, birdCount).map((route, i) => (
                 <g key={i}>
                   <animateMotion
@@ -435,6 +579,47 @@ export const PlanetVisual = memo(function PlanetVisual({
           </span>
         )}
       </span>
+
+      {/* coisas do mundo que fazem sentido no espaço: a Estação Orbital orbita o planeta, a Forja
+          Estelar e a Singularidade flutuam ao redor e o Manto Solar forma um arco de painéis no alto —
+          tudo isso aparece também na tela de cima, não só na visualização da superfície. */}
+      {(hasStation || hasForge || hasDyson || hasSingularity) && (
+        <span className="space-layer" aria-hidden="true">
+          {hasDyson && (
+            <svg className="space-dyson" viewBox="0 0 200 200">
+              <path className="space-dyson-arc" d="M127.3 -9.6 A 113 113 0 0 1 206.2 61.4" />
+              {DYSON_GLOBE.map((p, i) => (
+                <g
+                  key={i}
+                  className="space-dyson-panel"
+                  transform={`translate(${p.x} ${p.y}) rotate(${p.angle})`}
+                  style={{ animationDelay: `${(i * 0.3).toFixed(2)}s` }}
+                >
+                  <rect x="-8" y="-2.8" width="16" height="5.6" rx="1.2" />
+                  <path d="M-2.8 -2.8 V2.8 M2.8 -2.8 V2.8" fill="none" stroke="#b8862f" strokeWidth="0.7" />
+                </g>
+              ))}
+            </svg>
+          )}
+          {hasForge && (
+            <span className="space-item space-forge">
+              <Icon name="forge" size={34} />
+            </span>
+          )}
+          {hasSingularity && (
+            <span className="space-item space-singularity">
+              <Icon name="singularity" size={32} />
+            </span>
+          )}
+          {hasStation && (
+            <span className="station-orbit">
+              <span className="orbit-station">
+                <Icon name="station" size={30} />
+              </span>
+            </span>
+          )}
+        </span>
+      )}
 
       {song && (
         <span className="orbit orbit-notes" aria-hidden="true">

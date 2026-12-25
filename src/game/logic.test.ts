@@ -14,6 +14,9 @@ import {
   CLICK_COMBO_MAX,
   CLICK_COMBO_WINDOW,
   CLICK_EPS_SHARE,
+  clampGameNumber,
+  formatNumberName,
+  MAX_GAME_NUMBER,
   countOwnedUpgrades,
   devAddEssence,
   devAddGenerators,
@@ -31,6 +34,7 @@ import {
   formatRate,
   generateAutoEssence,
   generateEssence,
+  GENERATOR_FORMS,
   GENERATORS,
   getActiveBuffLabel,
   getActiveContract,
@@ -40,12 +44,14 @@ import {
   getClickGain,
   getClickValue,
   getContractSpec,
+  getEraTheme,
   getEraEchoMultiplier,
   getEventBuffMultiplier,
   getEventDurationMultiplier,
   getEventPowerMultiplier,
   getGeneratorBulkCost,
   getGeneratorCost,
+  getGeneratorForm,
   getGlobalMultiplier,
   getMaxAffordable,
   getMilestoneMultiplier,
@@ -75,6 +81,7 @@ import {
   PRESTIGE_SEED_RATE,
   SPACE_EVENT_FIRST_DELAY_MS,
   SPACE_EVENT_GAP_MAX_MS,
+  STAGE_THEME_NAMES,
   SPACE_EVENT_GAP_MIN_MS,
   prestige,
   recalcDerived,
@@ -128,6 +135,110 @@ describe('formatNumber / formatRate / formatDuration', () => {
     expect(formatFullNumber(1234)).toBe('1.234');
     expect(formatFullNumber(11_800_000)).toBe('11.800.000');
     expect(formatFullNumber(0)).toBe('0');
+    // acima de 1e21 não existe "por extenso" legível: cai na escala longa (nunca "1e+24" cru)
+    expect(formatFullNumber(1e24)).toBe('1.00Sp');
+    expect(formatFullNumber(3.817e38)).toBe('382Ud');
+  });
+
+  it('formatNumber: escala longa brasileira correta (quatrilhão…vigintilhão), virada de degrau e científica acima de 10^66', () => {
+    // degraus da escala longa (cada um = 1000× o anterior)
+    const expected: [number, string][] = [
+      [1e6, '1.00M'], // milhão
+      [1e9, '1.00B'], // bilhão
+      [1e12, '1.00T'], // trilhão
+      [1e15, '1.00Qa'], // quatrilhão
+      [1e18, '1.00Qi'], // quintilhão
+      [1e21, '1.00Sx'], // sextilhão
+      [1e24, '1.00Sp'], // septilhão
+      [1e27, '1.00Oc'], // octilhão
+      [1e30, '1.00No'], // nonilhão
+      [1e33, '1.00Dc'], // decilhão
+      [1e36, '1.00Ud'], // undecilhão
+      [1e39, '1.00Dd'], // duodecilhão
+      [1e42, '1.00Td'], // tredecilhão
+      [1e45, '1.00Qad'], // quatordecilhão
+      [1e48, '1.00Qid'], // quindecilhão
+      [1e51, '1.00Sxd'], // sexdecilhão
+      [1e54, '1.00Spd'], // septendecilhão
+      [1e57, '1.00Ocd'], // octodecilhão
+      [1e60, '1.00Nod'], // novendecilhão
+      [1e63, '1.00Vg'], // vigintilhão
+      [3.817e38, '382Ud'],
+      [2.5e21, '2.50Sx'],
+      [1.25e33, '1.25Dc'],
+      [9.99e33, '9.99Dc'],
+    ];
+    for (const [value, text] of expected) expect(formatNumber(value)).toBe(text);
+
+    // virada de degrau: 999.960 não vira "1000K", vira "1.00M"; 999.400 arredonda para "999K"
+    expect(formatNumber(999_400)).toBe('999K');
+    expect(formatNumber(999_960)).toBe('1.00M');
+    expect(formatNumber(999_999_999)).toBe('1.00B');
+
+    // acima do último degrau nomeado (>= 10^66): notação científica, nunca "1234…Vg" nem "Infinity"
+    expect(formatNumber(1e66)).toBe('1.00e66');
+    expect(formatNumber(9.999e65)).toBe('1.00e66'); // mantissa 10,00 vira 1,00 do próximo expoente
+    expect(formatNumber(1.5e70)).toBe('1.50e70');
+    expect(formatNumber(1e100)).toBe('1.00e100');
+    expect(formatNumber(MAX_GAME_NUMBER)).toBe('1.00e300');
+
+    // casos especiais
+    expect(formatNumber(Number.NaN)).toBe('0');
+    expect(formatNumber(Number.POSITIVE_INFINITY)).toBe('∞');
+    expect(formatNumber(-2500)).toBe('-2.50K');
+    expect(formatNumber(0)).toBe('0');
+  });
+
+  it('formatNumberName: nomes por extenso para tooltips (singular/plural e científica)', () => {
+    expect(formatNumberName(999.9)).toBe('999.9');
+    expect(formatNumberName(2500)).toBe('2,50 mil');
+    expect(formatNumberName(1e6)).toBe('1,00 milhão');
+    expect(formatNumberName(2.5e6)).toBe('2,50 milhões');
+    expect(formatNumberName(1.25e18)).toBe('1,25 quintilhões');
+    expect(formatNumberName(3.817e38)).toBe('382 undecilhões');
+    expect(formatNumberName(1e45)).toBe('1,00 quatordecilhão');
+    expect(formatNumberName(1e63)).toBe('1,00 vigintilhão');
+    expect(formatNumberName(9.999e65)).toBe('1,00 × 10^66');
+    expect(formatNumberName(1.5e70)).toBe('1,50 × 10^70');
+    expect(formatNumberName(Number.NaN)).toBe('0');
+    expect(formatNumberName(Number.POSITIVE_INFINITY)).toBe('infinito');
+  });
+
+  it('clampGameNumber e teto do jogo: nada vira Infinity/NaN quando o número cresce demais', () => {
+    expect(MAX_GAME_NUMBER).toBe(1e300);
+    expect(clampGameNumber(Number.NaN)).toBe(0);
+    expect(clampGameNumber(Number.POSITIVE_INFINITY)).toBe(MAX_GAME_NUMBER);
+    expect(clampGameNumber(Number.NEGATIVE_INFINITY)).toBe(0);
+    expect(clampGameNumber(-50)).toBe(0);
+    expect(clampGameNumber(123)).toBe(123);
+    expect(clampGameNumber(1e305)).toBe(MAX_GAME_NUMBER);
+
+    // produção absurda (multiplicadores gigantes) fica presa ao teto e jamais vira Infinity
+    const absurd = makeState({
+      essence: MAX_GAME_NUMBER - 10,
+      totalEssence: MAX_GAME_NUMBER - 10,
+      lifetimeEssence: MAX_GAME_NUMBER - 10,
+      hasClicked: true,
+      generators: { ...INITIAL_STATE.generators, rain: 500 },
+      achievements: { ...INITIAL_STATE.achievements },
+      lightSeeds: 1e290,
+      buffKind: 'eclipse',
+      buffMult: 1e20,
+      buffTime: 15,
+      trails: { ...INITIAL_STATE.trails, global: 21, gen_rain: 14 },
+    });
+    const producing = recalcDerived(absurd);
+    expect(Number.isFinite(producing.essencePerSecond)).toBe(true);
+    expect(producing.essencePerSecond).toBeLessThanOrEqual(MAX_GAME_NUMBER);
+    const after = tick(producing, 10);
+    expect(Number.isFinite(after.essence)).toBe(true);
+    expect(after.essence).toBeLessThanOrEqual(MAX_GAME_NUMBER);
+    expect(after.lifetimeEssence).toBeLessThanOrEqual(MAX_GAME_NUMBER);
+    expect(Number.isFinite(after.totalEssence)).toBe(true);
+    // cliques e eventos também não estouram o teto
+    const clicked = generateEssence({ ...producing, essence: MAX_GAME_NUMBER - 1 });
+    expect(clicked.essence).toBe(MAX_GAME_NUMBER);
+    expect(Number.isFinite(clicked.essence)).toBe(true);
   });
 });
 
@@ -446,14 +557,17 @@ describe('ferramentas de desenvolvimento', () => {
     expect(next.totalEssence).toBeCloseTo(60, 5);
   });
 
-  it('UPGRADES tem 30 definições únicas, ordenadas por custo, cobrindo todos os 16 geradores + utilidades', () => {
-    expect(UPGRADES).toHaveLength(30);
+  it('UPGRADES tem 41 definições únicas, ordenadas por custo, cobrindo todos os 16 geradores (com as formas das eras) + utilidades', () => {
+    expect(UPGRADES).toHaveLength(41);
     expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
     const costs = UPGRADES.map((u) => u.cost);
     expect(costs).toEqual([...costs].sort((a, b) => a - b));
 
     const generatorUpgrades = UPGRADES.filter((u) => u.target === 'generator');
-    expect(generatorUpgrades).toHaveLength(GENERATORS.length);
+    // 16 upgrades "clássicos" (um por gerador) + 11 upgrades de forma (village 3, workshop 2, temple 2, bird 2, tree 2)
+    expect(generatorUpgrades).toHaveLength(GENERATORS.length + 11);
+    expect(generatorUpgrades.filter((u) => u.generatorId === 'village')).toHaveLength(4); // Lar Acolhedor + 3 formas
+    expect(generatorUpgrades.filter((u) => u.id.startsWith('village_'))).toHaveLength(3); // tendas, prédios e torres
     expect(new Set(generatorUpgrades.map((u) => u.generatorId))).toEqual(
       new Set(GENERATORS.map((g) => g.id)),
     );
@@ -539,6 +653,17 @@ describe('conquistas', () => {
 
     const tenB = applyAchievements(makeState({ lifetimeEssence: 10_000_000_000 }));
     expect(tenB.achievements.essence_10b).toBe(true);
+
+    // tiers gigantes com os nomes certos da escala longa (até 10^45, quatordecilhão)
+    expect(ACHIEVEMENTS.find((a) => a.id === 'lifetime_1e33')?.name).toBe('Um decilhão de essência');
+    expect(ACHIEVEMENTS.find((a) => a.id === 'lifetime_1e36')?.name).toBe('Um undecilhão de essência');
+    expect(ACHIEVEMENTS.find((a) => a.id === 'lifetime_1e38')?.name).toBe('Cem undecilhões de essência');
+    expect(ACHIEVEMENTS.find((a) => a.id === 'lifetime_1e45')?.name).toBe('Um quatordecilhão de essência');
+    expect(ACHIEVEMENTS.find((a) => a.id === 'lifetime_1e45')?.description).toBe('Gere 1.00Qad de essência no total.');
+    const huge = applyAchievements(makeState({ lifetimeEssence: 3.817e38 }));
+    expect(huge.achievements.lifetime_1e36).toBe(true);
+    expect(huge.achievements.lifetime_1e38).toBe(true);
+    expect(huge.achievements.lifetime_1e39).toBe(false);
 
     const seeds50 = applyAchievements(makeState({ lightSeeds: 50 }));
     expect(seeds50.achievements.light_50).toBe(true);
@@ -985,10 +1110,12 @@ describe('eras 6 e 7: geradores, eco da época e trilhas', () => {
     expect(getTrailCost(rainTrail, 0)).toBe(rainTrail.baseCost);
     expect(getTrailCost(rainTrail, 1)).toBe(Math.ceil(rainTrail.baseCost * rainTrail.costMultiplier));
     // trilha do gerador: chuva ×2 no nível 1 (e ×4 no nível 2)
+    // estado na era 4 (Mundo Vivo) para as trilhas global (era 4), click (era 2) e de gerador estarem liberadas;
+    // a chuva (era 0) na era 4 tem eco ×2 → 0,2/s
     const base = recalcDerived(
-      makeState({ essence: 1e9, totalEssence: 0, generators: { ...INITIAL_STATE.generators, rain: 1 } }),
+      makeState({ essence: 1e9, totalEssence: 5000, generators: { ...INITIAL_STATE.generators, rain: 1 } }),
     );
-    expect(base.essencePerSecond).toBeCloseTo(0.1, 6);
+    expect(base.essencePerSecond).toBeCloseTo(0.2, 6);
     expect(canBuyTrail(base, rainTrail)).toBe(true);
     const bought = buyTrail(base, 'gen_rain');
     expect(bought.trails.gen_rain).toBe(1);
@@ -1086,6 +1213,132 @@ describe('eras 6 e 7: geradores, eco da época e trilhas', () => {
     }
     expect(chain[0].minStage).toBe(6);
     expect(chain[5].minStage).toBe(7);
+  });
+});
+
+describe('formas das eras (construções e animais antigos evoluem nas eras novas)', () => {
+  it('cada forma é um upgrade único de gerador ×2 com minStage da sua era (5 Mágica, 6 Tecnológica, 7 Cósmica)', () => {
+    expect(GENERATOR_FORMS).toHaveLength(11);
+    for (const form of GENERATOR_FORMS) {
+      const u = UPGRADES.find((x) => x.id === form.upgradeId);
+      expect(u).toBeTruthy();
+      expect(u!.target).toBe('generator');
+      expect(u!.generatorId).toBe(form.generatorId);
+      expect(u!.multiplier).toBe(2);
+      expect(getUpgradeUnlockStage(u!)).toBe(form.era);
+      expect(form.theme).toBe(form.era === 5 ? 'magic' : form.era === 6 ? 'tech' : 'singular');
+      expect(form.name).not.toBe(GENERATORS.find((g) => g.id === form.generatorId)!.name);
+    }
+    // village: 3 formas (tendas → prédios → torres); workshop/temple/bird/tree: 2 cada (mágica → tecnológica)
+    const byGen = (id: string) => GENERATOR_FORMS.filter((x) => x.generatorId === id).map((x) => x.upgradeId);
+    expect(byGen('village')).toEqual(['village_tents', 'village_towers', 'village_spires']);
+    expect(byGen('workshop')).toEqual(['workshop_arcane', 'workshop_reactor']);
+    expect(byGen('temple')).toEqual(['temple_sanctuary', 'temple_starlight']);
+    expect(byGen('bird')).toEqual(['bird_spirits', 'bird_drones']);
+    expect(byGen('tree')).toEqual(['tree_radiant', 'tree_circuit']);
+    // eras das formas: só 5, 6 e 7
+    expect([...new Set(GENERATOR_FORMS.map((x) => x.era))].sort()).toEqual([5, 6, 7]);
+  });
+
+  it('getGeneratorForm: base → tendas mágicas → prédios → torres; vale a forma de maior era comprada (independente da ordem)', () => {
+    const base = makeState();
+    expect(getGeneratorForm(base.upgrades, 'village')).toMatchObject({ form: 'base', name: 'Cabana', theme: 'base', era: 4 });
+    const tents = { ...base, upgrades: { ...base.upgrades, village_tents: true } };
+    expect(getGeneratorForm(tents.upgrades, 'village')).toMatchObject({
+      form: 'village_tents',
+      name: 'Tenda Mágica',
+      theme: 'magic',
+      era: 5,
+    });
+    const towers = { ...tents, upgrades: { ...tents.upgrades, village_towers: true } };
+    expect(getGeneratorForm(towers.upgrades, 'village')).toMatchObject({
+      form: 'village_towers',
+      name: 'Prédio Estelar',
+      theme: 'tech',
+      era: 6,
+    });
+    const spires = { ...towers, upgrades: { ...towers.upgrades, village_spires: true } };
+    expect(getGeneratorForm(spires.upgrades, 'village')).toMatchObject({
+      form: 'village_spires',
+      name: 'Torre Quântica',
+      theme: 'singular',
+      era: 7,
+    });
+    // comprar a forma mais nova sem as anteriores ainda vale a mais nova
+    const onlySpires = { ...base, upgrades: { ...base.upgrades, village_spires: true } };
+    expect(getGeneratorForm(onlySpires.upgrades, 'village').form).toBe('village_spires');
+
+    // animais e natureza também evoluem (e cada um tem sua própria forma)
+    const nature = {
+      ...base,
+      upgrades: { ...base.upgrades, tree_radiant: true, tree_circuit: true, bird_spirits: true, workshop_arcane: true },
+    };
+    expect(getGeneratorForm(nature.upgrades, 'tree')).toMatchObject({ name: 'Árvore de Circuito', theme: 'tech' });
+    expect(getGeneratorForm(nature.upgrades, 'bird')).toMatchObject({ name: 'Pássaro de Luz', theme: 'magic' });
+    expect(getGeneratorForm(nature.upgrades, 'workshop')).toMatchObject({ name: 'Ateliê Arcano', theme: 'magic' });
+    // geradores sem forma continuam com o nome base
+    expect(getGeneratorForm(nature.upgrades, 'rain')).toMatchObject({ form: 'base', name: 'Gota de Chuva', theme: 'base' });
+    expect(getGeneratorForm(nature.upgrades, 'observatory').form).toBe('base');
+  });
+
+  it('comprar a forma custa o preço, dobra a produção do gerador e o breakdown passa a usar o novo nome', () => {
+    const early = makeState({
+      essence: 1e12,
+      totalEssence: 10_000_000,
+      generators: { ...INITIAL_STATE.generators, village: 3 },
+    });
+    const formDef = UPGRADES.find((u) => u.id === 'village_tents')!;
+    // o upgrade de forma só aparece na era 5 (antes disso fica invisível/bloqueado)
+    expect(isUpgradeUnlocked(makeState({ totalEssence: 1_000_000 }), formDef)).toBe(false);
+    expect(canBuyUpgrade(early, formDef)).toBe(true);
+    const bought = buyUpgrade(early, 'village_tents');
+    expect(bought.upgrades.village_tents).toBe(true);
+    expect(bought.essence).toBe(early.essence - formDef.cost);
+
+    // sem conquistas para a razão ser exatamente ×2
+    const plain = { ...early, achievements: {} as GameState['achievements'] };
+    const before = recalcDerived(plain);
+    const after = recalcDerived({ ...plain, upgrades: { ...plain.upgrades, village_tents: true } });
+    expect(after.essencePerSecond).toBeCloseTo(before.essencePerSecond * 2, 6);
+
+    const rows = getProductionBreakdown(bought);
+    expect(rows.find((r) => r.id === 'village')?.name).toBe('Tenda Mágica');
+    expect(rows.find((r) => r.id === 'rain')?.name).toBe('Gota de Chuva');
+  });
+
+  it('temas das eras: Origem → Natureza → Primitiva → Mágica → Tecnológica → Cósmica', () => {
+    expect(STAGE_THEME_NAMES).toHaveLength(8);
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(getEraTheme)).toEqual([
+      'Origem',
+      'Origem',
+      'Natureza',
+      'Natureza',
+      'Primitiva',
+      'Mágica',
+      'Tecnológica',
+      'Cósmica',
+    ]);
+    expect(getEraTheme(99)).toBe('Cósmica');
+    expect(getEraTheme(-5)).toBe('Origem');
+  });
+
+  it('upgrades e trilhas antigos foram organizados por era (custo coerente e minStage temático)', () => {
+    // upgrades que antes apareciam desde o início agora esperam a era do custo deles
+    expect(getUpgradeUnlockStage(UPGRADES.find((u) => u.id === 'cup')!)).toBe(4);
+    expect(getUpgradeUnlockStage(UPGRADES.find((u) => u.id === 'heart')!)).toBe(5);
+    expect(getUpgradeUnlockStage(UPGRADES.find((u) => u.id === 'cosmos')!)).toBe(5);
+    expect(TRAILS.find((t) => t.id === 'global')!.minStage).toBe(4);
+    expect(TRAILS.find((t) => t.id === 'click')!.minStage).toBe(2);
+    expect(TRAILS.find((t) => t.id === 'comboWindow')!.minStage).toBe(4);
+    expect(TRAILS.find((t) => t.id === 'comboMax')!.minStage).toBe(4);
+    expect(TRAILS.find((t) => t.id === 'eventPower')!.minStage).toBe(5);
+    // nenhum upgrade de gerador aparece antes do gerador existir
+    for (const u of UPGRADES) {
+      if (u.target === 'generator' && u.generatorId) {
+        const gen = GENERATORS.find((g) => g.id === u.generatorId)!;
+        expect(getUpgradeUnlockStage(u)).toBeGreaterThanOrEqual(gen.minStage);
+      }
+    }
   });
 });
 

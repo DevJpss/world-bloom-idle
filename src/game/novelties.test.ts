@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACHIEVEMENT_IDS,
+  GENERATOR_FORMS,
   GENERATORS,
   TRAILS,
   UPGRADES,
@@ -35,24 +36,24 @@ function makeState(partial: Partial<GameState> = {}): GameState {
 }
 
 describe('novidades das abas (selos que somem ao clicar)', () => {
-  it('jogo novo: Geradores (chuva), Upgrades e Trilhas liberados pela era 0 são novidade; Conquistas começam zeradas', () => {
+  it('jogo novo: só o que é da era 0 (Origem) conta como novidade — o resto fica invisível até a era chegar', () => {
     const state = makeState();
     const available = getAvailableNoveltyIds(state);
     expect(available.generators).toEqual(['rain']);
     expect(available.upgrades).toEqual(
       UPGRADES.filter((u) => isUpgradeUnlocked(state, u)).map((u) => u.id),
     );
-    // 8 upgrades já liberados na era 0: os sem era mínima + a Nuvem Carregada (upgrade da chuva, era 0)
-    expect(available.upgrades).toEqual(['touch', 'cloud', 'song', 'pulse', 'symphony', 'cup', 'heart', 'cosmos']);
-    expect(available.upgrades.length).toBe(8);
+    // era 0: Toque de Vida, Nuvem Carregada (upgrade da chuva), Canção, Pulso e Sinfonia
+    expect(available.upgrades).toEqual(['touch', 'cloud', 'song', 'pulse', 'symphony']);
     expect(available.trails).toEqual(
       TRAILS.filter((t) => isTrailUnlocked(state, t)).map((t) => t.id),
     );
-    expect(available.trails).toEqual(['gen_rain', 'global', 'click', 'comboWindow', 'comboMax']);
+    // era 0: só a trilha da chuva (global/click/combo só abrem nas eras 2–4)
+    expect(available.trails).toEqual(['gen_rain']);
     expect(available.achievements).toEqual([]);
 
     const fresh = getNewNoveltyIds(state, emptyNoveltySeen());
-    expect(countNovelties(fresh)).toEqual({ generators: 1, upgrades: 8, trails: 5, achievements: 0 });
+    expect(countNovelties(fresh)).toEqual({ generators: 1, upgrades: 5, trails: 1, achievements: 0 });
   });
 
   it('marcar uma aba como vista zera só aquela categoria; as outras continuam com o selo', () => {
@@ -65,8 +66,8 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
     expect(seen1.generators).toEqual(['rain']);
     expect(countNovelties(getNewNoveltyIds(state, seen1))).toEqual({
       generators: 0,
-      upgrades: 8,
-      trails: 5,
+      upgrades: 5,
+      trails: 1,
       achievements: 0,
     });
 
@@ -78,66 +79,82 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
     expect(markNoveltySeen(seen1, 'upgrades', ['rain'])).toBe(seen1);
   });
 
-  it('subir de era libera geradores/upgrades/trilhas novas: só o que ainda não foi visto vira novidade', () => {
-    const era0 = makeState();
+  it('subir de era libera geradores/upgrades/trilhas novas de acordo com o tema da era; só o que ainda não foi visto vira novidade', () => {
+    // totalEssence no limiar de cada era + o que cada uma deve revelar de novo (além do que já era das anteriores)
+    const expected = [
+      { total: 0, era: 0, gens: ['rain'], trails: ['gen_rain'], ups: ['touch', 'cloud', 'song', 'pulse', 'symphony'] },
+      { total: 30, era: 1, gens: ['seed'], trails: ['gen_seed'], ups: ['fertilizer'] },
+      { total: 200, era: 2, gens: ['tree'], trails: ['gen_tree', 'click'], ups: ['roots'] },
+      { total: 1000, era: 3, gens: ['bird'], trails: ['gen_bird'], ups: ['melody'] },
+      {
+        total: 5000,
+        era: 4,
+        gens: ['village', 'workshop', 'temple'],
+        trails: ['gen_village', 'gen_workshop', 'gen_temple', 'global', 'comboWindow', 'comboMax'],
+        ups: ['hearth', 'cup', 'tools', 'faith'],
+      },
+      {
+        total: 10_000_000,
+        era: 5,
+        gens: ['observatory', 'fountain', 'portal'],
+        trails: ['gen_observatory', 'gen_fountain', 'gen_portal', 'eventPower', 'eventDuration', 'offlineCap'],
+        ups: [
+          'tree_radiant', 'bird_spirits', 'village_tents', 'workshop_arcane', 'temple_sanctuary',
+          'sky_eyes', 'pulse_max', 'lens', 'waters', 'comet', 'pulse_flow', 'heart', 'cosmos', 'sky_echo', 'alignment',
+        ],
+      },
+      {
+        total: 100_000_000_000,
+        era: 6,
+        gens: ['rocket', 'station', 'beacon'],
+        trails: ['gen_rocket', 'gen_station', 'gen_beacon'],
+        ups: ['tree_circuit', 'bird_drones', 'village_towers', 'workshop_reactor', 'temple_starlight', 'constellation', 'fuel', 'greenhouse', 'prism'],
+      },
+      {
+        total: 1e24,
+        era: 7,
+        gens: ['forge', 'dyson', 'singularity'],
+        trails: ['gen_forge', 'gen_dyson', 'gen_singularity'],
+        ups: ['village_spires', 'bellows', 'swarm', 'awakening', 'horizon'],
+      },
+    ];
     let seen = emptyNoveltySeen();
-    // jogador abre todas as abas na era 0
-    for (const category of NOVELTY_CATEGORIES) {
-      seen = markNoveltySeen(seen, category, getNewNoveltyIds(era0, seen)[category]);
+    let totalSeenUps = 0;
+    for (const step of expected) {
+      const state = makeState({ totalEssence: step.total });
+      const fresh = getNewNoveltyIds(state, seen);
+      expect(fresh.generators).toEqual(step.gens);
+      expect(fresh.trails).toEqual(step.trails);
+      // ordem do catálogo: comparamos como conjunto (a ordem de UPGRADES difere do agrupamento por era acima)
+      expect([...fresh.upgrades].sort()).toEqual([...step.ups].sort());
+      expect(fresh.achievements).toEqual([]);
+      totalSeenUps += fresh.upgrades.length;
+      for (const category of NOVELTY_CATEGORIES) {
+        seen = markNoveltySeen(seen, category, fresh[category]);
+      }
+      // depois de marcar tudo como visto, nada fica pendente
+      expect(countNovelties(getNewNoveltyIds(state, seen))).toEqual({
+        generators: 0,
+        upgrades: 0,
+        trails: 0,
+        achievements: 0,
+      });
+      // todas as formas das eras 5/6/7 contam como novidade quando a era chega
+      for (const form of GENERATOR_FORMS.filter((x) => x.era === step.era)) {
+        expect(step.ups).toContain(form.upgradeId);
+      }
     }
-    expect(countNovelties(getNewNoveltyIds(era0, seen))).toEqual({
-      generators: 0,
-      upgrades: 0,
-      trails: 0,
-      achievements: 0,
-    });
-
-    // era 1 (Esfriando): libera a Semente Mágica, o Adubo (upgrade dela) e a trilha dela
-    const era1 = makeState({ totalEssence: 30 });
-    const fresh1 = getNewNoveltyIds(era1, seen);
-    expect(fresh1.generators).toEqual(['seed']);
-    expect(fresh1.trails).toEqual(['gen_seed']);
-    expect(fresh1.upgrades).toEqual(['fertilizer']); // Adubo Encantado exige a Semente Mágica
-    for (const category of NOVELTY_CATEGORIES) {
-      seen = markNoveltySeen(seen, category, fresh1[category]);
-    }
-
-    // era 4 (Mundo Vivo): árvore, pássaro, vila e os upgrades/trilhas deles
-    const era4 = makeState({ totalEssence: 5000 });
-    const fresh4 = getNewNoveltyIds(era4, seen);
-    expect(fresh4.generators).toEqual(['tree', 'bird', 'village', 'workshop', 'temple']);
-    expect(fresh4.upgrades).toEqual(['roots', 'melody', 'hearth', 'tools', 'faith']);
-    expect(fresh4.trails).toEqual(['gen_tree', 'gen_bird', 'gen_village', 'gen_workshop', 'gen_temple']);
-    for (const category of NOVELTY_CATEGORIES) {
-      seen = markNoveltySeen(seen, category, fresh4[category]);
-    }
-
-    // era 5 (Mundo Radiante): libera Observatório/Fonte/Portal e os upgrades/trilhas da era
-    const era5 = makeState({ totalEssence: 10_000_000 });
-    const fresh5 = getNewNoveltyIds(era5, seen);
-    expect(fresh5.generators).toEqual(['observatory', 'fountain', 'portal']);
-    expect(fresh5.upgrades).toEqual(
-      expect.arrayContaining(['sky_eyes', 'pulse_max', 'comet', 'pulse_flow', 'sky_echo', 'lens', 'waters', 'alignment']),
-    );
-    expect(fresh5.trails).toEqual(expect.arrayContaining(['gen_observatory', 'gen_fountain', 'gen_portal', 'eventPower', 'eventDuration', 'offlineCap']));
-    expect(fresh5.upgrades).toEqual(['sky_eyes', 'pulse_max', 'lens', 'waters', 'comet', 'pulse_flow', 'sky_echo', 'alignment']);
-    expect(fresh5.trails).toEqual(['gen_observatory', 'gen_fountain', 'gen_portal', 'eventPower', 'eventDuration', 'offlineCap']);
-    // não inclui o que já era das eras anteriores nem eras futuras
-    expect(fresh5.upgrades).not.toContain('touch');
-    expect(fresh5.upgrades).not.toContain('constellation');
-    expect(fresh5.upgrades).not.toContain('fuel');
-    expect(fresh5.generators).not.toContain('rocket');
-    expect(fresh5.generators).not.toContain('forge');
-    for (const category of NOVELTY_CATEGORIES) {
-      seen = markNoveltySeen(seen, category, fresh5[category]);
-    }
-
-    // era 7: entram os geradores e trilhas do Mundo Singular
-    const era7 = makeState({ totalEssence: 1e24 });
-    const fresh7 = getNewNoveltyIds(era7, seen);
-    expect(fresh7.generators).toEqual(['rocket', 'station', 'beacon', 'forge', 'dyson', 'singularity']);
-    expect(fresh7.upgrades).toEqual(['constellation', 'fuel', 'greenhouse', 'prism', 'bellows', 'swarm', 'awakening', 'horizon']);
-    expect(fresh7.trails).toEqual(['gen_rocket', 'gen_station', 'gen_beacon', 'gen_forge', 'gen_dyson', 'gen_singularity']);
+    // todo o catálogo de upgrades (41) passou como novidade exatamente uma vez ao longo das 8 eras
+    expect(totalSeenUps).toBe(UPGRADES.length);
+    expect(seen.upgrades).toHaveLength(UPGRADES.length);
+    expect(seen.generators).toHaveLength(GENERATORS.length);
+    expect(seen.trails).toHaveLength(TRAILS.length);
+    // upgrades/trails de eras futuras não aparecem antes da hora (nada de "Desbloqueia em" na loja)
+    const era3 = makeState({ totalEssence: 1000 });
+    expect(getAvailableNoveltyIds(era3).upgrades).not.toContain('village_tents');
+    expect(getAvailableNoveltyIds(era3).upgrades).not.toContain('village_towers');
+    expect(getAvailableNoveltyIds(era3).trails).not.toContain('global');
+    expect(getAvailableNoveltyIds(era3).generators).toEqual(['rain', 'seed', 'tree', 'bird']);
   });
 
   it('Renascer não faz o que já foi visto virar novidade de novo', () => {

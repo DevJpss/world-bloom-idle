@@ -218,3 +218,201 @@ export function DysonSwarm() {
     </g>
   );
 }
+
+/* ============================================================
+   FORMAS DAS ERAS — arte das construções que evoluem (janela)
+   Era 5 (Mágica): tendas encantadas, ateliê arcano, santuário de cristais
+   Era 6 (Tecnológica): prédios estelares, fábrica estelar, catedral estelar
+   Era 7 (Cósmica): torres quânticas
+   ============================================================ */
+
+/** Tenda Mágica (vila na era 5): tenda cônica listrada com bandeirinha, porta em arco e luzinhas. */
+export function MagicTent({ x, y, variant = 0 }: { x: number; y: number; variant?: number }) {
+  const stripe = variant % 2 === 0 ? '#8d7bff' : '#ffb04a';
+  return (
+    <g className="win-magic-tent" transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.2" rx="13.4" ry="2.6" />
+      <path d="M0 -30 L12.4 0 H-12.4 Z" fill="#f5efff" stroke={INK} strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M0 -30 L5.4 0 H-5.4 Z" fill="#ff9fcb" stroke={INK} strokeWidth="1.3" strokeLinejoin="round" />
+      <path
+        d="M-3.4 -16.2 H-8.8 M3.4 -16.2 H8.8 M-5.2 -8.2 H-10.4 M5.2 -8.2 H10.4"
+        fill="none"
+        stroke={stripe}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+      <path d="M-3.4 0 C -3.4 -7.2 3.4 -7.2 3.4 0 Z" fill="#4a2b7a" stroke={INK} strokeWidth="1.2" />
+      <circle cx="0" cy="-6.8" r="1.1" fill="#ffd36e" />
+      <path d="M0 -30 V-36" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M0 -36 L8 -33.4 L0 -30.8 Z" fill="#ffd36e" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
+      <circle cx="-9.6" cy="-6" r="1.1" fill="#ffe08a" />
+      <circle cx="9.6" cy="-6" r="1.1" fill="#ffe08a" />
+      <circle cx="-6.4" cy="-20" r="0.9" fill="#bdeeff" />
+      <circle cx="6.4" cy="-20" r="0.9" fill="#bdeeff" />
+    </g>
+  );
+}
+
+/** Prédio Estelar (vila na era 6): torre de vidro/aço com janelas acesas, antena/solar/holo. */
+export function TechBuilding({ x, y, variant = 0 }: { x: number; y: number; variant?: number }) {
+  const w = 8.4;
+  const h = [40, 46, 36][variant % 3];
+  const rows: number[] = [];
+  for (let yy = -h + 6; yy <= -8; yy += 5.4) rows.push(yy);
+  return (
+    <g className={`win-tech-building v${variant % 3}`} transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.3" rx={w + 2.2} ry="2.4" />
+      <rect x={-w} y={-h} width={w * 2} height={h} rx="1.8" fill="#d5e6ff" stroke={INK} strokeWidth="1.7" />
+      <rect x={-w + 1.4} y={-h + 1.4} width={w * 2 - 2.8} height={h - 2.8} rx="1" fill="none" stroke="#8fb2ee" strokeWidth="0.8" opacity="0.7" />
+      {rows.map((yy, r) =>
+        [-4.5, 1.2].map((xx, c) => (
+          <rect
+            key={`${r}-${c}`}
+            x={xx}
+            y={yy}
+            width="3.3"
+            height="2.8"
+            rx="0.5"
+            fill={(r + c + variant) % 3 === 0 ? '#ffe08a' : '#6fd0ff'}
+          />
+        )),
+      )}
+      <rect x="-3" y="-4.8" width="6" height="4.8" rx="0.6" fill="#3b4f9e" />
+      <rect x="-2.2" y="-4.2" width="4.4" height="3.5" rx="0.4" fill="#9fe8ff" opacity="0.85" />
+      {variant % 3 === 0 && (
+        <>
+          <path d={`M0 ${-h} V${-h - 6}`} fill="none" stroke={INK} strokeWidth="1.4" strokeLinecap="round" />
+          <circle cx="0" cy={-h - 6.8} r="1.5" fill="#ff7a6b" />
+        </>
+      )}
+      {variant % 3 === 1 && (
+        <path d={`M${-w + 1} ${-h} l5 -4 h${w - 2.4} l-5 4 Z`} fill="#6fd0ff" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" />
+      )}
+      {variant % 3 === 2 && (
+        <>
+          <circle cx="0" cy={-h - 2.4} r="2.6" fill="#b9a6ff" stroke={INK} strokeWidth="1.2" />
+          <path d={`M${-w - 1.4} ${-h + 5.2} H${w + 1.4}`} fill="none" stroke="#6ff0c0" strokeWidth="1.6" strokeLinecap="round" />
+        </>
+      )}
+    </g>
+  );
+}
+
+/** Torre Quântica (vila na era 7): torre cristalina flutuante com anel dourado e núcleo de luz. */
+export function QuantumSpire({ x, y, variant = 0 }: { x: number; y: number; variant?: number }) {
+  const w = 6.4;
+  const h = [56, 63, 50][variant % 3];
+  return (
+    <g className={`win-quantum-spire v${variant % 3}`} transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.3" rx={w + 3.2} ry="2.6" />
+      <path
+        d={`M${-w} 0 L${-w - 1.2} ${-h + 10} L0 ${-h} L${w + 1.2} ${-h + 10} L${w} 0 Z`}
+        fill="#d4c2ff"
+        stroke={INK}
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <path d={`M${-w + 1.4} 0 L${-w * 0.5} ${-h + 8}`} fill="none" stroke="#f4ecff" strokeWidth="1.2" opacity="0.8" />
+      <path d={`M0 ${-h + 5} V-3`} fill="none" stroke="#6ff0c0" strokeWidth="1.5" strokeLinecap="round" />
+      <path
+        d={`M${-w + 0.4} ${-h + 18} H${w - 0.4} M${-w + 0.8} ${-h + 28} H${w - 0.8} M${-w + 0.4} ${-h + 38} H${w - 0.4}`}
+        fill="none"
+        stroke="#7c6bff"
+        strokeWidth="1.2"
+        opacity="0.85"
+      />
+      <ellipse cx="0" cy={-h + 14} rx={w + 6.2} ry="2.6" fill="none" stroke="#ffd36e" strokeWidth="1.5" />
+      <path d={`M${-w - 1.4} ${-h + 10} H${w + 1.4}`} fill="none" stroke="#9fe8ff" strokeWidth="1.4" />
+      <circle cx="0" cy={-h - 2.2} r="2.2" fill="#fff2b0" stroke={INK} strokeWidth="1" />
+      <circle cx="-3" cy={-h + 25} r="0.9" fill="#9fe8ff" />
+      <circle cx="2.8" cy={-h + 32} r="0.8" fill="#ffe08a" />
+    </g>
+  );
+}
+
+/** Ateliê Arcano (Oficina na era 5): casinha torta com torre, caldeirão borbulhando e estrelas. */
+export function ArcaneWorkshop({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-arcane-workshop" transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.2" rx="19" ry="3" />
+      <path d="M-16 0 V-12 H2 V0 Z" fill="#eadfff" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M-19 -12 L-9 -24 L4 -12 Z" fill="#8d6fe0" stroke={INK} strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M-10.4 0 V-7.6 H-4.2 V0 Z" fill="#4a2f86" stroke={INK} strokeWidth="1.1" />
+      <rect x="-1.2" y="-22.2" width="6" height="5" rx="1" fill="#ffe08a" stroke={INK} strokeWidth="1" />
+      <path d="M4 -4 L3 -28 H13 L14 -4 Z" fill="#f3ecff" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M1.6 -28 L7.6 -40 L15.4 -28 Z" fill="#c9a6ff" stroke={INK} strokeWidth="1.7" strokeLinejoin="round" />
+      <circle cx="8" cy="-20.4" r="2.4" fill="#ffe08a" stroke={INK} strokeWidth="1" />
+      <path d="M8 -23 V-30" fill="none" stroke={INK} strokeWidth="1" strokeLinecap="round" />
+      <path d="M-13.4 -2.6 C -13.4 1.6 -8.6 2.6 -6.4 2.6 C -4.2 2.6 0.6 1.6 0.6 -2.6 Z" fill="#2d2a55" stroke={INK} strokeWidth="1.3" />
+      <path d="M-11 -3 c0.4 -4 2.6 -4.6 4.4 -0.4" fill="#6ff0c0" opacity="0.9" />
+      <circle cx="-8.6" cy="-6.8" r="1.3" fill="#6ff0c0" />
+      <circle cx="-5.4" cy="-9.6" r="1" fill="#ff9fcb" />
+      <circle cx="18" cy="-24.6" r="2.2" fill="#ffe08a" />
+      <circle cx="19.4" cy="-25.8" r="1.8" fill="#f8f4ff" opacity="0" />
+      <path d="M24 -8 l.9 2 2 .9 -2 .9 -.9 2 -.9 -2 -2 -.9 2 -.9 Z" fill="#ffd36e" />
+      <path d="M-20.4 -26 l.8 1.8 1.8.8 -1.8.8 -.8 1.8 -.8 -1.8 -1.8 -.8 1.8 -.8 Z" fill="#bdeeff" />
+    </g>
+  );
+}
+
+/** Fábrica Estelar (Oficina na era 6): galpão tecnológico com chaminé de plasma, engrenagem e luzes. */
+export function StarFactory({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-star-factory" transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.2" rx="20" ry="3" />
+      <path d="M-17 0 V-14 H-8 L-2 -20 L4 -14 H17 V0 Z" fill="#c5dcff" stroke={INK} strokeWidth="1.7" strokeLinejoin="round" />
+      <rect x="-14" y="-10.4" width="7" height="3.4" rx="0.8" fill="#6ff0c0" />
+      <rect x="-4" y="-10.4" width="7" height="3.4" rx="0.8" fill="#6fd0ff" />
+      <rect x="6" y="-10.4" width="7" height="3.4" rx="0.8" fill="#ffd36e" />
+      <rect x="-14" y="-4.6" width="28" height="4.6" rx="0.8" fill="#8fa8e6" stroke={INK} strokeWidth="1" />
+      <path d="M9 -14 V-27 H14 V-14" fill="#e8f1ff" stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M11.5 -27 c-1.6 -3 1.6 -4.6 0 -8 c2.8 1.6 2.8 4.6 0 8 Z" fill="#6ff0c8" opacity="0.9" />
+      <path d="M-13 -20.6 a4.6 4.6 0 1 1 9.2 0" fill="none" stroke="#ffd36e" strokeWidth="1.6" />
+      <circle cx="-8.4" cy="-20.6" r="1.6" fill="#ffd36e" />
+      <path d="M-2 -14 V-17.6" fill="none" stroke={INK} strokeWidth="1.2" />
+      <circle cx="-2" cy="-18.6" r="1.3" fill="#ff7a6b" />
+    </g>
+  );
+}
+
+/** Santuário Arcano (Templo na era 5): obelisco de cristal flutuando entre pilares com anéis dourados. */
+export function ArcaneSanctuary({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-arcane-sanctuary" transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1" rx="24" ry="3.4" />
+      <ellipse cx="0" cy="-3" rx="21" ry="5.2" fill="#e9dcff" stroke={INK} strokeWidth="1.6" />
+      <ellipse cx="0" cy="-4.8" rx="15" ry="3.4" fill="#c9b6ff" />
+      <rect x="-18" y="-24" width="5" height="19" rx="1" fill="#f4f1ff" stroke={INK} strokeWidth="1.5" />
+      <rect x="13" y="-24" width="5" height="19" rx="1" fill="#f4f1ff" stroke={INK} strokeWidth="1.5" />
+      <circle cx="-15.5" cy="-26.4" r="2.4" fill="#9fe8ff" stroke={INK} strokeWidth="1.1" />
+      <circle cx="15.5" cy="-26.4" r="2.4" fill="#ff9fcb" stroke={INK} strokeWidth="1.1" />
+      <path d="M0 -50 L6.6 -34 L4.4 -16 L-4.4 -16 L-6.6 -34 Z" fill="#d9f6ff" stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M0 -50 V-16 M-6.6 -34 H6.6" fill="none" stroke="#7f9cff" strokeWidth="1.1" />
+      <ellipse cx="0" cy="-33" rx="13.6" ry="3.6" fill="none" stroke="#ffd36e" strokeWidth="1.6" />
+      <ellipse cx="0" cy="-33" rx="17.4" ry="4.8" fill="none" stroke="#ffd36e" strokeWidth="1" opacity="0.5" />
+      <circle cx="0" cy="-51.8" r="2" fill="#fff2b0" />
+      <path d="M0 -16 V-10" fill="none" stroke="#b9a6ff" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="-11" cy="-32" r="0.9" fill="#ffe08a" />
+      <circle cx="11" cy="-40" r="0.9" fill="#bdeeff" />
+    </g>
+  );
+}
+
+/** Catedral Estelar (Templo na era 6): agulha de luz tecnológica com janela em arco, contrafortes e halo. */
+export function StarlightTemple({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-starlight-temple" transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1" rx="24" ry="3.4" />
+      <rect x="-20" y="-10" width="40" height="8" rx="1.6" fill="#c5dcff" stroke={INK} strokeWidth="1.6" />
+      <path d="M-14 0 V-35 L-18 -35 M14 0 V-35 L18 -35" fill="none" stroke="#9fb6ff" strokeWidth="2" strokeLinecap="round" />
+      <path d="M-11 -2 V-41 L-6 -51 L0 -64 L6 -51 L11 -41 V-2 Z" fill="#e8f2ff" stroke={INK} strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M0 -47 C 4.6 -41 6 -34 6 -29 V-13 H-6 V-29 C -6 -34 -4.6 -41 0 -47 Z" fill="#6fd0ff" stroke={INK} strokeWidth="1.3" />
+      <path d="M0 -43 V-13 M-6 -25 H6" fill="none" stroke="#e8fff8" strokeWidth="1" opacity="0.85" />
+      <ellipse cx="0" cy="-56" rx="13.4" ry="3.4" fill="none" stroke="#ffd36e" strokeWidth="1.6" />
+      <path d="M0 -64 V-70" fill="none" stroke={INK} strokeWidth="1.2" strokeLinecap="round" />
+      <circle cx="0" cy="-65.6" r="2.2" fill="#fff2b0" stroke={INK} strokeWidth="0.9" />
+      <circle cx="-16" cy="-36" r="1.2" fill="#6fd0ff" />
+      <circle cx="16" cy="-36" r="1.2" fill="#6ff0c0" />
+    </g>
+  );
+}

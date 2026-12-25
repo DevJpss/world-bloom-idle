@@ -13,8 +13,10 @@ export const LEADERBOARD_ACTIVE_MS = 7 * 24 * 60 * 60 * 1000;
 /** jogador é removido do arquivo depois de 30 dias sem atualizar */
 export const LEADERBOARD_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const LEADERBOARD_MAX_PLAYERS = 500;
-export const LEADERBOARD_MAX_LIFETIME = 1e30;
-export const LEADERBOARD_MAX_EPS = 1e15;
+// tetos generosos (1e300): números gigantes do fim de jogo contam de verdade no ranking, sem achatamento
+// em 1e30/1e15 (que fazia jogadores diferentes empatarem no topo). Valores não finitos/absurdos viram 0.
+export const LEADERBOARD_MAX_LIFETIME = 1e300;
+export const LEADERBOARD_MAX_EPS = 1e300;
 export const LEADERBOARD_PLAYER_ID_MAX = 64;
 
 export type LeaderboardEntry = {

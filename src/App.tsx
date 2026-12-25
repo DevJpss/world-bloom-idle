@@ -22,6 +22,7 @@ import {
   formatDuration,
   formatFullNumber,
   formatNumber,
+  formatNumberName,
   formatRate,
   generateAutoEssence,
   generateEssence,
@@ -32,8 +33,10 @@ import {
   getClickComboMultiplier,
   getClickGain,
   getEraEchoMultiplier,
+  getEraTheme,
   getGeneratorBulkCost,
   getGeneratorCost,
+  getGeneratorForm,
   getGeneratorMultiplier,
   getMaxAffordable,
   getMilestoneMultiplier,
@@ -50,8 +53,6 @@ import {
   isContractsUnlocked,
   isGeneratorUnlocked,
   isStewardUnlocked,
-  isTrailUnlocked,
-  isUpgradeUnlocked,
   pickSpaceEventKind,
   PRESTIGE_SEED_BONUS,
   prestige,
@@ -240,6 +241,21 @@ type SpaceEvent = { type: SpaceEventKind; id: number; dir: 'left' | 'right' };
 
 type MeteorSpec = { sx: number; sy: number; ex: number; ey: number; dur: number; delay: number };
 
+/** Faíscas do clique (7 partículas coloridas espalhadas em ângulos aleatórios). */
+function createBurstParts(): BurstPart[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.5;
+    const dist = 38 + Math.random() * 34;
+    return {
+      dx: Math.cos(angle) * dist,
+      dy: Math.sin(angle) * dist,
+      delay: Math.round(Math.random() * 70),
+      size: 6 + Math.round(Math.random() * 5),
+      color: BURST_COLORS[i % BURST_COLORS.length],
+    };
+  });
+}
+
 const SPACE_EVENT_DURATION: Record<SpaceEventKind, number> = {
   meteor: 3000,
   shooting: 3400,
@@ -342,6 +358,40 @@ const TRAIL_ICONS: Record<TrailId, IconName> = {
   gen_dyson: 'dyson',
   gen_singularity: 'singularity',
 };
+/** Ícone do card do gerador quando ele está em uma forma de era (senão usa GENERATOR_ICONS). */
+const FORM_ICONS: Record<string, IconName> = {
+  village_tents: 'tent',
+  village_towers: 'building',
+  village_spires: 'spire',
+  workshop_arcane: 'wand',
+  workshop_reactor: 'gear',
+  temple_sanctuary: 'temple',
+  temple_starlight: 'temple',
+  bird_spirits: 'bird',
+  bird_drones: 'bird',
+  tree_radiant: 'tree',
+  tree_circuit: 'tree',
+};
+
+type EraGroup<T> = { era: number; items: T[] };
+
+/** Agrupa itens (já em ordem de era) em blocos por era, preservando a ordem interna. */
+function groupByEra<T>(items: T[], getEra: (item: T) => number): EraGroup<T>[] {
+  const groups: EraGroup<T>[] = [];
+  for (const item of items) {
+    const era = getEra(item);
+    const last = groups[groups.length - 1];
+    if (last && last.era === era) last.items.push(item);
+    else groups.push({ era, items: [item] });
+  }
+  return groups;
+}
+
+/** Rótulo dos divisores de era na loja: "Era 5 · Mundo Radiante · Mágica". */
+function eraLabel(era: number): string {
+  return `Era ${era} · ${STAGE_NAMES[era]} · ${getEraTheme(era)}`;
+}
+
 const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   touch: 'pointer',
   cloud: 'storm',
@@ -373,6 +423,17 @@ const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   swarm: 'dyson',
   awakening: 'singularity',
   horizon: 'singularity',
+  tree_radiant: 'tree',
+  tree_circuit: 'tree',
+  bird_spirits: 'bird',
+  bird_drones: 'bird',
+  village_tents: 'tent',
+  village_towers: 'building',
+  village_spires: 'spire',
+  workshop_arcane: 'wand',
+  workshop_reactor: 'gear',
+  temple_sanctuary: 'temple',
+  temple_starlight: 'temple',
 };
 
 function App() {
@@ -791,6 +852,31 @@ function App() {
     }
   }, [noveltySeen]);
 
+  /**
+   * Reação visual de um toque no mundo: expressão de felicidade por um instante, número
+   * flutuante "+X" no ponto tocado, faíscas coloridas e som de clique. É usada tanto no
+   * clique manual quanto no Toque automático do Mordomo Estelar — o automático reage
+   * exatamente como se o jogador tivesse clicado (x/y em coordenadas relativas ao planeta).
+   */
+  const showClickFeedback = (amount: number, x: number, y: number) => {
+    playSfx('click');
+    setHappy(true);
+    if (happyTimer.current != null) window.clearTimeout(happyTimer.current);
+    happyTimer.current = window.setTimeout(() => setHappy(false), 460);
+
+    const id = nextId.current++;
+    setFloaters((prev) => [...prev, { id, value: amount, x, y }]);
+    window.setTimeout(() => {
+      setFloaters((prev) => prev.filter((f) => f.id !== id));
+    }, 900);
+
+    const burstId = nextBurstId.current++;
+    setBursts((prev) => [...prev, { id: burstId, x, y, parts: createBurstParts() }]);
+    window.setTimeout(() => {
+      setBursts((prev) => prev.filter((b) => b.id !== burstId));
+    }, 700);
+  };
+
   // Mordomo Estelar (desbloqueia no Mundo Estelar): compra sozinho geradores e milagres;
   // no Mundo Singular, o Toque automático dá um clique seco a cada 1,5s.
   useEffect(() => {
@@ -839,7 +925,22 @@ function App() {
       const now = performance.now();
       if (autoClick && now - lastAutoClick >= AUTO_CLICK_INTERVAL_MS) {
         lastAutoClick = now;
-        next = generateAutoEssence(next);
+        const beforeAuto = next;
+        const afterAuto = generateAutoEssence(next);
+        if (afterAuto !== next) {
+          const gained = Math.max(0, afterAuto.essence - beforeAuto.essence);
+          next = afterAuto;
+          // o Toque automático parece um clique manual: o planeta reage (feliz), solta o
+          // "+valor" flutuante e as faíscas num ponto aleatório do mundo, com som de clique
+          const rect = document.querySelector('.world-button')?.getBoundingClientRect();
+          if (gained > 0 && rect && rect.width > 0) {
+            showClickFeedback(
+              gained,
+              rect.width * (0.3 + Math.random() * 0.4),
+              rect.height * (0.28 + Math.random() * 0.36),
+            );
+          }
+        }
       }
 
       if (next !== prev) {
@@ -869,41 +970,13 @@ function App() {
     const next = generateEssence(prev);
     stateRef.current = next;
     setState(next);
-    playSfx('click');
-
-    // expressão de felicidade por um instante ao clicar
-    setHappy(true);
-    if (happyTimer.current != null) window.clearTimeout(happyTimer.current);
-    happyTimer.current = window.setTimeout(() => setHappy(false), 460);
 
     const rect = e.currentTarget.getBoundingClientRect();
     // fallback pro centro quando o clique vem do teclado (Enter/Espaço)
     const fromKeyboard = e.clientX === 0 && e.clientY === 0;
     const x = fromKeyboard ? rect.width / 2 : e.clientX - rect.left;
     const y = fromKeyboard ? rect.height / 2 : e.clientY - rect.top;
-
-    const id = nextId.current++;
-    setFloaters((prev) => [...prev, { id, value: amount, x, y }]);
-    setTimeout(() => {
-      setFloaters((prev) => prev.filter((f) => f.id !== id));
-    }, 900);
-
-    const burstId = nextBurstId.current++;
-    const parts: BurstPart[] = Array.from({ length: 7 }, (_, i) => {
-      const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.5;
-      const dist = 38 + Math.random() * 34;
-      return {
-        dx: Math.cos(angle) * dist,
-        dy: Math.sin(angle) * dist,
-        delay: Math.round(Math.random() * 70),
-        size: 6 + Math.round(Math.random() * 5),
-        color: BURST_COLORS[i % BURST_COLORS.length],
-      };
-    });
-    setBursts((prev) => [...prev, { id: burstId, x, y, parts }]);
-    setTimeout(() => {
-      setBursts((prev) => prev.filter((b) => b.id !== burstId));
-    }, 700);
+    showClickFeedback(amount, x, y);
   };
 
   const handleBuyGenerator = (id: GeneratorId) => {
@@ -1224,6 +1297,30 @@ function App() {
   ).length;
   const affordableUpgrades = UPGRADES.filter((def) => canBuyUpgrade(state, def)).length;
   const affordableTrails = TRAILS.filter((def) => canBuyTrail(state, def)).length;
+  // ---- organização por eras ----
+  const eraTheme = getEraTheme(stage.level);
+  // formas ativas das construções/animais (vila, oficina, templo, pássaros, árvores)
+  const villageForm = getGeneratorForm(state.upgrades, 'village');
+  const workshopForm = getGeneratorForm(state.upgrades, 'workshop');
+  const templeForm = getGeneratorForm(state.upgrades, 'temple');
+  const birdForm = getGeneratorForm(state.upgrades, 'bird');
+  const treeForm = getGeneratorForm(state.upgrades, 'tree');
+  // a loja só mostra o que a era atual já liberou: geradores, upgrades e trilhas de eras futuras
+  // ficam invisíveis (nada de "Desbloqueia em") até a era deles chegar — aí entram como "Novo".
+  const visibleGenerators = GENERATORS.filter((def) => def.minStage <= stage.level);
+  // ordena por era e, dentro dela, por custo (a ordem de UPGRADES intercala eras: fertilizante 750 é era 1
+  // no meio de upgrades da era 0) — assim os grupos por era são únicos e contíguos na aba
+  const visibleUpgrades = UPGRADES.filter((def) => getUpgradeUnlockStage(def) <= stage.level)
+    .map((def, index) => ({ def, index, era: getUpgradeUnlockStage(def) }))
+    .sort((a, b) => a.era - b.era || a.def.cost - b.def.cost || a.index - b.index)
+    .map((entry) => entry.def);
+  const visibleTrails = TRAILS.filter((def) => def.minStage <= stage.level)
+    .map((def, index) => ({ def, index }))
+    .sort((a, b) => a.def.minStage - b.def.minStage || a.index - b.index)
+    .map((entry) => entry.def);
+  const generatorGroups = groupByEra(visibleGenerators, (def) => def.minStage);
+  const upgradeGroups = groupByEra(visibleUpgrades, getUpgradeUnlockStage);
+  const trailGroups = groupByEra(visibleTrails, (def) => def.minStage);
   // Novidades por aba: o que já está liberado/desbloqueado e ainda não foi visto desde o último clique.
   // O selo numérico da aba mostra essa contagem e some quando o jogador clica na aba.
   const newNovelties = getNewNoveltyIds(state, noveltySeen);
@@ -1316,6 +1413,7 @@ function App() {
           <span
             className="resource-value"
             style={essenceFontSize ? { fontSize: essenceFontSize } : undefined}
+            title={`${formatNumberName(state.essence)} de essência (taxa: ${formatNumberName(state.essencePerSecond)}/s)`}
           >
             {essenceText}
           </span>
@@ -1371,7 +1469,10 @@ function App() {
               <Icon name="moon" size={16} /> Renascer
             </button>
           )}
-          <span className={`hud-chip stage-chip stage-chip-${stage.level}`} title="Estágio do mundo">
+          <span
+            className={`hud-chip stage-chip stage-chip-${stage.level}`}
+            title={`Era ${stage.level} · ${stage.name} · ${eraTheme}`}
+          >
             <Icon name="planet" size={16} /> {stage.name}
           </span>
         </div>
@@ -1585,6 +1686,18 @@ function App() {
                   villageTier={villageTier}
                   forestLevel={forestLevel}
                   cosmetic={equippedCosmetic}
+                  hasObservatory={ownedObservatory > 0}
+                  hasFountain={ownedFountain > 0}
+                  hasPortal={ownedPortal > 0}
+                  hasBeacon={ownedBeacon > 0}
+                  hasRocket={ownedRocket > 0}
+                  hasStation={ownedStation > 0}
+                  hasForge={ownedForge > 0}
+                  hasDyson={ownedDyson > 0}
+                  hasSingularity={ownedSingularity > 0}
+                  villageForm={villageForm.form}
+                  birdForm={birdForm.form}
+                  treeForm={treeForm.form}
                 />
 
                 {floaters.map((f) => (
@@ -1675,6 +1788,11 @@ function App() {
             hasForge={ownedForge > 0}
             hasDyson={ownedDyson > 0}
             hasSingularity={ownedSingularity > 0}
+            villageForm={villageForm.form}
+            workshopForm={workshopForm.form}
+            templeForm={templeForm.form}
+            birdForm={birdForm.form}
+            treeForm={treeForm.form}
             skyPhase={skyPhaseStep}
             eventType={spaceEvent?.type ?? null}
             eventId={spaceEvent?.id ?? 0}
@@ -1880,139 +1998,127 @@ function App() {
                     comprar agora
                   </p>
                 )}
-                {GENERATORS.map((def, index) => {
-                const eraDivider =
-                  index === 0 || GENERATORS[index - 1].minStage !== def.minStage ? (
-                    <div className="gen-era-divider" key={`era-${def.minStage}`}>
-                      <span>
-                        Era {def.minStage} · {STAGE_NAMES[def.minStage]}
-                      </span>
+                {generatorGroups.map((group) => (
+                  <Fragment key={`gens-era-${group.era}`}>
+                    <div className="gen-era-divider">
+                      <span>{eraLabel(group.era)}</span>
                     </div>
-                  ) : null;
-
-                if (!isGeneratorUnlocked(state.totalEssence, def)) {
-                  return (
-                    <Fragment key={def.id}>
-                      {eraDivider}
-                      <button
-                        className="generator-card locked unreleased"
-                        disabled
-                        title={`Desbloqueia em: ${STAGE_NAMES[def.minStage]}`}
-                      >
-                        <span className={`gen-icon gen-icon-${def.id}`} aria-hidden="true">
-                          <Icon name={GENERATOR_ICONS[def.id]} size={32} />
-                        </span>
-                        <span className="gen-body">
-                          <span className="gen-top">
-                            <span className="gen-name">{def.name}</span>
-                            <span className="gen-owned">bloqueado</span>
+                    {group.items.map((def) => {
+                      const owned = state.generators[def.id] ?? 0;
+                      const form = getGeneratorForm(state.upgrades, def.id);
+                      const formClass = form.theme !== 'base' ? ` gen-form-${form.theme}` : '';
+                      const icon = FORM_ICONS[form.form] ?? GENERATOR_ICONS[def.id];
+                      const isNewGen = highlight.generators.includes(def.id);
+                      const each = def.baseProduction * getGeneratorMultiplier(state, def.id, owned);
+                      const echo = getEraEchoMultiplier(def.minStage, stage.level);
+                      const msMult = getMilestoneMultiplier(owned);
+                      const nextMs = getNextMilestone(owned);
+                      let amount = 1;
+                      let cost = getGeneratorCost(def, owned);
+                      if (buyMode === 10) {
+                        amount = 10;
+                        cost = getGeneratorBulkCost(def, owned, 10);
+                      } else if (buyMode === 'max') {
+                        const maxInfo = getMaxAffordable(def, owned, state.essence);
+                        amount = maxInfo.count > 0 ? maxInfo.count : 1;
+                        cost = maxInfo.count > 0 ? maxInfo.cost : getGeneratorCost(def, owned);
+                      }
+                      const canBuy = state.essence >= cost;
+                      const progress = Math.min(100, (state.essence / cost) * 100);
+                      const costLabel =
+                        buyMode === 1
+                          ? `Custo: ${formatNumber(cost)}`
+                          : buyMode === 10
+                            ? `Custo x10: ${formatNumber(cost)}`
+                            : canBuy
+                              ? `Máx x${amount}: ${formatNumber(cost)}`
+                              : `Máx: ${formatNumber(cost)}`;
+                      return (
+                        <button
+                          key={def.id}
+                          className={`generator-card ${canBuy ? 'can-buy' : 'locked'}${formClass}`}
+                          onClick={() => handleBuyGenerator(def.id)}
+                          disabled={!canBuy}
+                          data-form={form.form}
+                          title={
+                            form.theme !== 'base'
+                              ? `${def.name} na forma ${form.name} (Era ${getEraTheme(form.era)})`
+                              : undefined
+                          }
+                        >
+                          <span className={`gen-icon gen-icon-${def.id}${formClass}`} aria-hidden="true">
+                            <Icon name={icon} size={32} />
                           </span>
-                          <span className="gen-desc">{def.description}</span>
-                          <span className="gen-unlock">
-                            Desbloqueia em: <strong>{STAGE_NAMES[def.minStage]}</strong>
-                          </span>
-                        </span>
-                      </button>
-                    </Fragment>
-                  );
-                }
-
-                const owned = state.generators[def.id] ?? 0;
-                const isNewGen = highlight.generators.includes(def.id);
-                const each = def.baseProduction * getGeneratorMultiplier(state, def.id, owned);
-                const echo = getEraEchoMultiplier(def.minStage, stage.level);
-                const msMult = getMilestoneMultiplier(owned);
-                const nextMs = getNextMilestone(owned);
-                let amount = 1;
-                let cost = getGeneratorCost(def, owned);
-                if (buyMode === 10) {
-                  amount = 10;
-                  cost = getGeneratorBulkCost(def, owned, 10);
-                } else if (buyMode === 'max') {
-                  const maxInfo = getMaxAffordable(def, owned, state.essence);
-                  amount = maxInfo.count > 0 ? maxInfo.count : 1;
-                  cost = maxInfo.count > 0 ? maxInfo.cost : getGeneratorCost(def, owned);
-                }
-                const canBuy = state.essence >= cost;
-                const progress = Math.min(100, (state.essence / cost) * 100);
-                const costLabel =
-                  buyMode === 1
-                    ? `Custo: ${formatNumber(cost)}`
-                    : buyMode === 10
-                      ? `Custo x10: ${formatNumber(cost)}`
-                      : canBuy
-                        ? `Máx x${amount}: ${formatNumber(cost)}`
-                        : `Máx: ${formatNumber(cost)}`;
-                return (
-                  <Fragment key={def.id}>
-                    {eraDivider}
-                    <button
-                      className={`generator-card ${canBuy ? 'can-buy' : 'locked'}`}
-                      onClick={() => handleBuyGenerator(def.id)}
-                      disabled={!canBuy}
-                    >
-                      <span className={`gen-icon gen-icon-${def.id}`} aria-hidden="true">
-                        <Icon name={GENERATOR_ICONS[def.id]} size={32} />
-                      </span>
-                      <span className="gen-body">
-                        <span className="gen-top">
-                          <span className="gen-name">{def.name}</span>
-                          <span className="gen-tags">
-                            {isNewGen && (
-                              <span className="novo-chip" title="Gerador recém-desbloqueado">
-                                Novo
+                          <span className="gen-body">
+                            <span className="gen-top">
+                              <span className="gen-name">{form.name}</span>
+                              <span className="gen-tags">
+                                {isNewGen && (
+                                  <span className="novo-chip" title="Gerador recém-desbloqueado na sua era">
+                                    Novo
+                                  </span>
+                                )}
+                                {form.theme !== 'base' && (
+                                  <span
+                                    className={`gen-form-chip form-${form.theme}`}
+                                    title={`Forma da Era ${getEraTheme(form.era)} (${STAGE_NAMES[form.era]})`}
+                                  >
+                                    {getEraTheme(form.era)}
+                                  </span>
+                                )}
+                                {echo > 1 && (
+                                  <span
+                                    className="gen-eco"
+                                    title="Eco da Época: +25% de produção por era passada desde a era em que este gerador surgiu"
+                                  >
+                                    eco x{formatRate(echo)}
+                                  </span>
+                                )}
+                                {msMult > 1 && (
+                                  <span className="gen-ms" title={`Multiplicador de marco x${msMult}`}>
+                                    marco x{msMult}
+                                  </span>
+                                )}
+                                <span className="gen-owned">x{owned}</span>
                               </span>
-                            )}
-                            {echo > 1 && (
+                            </span>
+                            <span className="gen-desc">{form.description}</span>
+                            <span className="gen-meta">
+                              <span className="gen-prod">+{formatRate(each)}/s cada</span>
+                              <span className="gen-cost">{costLabel}</span>
+                            </span>
+                            <span className="buy-bar" aria-hidden="true">
                               <span
-                                className="gen-eco"
-                                title="Eco da Época: +25% de produção por era passada desde a era em que este gerador surgiu"
-                              >
-                                eco x{formatRate(echo)}
+                                className={`buy-fill ${canBuy ? 'ready' : ''}`}
+                                style={{ width: `${progress}%` }}
+                              />
+                            </span>
+                            {!canBuy && (
+                              <span className="buy-missing">
+                                Faltam {formatNumber(cost - state.essence)} de essência
                               </span>
                             )}
-                            {msMult > 1 && (
-                              <span className="gen-ms" title={`Multiplicador de marco x${msMult}`}>
-                                marco x{msMult}
+                            {nextMs && (
+                              <span className="gen-next-ms">
+                                Próximo marco: x{nextMs.multiplier} com {nextMs.threshold} un. (faltam{' '}
+                                {nextMs.threshold - owned})
                               </span>
                             )}
-                            <span className="gen-owned">x{owned}</span>
                           </span>
-                        </span>
-                        <span className="gen-desc">{def.description}</span>
-                        <span className="gen-meta">
-                          <span className="gen-prod">+{formatRate(each)}/s cada</span>
-                          <span className="gen-cost">{costLabel}</span>
-                        </span>
-                        <span className="buy-bar" aria-hidden="true">
-                          <span
-                            className={`buy-fill ${canBuy ? 'ready' : ''}`}
-                            style={{ width: `${progress}%` }}
-                          />
-                        </span>
-                        {!canBuy && (
-                          <span className="buy-missing">
-                            Faltam {formatNumber(cost - state.essence)} de essência
-                          </span>
-                        )}
-                        {nextMs && (
-                          <span className="gen-next-ms">
-                            Próximo marco: x{nextMs.multiplier} com {nextMs.threshold} un. (faltam{' '}
-                            {nextMs.threshold - owned})
-                          </span>
-                        )}
-                      </span>
-                    </button>
+                        </button>
+                      );
+                    })}
                   </Fragment>
-                );
-              })}
+                ))}
               </>
             ) : shopTab === 'upgrades' ? (
               <>
                 <p className="catalog-note">
                   Catálogo: <strong>{UPGRADES.length}</strong> milagres únicos +{' '}
                   <strong>{TRAIL_LEVELS_TOTAL}</strong> níveis de trilha ={' '}
-                  <strong>{UPGRADE_CATALOG_SIZE}</strong> upgrades
+                  <strong>{UPGRADE_CATALOG_SIZE}</strong> upgrades · sua era mostra{' '}
+                  <strong>{visibleUpgrades.length}</strong> milagres e <strong>{visibleTrails.length}</strong>{' '}
+                  trilhas
                   {affordableUpgrades > 0 && (
                     <>
                       {' '}
@@ -2024,56 +2130,53 @@ function App() {
                     </>
                   )}
                 </p>
-                {UPGRADES.map((def) => {
-                  const bought = state.upgrades[def.id];
-                  const unlocked = isUpgradeUnlocked(state, def);
-                  const canBuy = canBuyUpgrade(state, def);
-                  const unlockStage = getUpgradeUnlockStage(def);
-                  const isNewUpgrade = highlight.upgrades.includes(def.id);
-                  return (
-                    <button
-                      key={def.id}
-                      className={`upgrade-card ${bought ? 'bought' : !unlocked ? 'locked unreleased' : canBuy ? 'can-buy' : 'locked'}`}
-                      onClick={() => handleBuyUpgrade(def.id)}
-                      disabled={bought || !canBuy}
-                      title={!unlocked ? `Desbloqueia em: ${STAGE_NAMES[unlockStage]}` : undefined}
-                    >
-                      <span className="up-emoji" aria-hidden="true">
-                        <Icon name={UPGRADE_ICONS[def.id]} size={28} />
-                      </span>
-                      <span className="up-body">
-                        <span className="gen-top">
-                          <span className="gen-title">
-                            <span className="gen-name">{def.name}</span>
-                            {isNewUpgrade && (
-                              <span className="novo-chip" title="Upgrade recém-liberado pela era">
-                                Novo
+                {upgradeGroups.map((group) => (
+                  <Fragment key={`ups-era-${group.era}`}>
+                    <div className="gen-era-divider">
+                      <span>{eraLabel(group.era)}</span>
+                    </div>
+                    {group.items.map((def) => {
+                      const bought = state.upgrades[def.id];
+                      const canBuy = canBuyUpgrade(state, def);
+                      const isNewUpgrade = highlight.upgrades.includes(def.id);
+                      return (
+                        <button
+                          key={def.id}
+                          className={`upgrade-card ${bought ? 'bought' : canBuy ? 'can-buy' : 'locked'}`}
+                          onClick={() => handleBuyUpgrade(def.id)}
+                          disabled={bought || !canBuy}
+                        >
+                          <span className="up-emoji" aria-hidden="true">
+                            <Icon name={UPGRADE_ICONS[def.id]} size={28} />
+                          </span>
+                          <span className="up-body">
+                            <span className="gen-top">
+                              <span className="gen-title">
+                                <span className="gen-name">{def.name}</span>
+                                {isNewUpgrade && (
+                                  <span className="novo-chip" title="Milagre recém-liberado pela sua era">
+                                    Novo
+                                  </span>
+                                )}
                               </span>
-                            )}
+                              <span className="gen-owned">
+                                {bought ? 'Comprado' : formatNumber(def.cost)}
+                              </span>
+                            </span>
+                            <span className="gen-desc">{def.description}</span>
                           </span>
-                          <span className="gen-owned">
-                            {bought ? 'Comprado' : !unlocked ? 'bloqueado' : formatNumber(def.cost)}
-                          </span>
-                        </span>
-                        <span className="gen-desc">{def.description}</span>
-                        {!unlocked ? (
-                          <span className="gen-unlock">
-                            Desbloqueia em: <strong>{STAGE_NAMES[unlockStage]}</strong>
-                          </span>
-                        ) : (
-                          unlockStage > 0 &&
-                          !bought && <span className="up-era">Era: {STAGE_NAMES[unlockStage]}</span>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
+                        </button>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </>
             ) : shopTab === 'trails' ? (
               <>
                 <p className="catalog-note">
                   Trilhas são upgrades repetíveis: cada nível fica mais caro e zeram no Renascer. Níveis
-                  comprados nesta run: <strong>{trailLevelsOwned}</strong>/{TRAIL_LEVELS_TOTAL}.
+                  comprados nesta run: <strong>{trailLevelsOwned}</strong>/{TRAIL_LEVELS_TOTAL} · sua era
+                  mostra <strong>{visibleTrails.length}</strong> de {TRAILS.length} trilhas
                   {affordableTrails > 0 && (
                     <>
                       {' '}
@@ -2084,68 +2187,65 @@ function App() {
                     </>
                   )}
                 </p>
-                {TRAILS.map((def) => {
-                  const level = getTrailLevel(state.trails, def.id);
-                  const unlocked = isTrailUnlocked(state, def);
-                  const maxed = level >= def.maxLevel;
-                  const cost = getTrailCost(def, level);
-                  const canBuy = canBuyTrail(state, def);
-                  const nextLevel = Math.min(def.maxLevel, level + 1);
-                  const isNewTrail = highlight.trails.includes(def.id);
-                  return (
-                    <button
-                      key={def.id}
-                      className={`trail-card ${maxed ? 'bought' : !unlocked ? 'locked unreleased' : canBuy ? 'can-buy' : 'locked'}`}
-                      onClick={() => handleBuyTrail(def.id)}
-                      disabled={maxed || !canBuy}
-                      title={!unlocked ? `Desbloqueia em: ${STAGE_NAMES[def.minStage]}` : undefined}
-                    >
-                      <span className="up-emoji trail-icon" aria-hidden="true">
-                        <Icon name={TRAIL_ICONS[def.id]} size={24} />
-                      </span>
-                      <span className="up-body">
-                        <span className="gen-top">
-                          <span className="gen-title">
-                            <span className="gen-name">{def.name}</span>
-                            {isNewTrail && (
-                              <span className="novo-chip" title="Trilha recém-liberada pela era">
-                                Novo
+                {trailGroups.map((group) => (
+                  <Fragment key={`trails-era-${group.era}`}>
+                    <div className="gen-era-divider">
+                      <span>{eraLabel(group.era)}</span>
+                    </div>
+                    {group.items.map((def) => {
+                      const level = getTrailLevel(state.trails, def.id);
+                      const maxed = level >= def.maxLevel;
+                      const cost = getTrailCost(def, level);
+                      const canBuy = canBuyTrail(state, def);
+                      const nextLevel = Math.min(def.maxLevel, level + 1);
+                      const isNewTrail = highlight.trails.includes(def.id);
+                      return (
+                        <button
+                          key={def.id}
+                          className={`trail-card ${maxed ? 'bought' : canBuy ? 'can-buy' : 'locked'}`}
+                          onClick={() => handleBuyTrail(def.id)}
+                          disabled={maxed || !canBuy}
+                        >
+                          <span className="up-emoji trail-icon" aria-hidden="true">
+                            <Icon name={TRAIL_ICONS[def.id]} size={24} />
+                          </span>
+                          <span className="up-body">
+                            <span className="gen-top">
+                              <span className="gen-title">
+                                <span className="gen-name">{def.name}</span>
+                                {isNewTrail && (
+                                  <span className="novo-chip" title="Trilha recém-liberada pela sua era">
+                                    Novo
+                                  </span>
+                                )}
                               </span>
-                            )}
-                          </span>
-                          <span className="gen-owned">
-                            {maxed ? 'Máxima' : !unlocked ? 'bloqueada' : `Nv ${level}/${def.maxLevel}`}
-                          </span>
-                        </span>
-                        <span className="gen-desc">{def.description}</span>
-                        {!unlocked ? (
-                          <span className="gen-unlock">
-                            Desbloqueia em: <strong>{STAGE_NAMES[def.minStage]}</strong>
-                          </span>
-                        ) : (
-                          <span className="trail-meta">
-                            <span className="trail-now">
-                              Agora: {level > 0 ? describeTrailEffect(def, level) : 'sem níveis'}
+                              <span className="gen-owned">
+                                {maxed ? 'Máxima' : `Nv ${level}/${def.maxLevel}`}
+                              </span>
                             </span>
-                            {!maxed && (
-                              <span className="trail-next">
-                                Próximo: {describeTrailEffect(def, nextLevel)} ·{' '}
-                                <strong>{formatNumber(cost)}</strong>
+                            <span className="gen-desc">{def.description}</span>
+                            <span className="trail-meta">
+                              <span className="trail-now">
+                                Agora: {level > 0 ? describeTrailEffect(def, level) : 'sem níveis'}
                               </span>
-                            )}
+                              {!maxed && (
+                                <span className="trail-next">
+                                  Próximo: {describeTrailEffect(def, nextLevel)} ·{' '}
+                                  <strong>{formatNumber(cost)}</strong>
+                                </span>
+                              )}
+                            </span>
+                            <span className="trail-pips" aria-hidden="true">
+                              {Array.from({ length: def.maxLevel }, (_, i) => (
+                                <i key={i} className={i < level ? 'on' : ''} />
+                              ))}
+                            </span>
                           </span>
-                        )}
-                        {unlocked && (
-                          <span className="trail-pips" aria-hidden="true">
-                            {Array.from({ length: def.maxLevel }, (_, i) => (
-                              <i key={i} className={i < level ? 'on' : ''} />
-                            ))}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
+                        </button>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </>
             ) : (
               <AchievementsPanel achievements={state.achievements} newIds={highlight.achievements} />

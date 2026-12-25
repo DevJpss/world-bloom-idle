@@ -3,7 +3,21 @@ import { STAGE_NAMES } from '../game/logic';
 import { SKY_MOMENT_LABELS, getSkyFromPhase } from './dayCycle';
 import { FlyingBird, Icon, Sprite } from './icons';
 import { filterWindowDecor, getWindowBlocks } from './windowLayout';
-import { Beacon, DysonSwarm, LaunchPad, OrbitalStation, Singularity, StarForge } from './WindowStructures';
+import {
+  ArcaneSanctuary,
+  ArcaneWorkshop,
+  Beacon,
+  DysonSwarm,
+  LaunchPad,
+  MagicTent,
+  OrbitalStation,
+  QuantumSpire,
+  Singularity,
+  StarFactory,
+  StarForge,
+  StarlightTemple,
+  TechBuilding,
+} from './WindowStructures';
 
 /**
  * Visualização interna do planeta: uma janela em close na superfície,
@@ -56,6 +70,16 @@ type PlanetInteriorProps = {
   hasDyson: boolean;
   /** Mundo Singular: Singularidade no céu (gerador singularity) */
   hasSingularity: boolean;
+  /** forma ativa da vila (era 4: 'base'; era 5: village_tents; era 6: village_towers; era 7: village_spires) */
+  villageForm: string;
+  /** forma ativa da Oficina (base | workshop_arcane | workshop_reactor) */
+  workshopForm: string;
+  /** forma ativa do Templo (base | temple_sanctuary | temple_starlight) */
+  templeForm: string;
+  /** forma ativa dos Ninho de Pássaros (base | bird_spirits | bird_drones) */
+  birdForm: string;
+  /** forma ativa das Árvores (base | tree_radiant | tree_circuit) */
+  treeForm: string;
   /** fase do ciclo dia/noite (0..1), já quantizada pela cena */
   skyPhase: number;
   eventType: WindowEventType | null;
@@ -184,6 +208,7 @@ function GlassPlants({
   size,
   kind,
   boost = 0,
+  formClass = '',
 }: {
   slots: Slot[];
   count: number;
@@ -191,6 +216,8 @@ function GlassPlants({
   size: number;
   kind: string;
   boost?: number;
+  /** classe da forma da era (ex.: 'form-tree_radiant') aplicada ao balanço da planta */
+  formClass?: string;
 }) {
   if (count <= 0) return null;
   return (
@@ -206,7 +233,7 @@ function GlassPlants({
             <ellipse className="win-plant-shadow" cx="0" cy="0.8" rx={s * 0.3} ry={s * 0.09} />
             <g className="win-pop" style={{ animationDelay: `${i * 0.12}s` }}>
               <g
-                className={`win-sway ${kind}`}
+                className={`win-sway ${kind} ${formClass}`}
                 style={{ animationDelay: `${i * 0.4}s`, animationDuration: `${3.4 + (i % 3) * 0.5}s` }}
               >
                 <Sprite name={icon} x={-s / 2} y={-s} size={s} />
@@ -385,11 +412,20 @@ export const PlanetInterior = memo(function PlanetInterior({
   hasForge,
   hasDyson,
   hasSingularity,
+  villageForm,
+  workshopForm,
+  templeForm,
+  birdForm,
+  treeForm,
   skyPhase,
   eventType,
   eventId,
   eventDir,
 }: PlanetInteriorProps) {
+  const treeFormClass = treeForm !== 'base' ? `form-${treeForm}` : '';
+  const birdFormClass = birdForm !== 'base' ? `form-${birdForm}` : '';
+  const tallVillage = villageForm === 'village_towers' || villageForm === 'village_spires';
+  const campVillage = villageForm === 'base' || villageForm === 'village_tents';
   const watery = stageLevel >= 2;
   const sky = getSkyFromPhase(skyPhase);
   const eclipse = eventType === 'eclipse';
@@ -645,17 +681,33 @@ export const PlanetInterior = memo(function PlanetInterior({
             icon="tree"
             size={15}
             kind="tree"
+            formClass={treeFormClass}
           />
         )}
 
         {/* plantas (só aparecem conforme você compra) */}
-        <GlassPlants slots={visibleTrees} count={treeCount} icon="tree" size={27} kind="tree" boost={treeBoost} />
+        <GlassPlants slots={visibleTrees} count={treeCount} icon="tree" size={27} kind="tree" boost={treeBoost} formClass={treeFormClass} />
         <GlassPlants slots={visibleSprouts} count={sproutCount} icon="sprout" size={13} kind="sprout" />
         <GlassPlants slots={visibleFlowers} count={flowerCount} icon="flower" size={13} kind="flower" />
 
-        {/* civilização: Oficina e Templo ficam atrás das cabanas */}
-        {hasWorkshop && <Workshop x={274} y={134.8} />}
-        {hasTemple && <Temple x={228} y={132} />}
+        {/* civilização: Oficina e Templo ficam atrás das construções da vila e mudam de forma por era
+            (Mágica: Ateliê Arcano / Santuário Arcano · Tecnológica: Fábrica Estelar / Catedral Estelar) */}
+        {hasWorkshop &&
+          (workshopForm === 'workshop_reactor' ? (
+            <StarFactory x={274} y={134.8} />
+          ) : workshopForm === 'workshop_arcane' ? (
+            <ArcaneWorkshop x={274} y={134.8} />
+          ) : (
+            <Workshop x={274} y={134.8} />
+          ))}
+        {hasTemple &&
+          (templeForm === 'temple_starlight' ? (
+            <StarlightTemple x={228} y={132} />
+          ) : templeForm === 'temple_sanctuary' ? (
+            <ArcaneSanctuary x={228} y={132} />
+          ) : (
+            <Temple x={228} y={132} />
+          ))}
 
         {/* Mundo Radiante: Observatório (colina esquerda), Fonte (praça) e Portal Estelar (margem direita do lago) */}
         {hasObservatory && <Observatory x={54} y={131} />}
@@ -666,20 +718,41 @@ export const PlanetInterior = memo(function PlanetInterior({
         {hasBeacon && <Beacon x={16} y={135.4} />}
         {hasRocket && <LaunchPad x={388} y={135.8} />}
 
-        {/* vila (gerador Cabana): 1–3 casinhas; 2+ solta fumaça; 3 forma a vila com fogueira */}
+        {/* vila (gerador Cabana) e suas formas por era: base = casinhas primitivas; era 5 = tendas
+            mágicas; era 6 = prédios estelares; era 7 = torres quânticas. 3+ unidades formam a vila. */}
         {hutCount > 0 && (
-          <g className="win-village">
-            {WIN_HUTS.slice(0, hutCount).map((hut, i) => (
-              <Hut key={i} x={hut.x} y={hut.y} />
-            ))}
-            {hutCount >= 2 && (
+          <g className={`win-village village-form-${villageForm}`}>
+            {villageForm === 'village_spires' ? (
+              WIN_HUTS.slice(0, hutCount).map((hut, i) => (
+                <QuantumSpire key={i} x={hut.x} y={hut.y} variant={i} />
+              ))
+            ) : villageForm === 'village_towers' ? (
+              WIN_HUTS.slice(0, hutCount).map((hut, i) => (
+                <TechBuilding key={i} x={hut.x} y={hut.y + 0.8} variant={i} />
+              ))
+            ) : villageForm === 'village_tents' ? (
+              WIN_HUTS.slice(0, hutCount).map((hut, i) => (
+                <MagicTent key={i} x={hut.x} y={hut.y} variant={i} />
+              ))
+            ) : (
+              WIN_HUTS.slice(0, hutCount).map((hut, i) => <Hut key={i} x={hut.x} y={hut.y} />)
+            )}
+            {hutCount >= 2 && campVillage && (
               <g className="win-chimney-smoke">
                 <circle cx="256" cy="113" r="3.2" />
                 <circle cx="261" cy="106" r="2.5" />
                 <circle cx="256.5" cy="100" r="1.9" />
               </g>
             )}
-            {hutCount >= 3 && (
+            {hutCount >= 2 && tallVillage && (
+              <g className="win-plaza-light" transform="translate(239 143)">
+                <ellipse cx="0" cy="0" rx="11" ry="2.8" fill="#6fd0ff" opacity="0.3" />
+                <path d="M0 -15 V0" fill="none" stroke="#9fe8ff" strokeWidth="1.3" opacity="0.75" />
+                <circle cx="0" cy="-16.4" r="2.4" fill="#6ff0c0" />
+                <circle cx="0" cy="-16.4" r="4.4" fill="none" stroke="#9fe8ff" strokeWidth="0.8" opacity="0.6" />
+              </g>
+            )}
+            {hutCount >= 3 && campVillage && (
               <g transform="translate(239 143)">
                 <rect x="-8" y="-1.8" width="16" height="3.2" rx="1.6" fill="#7a4f33" stroke="#2b2238" strokeWidth="1.3" />
                 <circle cx="-4" cy="-2.6" r="2" fill="#8d9199" stroke="#2b2238" strokeWidth="1" />
@@ -779,7 +852,7 @@ export const PlanetInterior = memo(function PlanetInterior({
 
         {/* pássaros no céu da janela */}
         {birdCount > 0 && (
-          <g className="win-birds">
+          <g className={`win-birds ${birdFormClass}`}>
             <g>
               <animateMotion
                 dur="15s"
@@ -822,10 +895,13 @@ export const PlanetInterior = memo(function PlanetInterior({
         {/* noite: véu azul sobre a paisagem + luzes acesas por cima */}
         <rect className="win-night-veil" x="0" y="0" width="400" height="170" />
         <g className="win-night-lights">
-          {WIN_HUTS.slice(0, hutCount).map((_, i) => (
-            <circle key={i} className="win-window-glow" cx={HUT_WINDOW_GLOW[i].x} cy={HUT_WINDOW_GLOW[i].y} r="8.5" fill="url(#winWarmGlow)" />
-          ))}
-          {hutCount >= 3 && <circle className="win-fire-glow" cx="239" cy="137" r="15" fill="url(#winWarmGlow)" />}
+          {campVillage &&
+            WIN_HUTS.slice(0, hutCount).map((_, i) => (
+              <circle key={i} className="win-window-glow" cx={HUT_WINDOW_GLOW[i].x} cy={HUT_WINDOW_GLOW[i].y} r="8.5" fill="url(#winWarmGlow)" />
+            ))}
+          {hutCount >= 3 && campVillage && (
+            <circle className="win-fire-glow" cx="239" cy="137" r="15" fill="url(#winWarmGlow)" />
+          )}
           {hasObservatory && <circle className="win-window-glow" cx="42.4" cy="122.4" r="6" fill="url(#winWarmGlow)" />}
           {hasPortal && <circle className="win-portal-night" cx="368" cy="118.4" r="17" fill="url(#winPortalGlow)" />}
           {hasFountain && <circle className="win-fountain-glow" cx="180" cy="127" r="10" fill="url(#winPortalGlow)" />}

@@ -1,5 +1,5 @@
 import type { LeaderboardView } from '../game/leaderboard';
-import { formatFullNumber, formatNumber, formatRate } from '../game/logic';
+import { formatNumber, formatNumberName } from '../game/logic';
 import { Icon } from './icons';
 
 type LeaderboardProps = {
@@ -62,7 +62,7 @@ export function Leaderboard({
                 <li
                   key={entry.playerId}
                   className={`lb-row${entry.playerId === playerId ? ' is-you' : ''}${entry.rank === 1 ? ' is-first' : ''}`}
-                  title={`${entry.name}: ${formatFullNumber(entry.lifetimeEssence)} de essência total · +${formatRate(entry.essencePerSecond)}/s agora`}
+                  title={`${entry.name}: ${formatNumberName(entry.lifetimeEssence)} de essência total · +${formatNumberName(entry.essencePerSecond)}/s agora`}
                 >
                   <span className="lb-rank">{entry.rank}</span>
                   <span className="lb-name">{entry.name}</span>
@@ -75,7 +75,7 @@ export function Leaderboard({
           {showYouRow && view?.you && (
             <div
               className="lb-row lb-you-row is-you"
-              title={`Você: ${formatFullNumber(view.you.entry.lifetimeEssence)} de essência total · +${formatRate(view.you.entry.essencePerSecond)}/s agora`}
+              title={`Você: ${formatNumberName(view.you.entry.lifetimeEssence)} de essência total · +${formatNumberName(view.you.entry.essencePerSecond)}/s agora`}
             >
               <span className="lb-rank">{view.you.rank}</span>
               <span className="lb-name">{view.you.entry.name}</span>

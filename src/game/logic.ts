@@ -15,6 +15,52 @@ import type {
   UpgradeId,
 } from './types.ts';
 
+// ---- Números gigantes: teto absoluto e escala longa brasileira ----
+
+/** Teto absoluto dos números do jogo: acima disso tudo fica em 1e300 (nunca vira Infinity/NaN no save). */
+export const MAX_GAME_NUMBER = 1e300;
+
+/** Mantém o número em [0, MAX_GAME_NUMBER]: NaN → 0, +Infinity → teto, -Infinity/negativo → 0. */
+export function clampGameNumber(value: number): number {
+  if (Number.isNaN(value)) return 0;
+  if (value === Number.POSITIVE_INFINITY) return MAX_GAME_NUMBER;
+  if (!(value > 0)) return 0;
+  return value > MAX_GAME_NUMBER ? MAX_GAME_NUMBER : value;
+}
+
+/**
+ * Escala longa brasileira (cada degrau = 1000× o anterior a partir do milhão):
+ * milhão 10^6, bilhão 10^9, trilhão 10^12, quatrilhão 10^15, quintilhão 10^18, sextilhão 10^21,
+ * septilhão 10^24, octilhão 10^27, nonilhão 10^30, decilhão 10^33, undecilhão 10^36, duodecilhão 10^39,
+ * tredecilhão 10^42, quatordecilhão 10^45 … vigintilhão 10^63. Acima disso: notação científica.
+ * É a ÚNICA fonte dos nomes (conquistas usam "one/many"; `formatNumber` usa o sufixo).
+ */
+export const LARGE_SCALE: { exponent: number; one: string; many: string; suffix: string }[] = [
+  { exponent: 6, one: 'milhão', many: 'milhões', suffix: 'M' },
+  { exponent: 9, one: 'bilhão', many: 'bilhões', suffix: 'B' },
+  { exponent: 12, one: 'trilhão', many: 'trilhões', suffix: 'T' },
+  { exponent: 15, one: 'quatrilhão', many: 'quatrilhões', suffix: 'Qa' },
+  { exponent: 18, one: 'quintilhão', many: 'quintilhões', suffix: 'Qi' },
+  { exponent: 21, one: 'sextilhão', many: 'sextilhões', suffix: 'Sx' },
+  { exponent: 24, one: 'septilhão', many: 'septilhões', suffix: 'Sp' },
+  { exponent: 27, one: 'octilhão', many: 'octilhões', suffix: 'Oc' },
+  { exponent: 30, one: 'nonilhão', many: 'nonilhões', suffix: 'No' },
+  { exponent: 33, one: 'decilhão', many: 'decilhões', suffix: 'Dc' },
+  { exponent: 36, one: 'undecilhão', many: 'undecilhões', suffix: 'Ud' },
+  { exponent: 39, one: 'duodecilhão', many: 'duodecilhões', suffix: 'Dd' },
+  { exponent: 42, one: 'tredecilhão', many: 'tredecilhões', suffix: 'Td' },
+  { exponent: 45, one: 'quatordecilhão', many: 'quatordecilhões', suffix: 'Qad' },
+  { exponent: 48, one: 'quindecilhão', many: 'quindecilhões', suffix: 'Qid' },
+  { exponent: 51, one: 'sexdecilhão', many: 'sexdecilhões', suffix: 'Sxd' },
+  { exponent: 54, one: 'septendecilhão', many: 'septendecilhões', suffix: 'Spd' },
+  { exponent: 57, one: 'octodecilhão', many: 'octodecilhões', suffix: 'Ocd' },
+  { exponent: 60, one: 'novendecilhão', many: 'novendecilhões', suffix: 'Nod' },
+  { exponent: 63, one: 'vigintilhão', many: 'vigintilhões', suffix: 'Vg' },
+];
+
+/** Maior degrau nomeado da escala longa (tier 21 = 10^63, vigintilhão). */
+const MAX_NAMED_TIER = LARGE_SCALE.length + 1;
+
 // ---- Eras do mundo ----
 
 export const STAGE_THRESHOLDS = [
@@ -32,15 +78,36 @@ export const STAGE_NAMES = [
 ] as const;
 export const MAX_STAGE_LEVEL = STAGE_THRESHOLDS.length - 1;
 
+/**
+ * Identidade temática de cada era (a progressão é dividida por eras com "caras" distintas):
+ * 0–1 Origem (magma/cosmos primordial) → 2–3 Natureza → 4 Primitiva (tribal) → 5 Mágica →
+ * 6 Tecnológica (espacial) → 7 Cósmica (singular). Usada nos divisores da loja, no HUD e nos avisos.
+ */
+export const STAGE_THEME_NAMES = [
+  'Origem',
+  'Origem',
+  'Natureza',
+  'Natureza',
+  'Primitiva',
+  'Mágica',
+  'Tecnológica',
+  'Cósmica',
+] as const;
+
+export function getEraTheme(level: number): string {
+  const i = Math.max(0, Math.min(STAGE_THEME_NAMES.length - 1, Math.floor(Number.isFinite(level) ? level : 0)));
+  return STAGE_THEME_NAMES[i];
+}
+
 /** Frase curta mostrada no aviso de evolução de cada era (o que acabou de abrir). */
 export const STAGE_UNLOCK_NOTES: Record<number, string> = {
   1: 'Novo gerador: Semente Mágica',
   2: 'Novo gerador: Árvore Anciã',
   3: 'Novo gerador: Ninho de Pássaros',
-  4: 'Civilização: Cabana, Oficina e Templo',
-  5: 'Mundo Radiante: Observatório, Fonte, Portal, trilhas cósmicas e o Cálice',
-  6: 'Mundo Estelar: Foguete, Estação e Farol + Mordomo Estelar (compra sozinho)',
-  7: 'Mundo Singular: Forja, Manto Solar e Singularidade + Toque automático',
+  4: 'Era Primitiva: Cabana, Oficina, Templo e trilhas da vila',
+  5: 'Era Mágica: tendas, ateliê e santuário encantados + Observatório, Fonte, Portal e trilhas',
+  6: 'Era Tecnológica: prédios, fábrica e catedral + Foguete, Estação Orbital, Farol e Mordomo Estelar',
+  7: 'Era Cósmica: torres quânticas + Forja Estelar, Manto Solar, Singularidade e Toque automático',
 };
 
 /** Cada gerador desbloqueado numa era lista aqui o nome/plural usado em conquistas e textos. */
@@ -279,6 +346,7 @@ export const UPGRADES: UpgradeDef[] = [
     cost: 250_000,
     target: 'offlineCap',
     multiplier: 3,
+    minStage: 4,
   },
   {
     id: 'tools',
@@ -309,12 +377,43 @@ export const UPGRADES: UpgradeDef[] = [
     minStage: 5,
   },
   {
+    id: 'tree_radiant',
+    name: 'Árvores Radiantes',
+    description: 'As Árvores Anciãs viram árvores de luz cintilante (nova forma): produzem o dobro.',
+    cost: 9_000_000,
+    target: 'generator',
+    generatorId: 'tree',
+    multiplier: 2,
+    minStage: 5,
+  },
+  {
     id: 'heart',
     name: 'Coração do Mundo',
     description: 'Toda produção automática aumenta em 50%.',
     cost: 12_000_000,
     target: 'global',
     multiplier: 1.5,
+    minStage: 5,
+  },
+  {
+    id: 'bird_spirits',
+    name: 'Pássaros de Luz',
+    description: 'Os Ninho de Pássaros viram casas de pássaros de luz (nova forma): produzem o dobro.',
+    cost: 15_000_000,
+    target: 'generator',
+    generatorId: 'bird',
+    multiplier: 2,
+    minStage: 5,
+  },
+  {
+    id: 'village_tents',
+    name: 'Tendas Encantadas',
+    description: 'As Cabanas viram tendas mágicas de um acampamento feérico (nova forma): produzem o dobro.',
+    cost: 20_000_000,
+    target: 'generator',
+    generatorId: 'village',
+    multiplier: 2,
+    minStage: 5,
   },
   {
     id: 'pulse_max',
@@ -326,6 +425,16 @@ export const UPGRADES: UpgradeDef[] = [
     minStage: 5,
   },
   {
+    id: 'workshop_arcane',
+    name: 'Ateliê Arcano',
+    description: 'A Oficina vira um ateliê de magia com caldeirão e torre (nova forma): produz o dobro.',
+    cost: 28_000_000,
+    target: 'generator',
+    generatorId: 'workshop',
+    multiplier: 2,
+    minStage: 5,
+  },
+  {
     id: 'lens',
     name: 'Lentes de Cristal',
     description: 'Observatórios produzem o dobro.',
@@ -333,6 +442,16 @@ export const UPGRADES: UpgradeDef[] = [
     target: 'generator',
     generatorId: 'observatory',
     multiplier: 2,
+  },
+  {
+    id: 'temple_sanctuary',
+    name: 'Santuário Arcano',
+    description: 'O Templo vira um santuário de cristais flutuantes (nova forma): produz o dobro.',
+    cost: 45_000_000,
+    target: 'generator',
+    generatorId: 'temple',
+    multiplier: 2,
+    minStage: 5,
   },
   {
     id: 'waters',
@@ -368,6 +487,7 @@ export const UPGRADES: UpgradeDef[] = [
     cost: 1_500_000_000,
     target: 'global',
     multiplier: 1.5,
+    minStage: 5,
   },
   {
     id: 'sky_echo',
@@ -389,12 +509,62 @@ export const UPGRADES: UpgradeDef[] = [
   },
   // ---- Upgrades do Mundo Estelar ----
   {
+    id: 'tree_circuit',
+    name: 'Árvores de Circuito',
+    description: 'As árvores viram árvores de circuito neon (nova forma): produzem o dobro.',
+    cost: 15_000_000_000,
+    target: 'generator',
+    generatorId: 'tree',
+    multiplier: 2,
+    minStage: 6,
+  },
+  {
+    id: 'bird_drones',
+    name: 'Drones Alados',
+    description: 'Os pássaros viram drones alados (nova forma): produzem o dobro.',
+    cost: 20_000_000_000,
+    target: 'generator',
+    generatorId: 'bird',
+    multiplier: 2,
+    minStage: 6,
+  },
+  {
+    id: 'village_towers',
+    name: 'Prédios Estelares',
+    description: 'A vila vira prédios de vidro e aço com janelas acesas (nova forma): produzem o dobro.',
+    cost: 25_000_000_000,
+    target: 'generator',
+    generatorId: 'village',
+    multiplier: 2,
+    minStage: 6,
+  },
+  {
+    id: 'workshop_reactor',
+    name: 'Fábrica Estelar',
+    description: 'O ateliê vira uma fábrica estelar de fusão (nova forma): produz o dobro.',
+    cost: 30_000_000_000,
+    target: 'generator',
+    generatorId: 'workshop',
+    multiplier: 2,
+    minStage: 6,
+  },
+  {
     id: 'constellation',
     name: 'Constelação Viva',
     description: 'Toda produção automática aumenta em 50%.',
     cost: 40_000_000_000,
     target: 'global',
     multiplier: 1.5,
+    minStage: 6,
+  },
+  {
+    id: 'temple_starlight',
+    name: 'Catedral Estelar',
+    description: 'O templo vira uma catedral de luz tecnológica (nova forma): produz o dobro.',
+    cost: 45_000_000_000,
+    target: 'generator',
+    generatorId: 'temple',
+    multiplier: 2,
     minStage: 6,
   },
   {
@@ -433,6 +603,16 @@ export const UPGRADES: UpgradeDef[] = [
     target: 'generator',
     generatorId: 'forge',
     multiplier: 2,
+  },
+  {
+    id: 'village_spires',
+    name: 'Torres Quânticas',
+    description: 'Os prédios viram torres quânticas cristalinas que flutuam sobre a cidade (nova forma): produzem o dobro.',
+    cost: 2_000_000_000_000_000_000_000_000,
+    target: 'generator',
+    generatorId: 'village',
+    multiplier: 2,
+    minStage: 7,
   },
   {
     id: 'swarm',
@@ -498,7 +678,7 @@ const extraTrails: TrailDef[] = [
     costMultiplier: 30,
     multiplier: 1.5,
     maxLevel: 21,
-    minStage: 0,
+    minStage: 4,
   },
   {
     id: 'click',
@@ -509,7 +689,7 @@ const extraTrails: TrailDef[] = [
     costMultiplier: 60,
     multiplier: 1.25,
     maxLevel: 7,
-    minStage: 0,
+    minStage: 2,
   },
   {
     id: 'comboWindow',
@@ -520,7 +700,7 @@ const extraTrails: TrailDef[] = [
     costMultiplier: 40,
     multiplier: 1.5,
     maxLevel: 3,
-    minStage: 0,
+    minStage: 4,
   },
   {
     id: 'comboMax',
@@ -531,7 +711,7 @@ const extraTrails: TrailDef[] = [
     costMultiplier: 50,
     multiplier: 1,
     maxLevel: 5,
-    minStage: 0,
+    minStage: 4,
   },
   {
     id: 'eventPower',
@@ -598,6 +778,153 @@ export const ERA_ECHO_BONUS = 0.25;
 export function getEraEchoMultiplier(minStage: number, eraLevel: number): number {
   const passed = Math.max(0, Math.floor(eraLevel) - Math.max(0, Math.floor(minStage)));
   return 1 + ERA_ECHO_BONUS * passed;
+}
+
+// ---- Formas das eras: upgrades que transformam construções/animais antigos ----
+// Cada "forma" é um upgrade único (target 'generator', ×2, minStage da era). Quando comprado, o
+// gerador passa a exibir outro nome/descrição e outra arte (tendas mágicas → prédios → torres etc.).
+// A forma ativa é sempre a de maior era entre as compradas (independente da ordem de compra).
+
+export type GeneratorFormTheme = 'base' | 'magic' | 'tech' | 'singular';
+
+export type GeneratorFormDef = {
+  generatorId: GeneratorId;
+  upgradeId: UpgradeId;
+  /** era em que a forma é liberada (minStage do upgrade) */
+  era: number;
+  /** nome exibido do gerador nessa forma */
+  name: string;
+  /** descrição exibida no card do gerador nessa forma */
+  description: string;
+  theme: Exclude<GeneratorFormTheme, 'base'>;
+};
+
+/** Ordenado por gerador e era crescente (a última comprada encontrada é a forma ativa). */
+export const GENERATOR_FORMS: GeneratorFormDef[] = [
+  {
+    generatorId: 'tree',
+    upgradeId: 'tree_radiant',
+    era: 5,
+    name: 'Árvore Radiante',
+    description: 'Árvores de luz cintilante que iluminam o mundo.',
+    theme: 'magic',
+  },
+  {
+    generatorId: 'tree',
+    upgradeId: 'tree_circuit',
+    era: 6,
+    name: 'Árvore de Circuito',
+    description: 'Árvores de neon com circuitos vivos pulsando.',
+    theme: 'tech',
+  },
+  {
+    generatorId: 'bird',
+    upgradeId: 'bird_spirits',
+    era: 5,
+    name: 'Pássaro de Luz',
+    description: 'Pássaros feitos de pura luz encantada.',
+    theme: 'magic',
+  },
+  {
+    generatorId: 'bird',
+    upgradeId: 'bird_drones',
+    era: 6,
+    name: 'Drone Alado',
+    description: 'Drones mecânicos que patrulham o céu do mundo.',
+    theme: 'tech',
+  },
+  {
+    generatorId: 'village',
+    upgradeId: 'village_tents',
+    era: 5,
+    name: 'Tenda Mágica',
+    description: 'Tendas encantadas de um acampamento feérico.',
+    theme: 'magic',
+  },
+  {
+    generatorId: 'village',
+    upgradeId: 'village_towers',
+    era: 6,
+    name: 'Prédio Estelar',
+    description: 'Prédios de vidro e aço com janelas acesas.',
+    theme: 'tech',
+  },
+  {
+    generatorId: 'village',
+    upgradeId: 'village_spires',
+    era: 7,
+    name: 'Torre Quântica',
+    description: 'Torres cristalinas flutuando sobre a cidade.',
+    theme: 'singular',
+  },
+  {
+    generatorId: 'workshop',
+    upgradeId: 'workshop_arcane',
+    era: 5,
+    name: 'Ateliê Arcano',
+    description: 'Um ateliê de magia com caldeirão e torre.',
+    theme: 'magic',
+  },
+  {
+    generatorId: 'workshop',
+    upgradeId: 'workshop_reactor',
+    era: 6,
+    name: 'Fábrica Estelar',
+    description: 'Uma fábrica de fusão que nunca para.',
+    theme: 'tech',
+  },
+  {
+    generatorId: 'temple',
+    upgradeId: 'temple_sanctuary',
+    era: 5,
+    name: 'Santuário Arcano',
+    description: 'Cristais flutuantes guardando a fé do mundo.',
+    theme: 'magic',
+  },
+  {
+    generatorId: 'temple',
+    upgradeId: 'temple_starlight',
+    era: 6,
+    name: 'Catedral Estelar',
+    description: 'Uma catedral de luz tecnológica mirando as estrelas.',
+    theme: 'tech',
+  },
+];
+
+export type GeneratorFormState = {
+  /** 'base' ou o id do upgrade da forma ativa */
+  form: 'base' | UpgradeId;
+  name: string;
+  description: string;
+  /** era da forma ativa (ou a era do próprio gerador, na forma base) */
+  era: number;
+  theme: GeneratorFormTheme;
+};
+
+/** Forma ativa de um gerador conforme os upgrades de forma já comprados. */
+export function getGeneratorForm(
+  upgrades: Record<UpgradeId, boolean>,
+  generatorId: GeneratorId,
+): GeneratorFormState {
+  const def = GENERATORS.find((g) => g.id === generatorId);
+  let result: GeneratorFormState = {
+    form: 'base',
+    name: def?.name ?? generatorId,
+    description: def?.description ?? '',
+    era: def?.minStage ?? 0,
+    theme: 'base',
+  };
+  for (const f of GENERATOR_FORMS) {
+    if (f.generatorId !== generatorId) continue;
+    if (upgrades[f.upgradeId] === true) {
+      result = { form: f.upgradeId, name: f.name, description: f.description, era: f.era, theme: f.theme };
+    }
+  }
+  return result;
+}
+
+export function getGeneratorDisplayName(upgrades: Record<UpgradeId, boolean>, generatorId: GeneratorId): string {
+  return getGeneratorForm(upgrades, generatorId).name;
 }
 
 // ---- Conquistas (cada uma dá +1% de produção permanente) ----
@@ -976,27 +1303,14 @@ const HANDCRAFTED_GEN_TIERS: Partial<Record<GeneratorId, number[]>> = {
   singularity: [1],
 };
 
-const SCALE_WORDS: [number, string, string][] = [
-  [6, 'milhão', 'milhões'],
-  [9, 'bilhão', 'bilhões'],
-  [12, 'trilhão', 'trilhões'],
-  [15, 'quatrilhão', 'quatrilhões'],
-  [18, 'quintilhão', 'quintilhões'],
-  [21, 'sextilhão', 'sextilhões'],
-  [24, 'septilhão', 'septilhões'],
-  [27, 'octilhão', 'octilhões'],
-  [30, 'nonilhão', 'nonilhões'],
-  [33, 'decilhão', 'decilhões'],
-];
-
 function essenceAchievementName(exponent: number): string {
   const group = Math.floor(exponent / 3) * 3;
   const mult = Math.round(10 ** (exponent - group));
-  const word = SCALE_WORDS.find(([e]) => e === group);
+  const word = LARGE_SCALE.find((entry) => entry.exponent === group);
   if (!word) return `${exponent} de essência`;
-  if (mult === 1) return `Um ${word[1]} de essência`;
-  if (mult === 10) return `Dez ${word[2]} de essência`;
-  return `Cem ${word[2]} de essência`;
+  if (mult === 1) return `Um ${word.one} de essência`;
+  if (mult === 10) return `Dez ${word.many} de essência`;
+  return `Cem ${word.many} de essência`;
 }
 
 function generatedAchievements(): AchievementDef[] {
@@ -1021,8 +1335,8 @@ function generatedAchievements(): AchievementDef[] {
     }
   }
 
-  // 2) Essência vitalícia (10M, 1B, 100B, 1T ... 1 decilhão)
-  const lifetimeExponents = [7, 9, ...Array.from({ length: 23 }, (_, i) => 11 + i)];
+  // 2) Essência vitalícia (10M, 1B, 100B, 1T ... 1 quatordecilhão = 10^45)
+  const lifetimeExponents = [7, 9, ...Array.from({ length: 35 }, (_, i) => 11 + i)];
   for (const exponent of lifetimeExponents) {
     const target = 10 ** exponent;
     list.push({
@@ -1311,6 +1625,17 @@ export const INITIAL_STATE: GameState = {
     swarm: false,
     awakening: false,
     horizon: false,
+    tree_radiant: false,
+    bird_spirits: false,
+    village_tents: false,
+    workshop_arcane: false,
+    temple_sanctuary: false,
+    tree_circuit: false,
+    bird_drones: false,
+    village_towers: false,
+    workshop_reactor: false,
+    temple_starlight: false,
+    village_spires: false,
   },
   trails: emptyTrails(),
   achievements: emptyAchievements(),
@@ -1584,7 +1909,7 @@ export function getTotalEssencePerSecond(
     const owned = state.generators[def.id] ?? 0;
     total += def.baseProduction * owned * getGeneratorMultiplier(state, def.id, owned);
   }
-  return total * getGlobalMultiplier(state) * getEventBuffMultiplier(state);
+  return clampGameNumber(total * getGlobalMultiplier(state) * getEventBuffMultiplier(state));
 }
 
 export type ProductionShare = {
@@ -1607,7 +1932,7 @@ export function getProductionBreakdown(state: GameState): ProductionShare[] {
       owned > 0 ? def.baseProduction * owned * getGeneratorMultiplier(state, def.id, owned) * global : 0;
     return {
       id: def.id,
-      name: def.name,
+      name: getGeneratorForm(state.upgrades, def.id).name,
       owned,
       perSecond,
       share: total > 0 ? perSecond / total : 0,
@@ -1633,12 +1958,12 @@ export function applySpaceEvent(state: GameState, kind: SpaceEventKind): GameSta
   const eventsSeen = state.eventsSeen + 1;
   const durationMult = getEventDurationMultiplier(state.upgrades, state.trails);
   if (kind === 'shooting') {
-    const bonus = state.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS * durationMult;
+    const bonus = clampGameNumber(state.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS * durationMult);
     return applyAchievements({
       ...state,
-      essence: state.essence + bonus,
-      totalEssence: state.totalEssence + bonus,
-      lifetimeEssence: state.lifetimeEssence + bonus,
+      essence: clampGameNumber(state.essence + bonus),
+      totalEssence: clampGameNumber(state.totalEssence + bonus),
+      lifetimeEssence: clampGameNumber(state.lifetimeEssence + bonus),
       eventsSeen,
     });
   }
@@ -1678,17 +2003,18 @@ const CONTRACT_COPY: Record<ContractMetric, { title: string; detail: string }> =
   upgrades: { title: 'Coleção de milagres', detail: 'upgrades e níveis de trilha' },
 };
 
+// metas dos contratos ficam presas ao teto (nunca viram Infinity em tiers altíssimos)
 function contractEssenceTarget(tier: number): number {
-  return Math.round(25_000 * Math.pow(5, tier));
+  return clampGameNumber(Math.round(25_000 * Math.pow(5, tier)));
 }
 function contractClicksTarget(tier: number): number {
-  return Math.round(150 * Math.pow(1.8, tier));
+  return clampGameNumber(Math.round(150 * Math.pow(1.8, tier)));
 }
 function contractEventsTarget(tier: number): number {
-  return Math.max(1, Math.round(3 * Math.pow(1.55, tier)));
+  return Math.max(1, clampGameNumber(Math.round(3 * Math.pow(1.55, tier))));
 }
 function contractBuildersTarget(tier: number): number {
-  return Math.round(10 * Math.pow(2.1, tier));
+  return clampGameNumber(Math.round(10 * Math.pow(2.1, tier)));
 }
 
 /** Meta do contrato `index` (0-based): alterna essência → cliques → eventos → geradores → upgrades. */
@@ -1764,14 +2090,14 @@ function resolveContracts(state: GameState): GameState {
   for (let guard = 0; guard < 200; guard++) {
     const contract = getActiveContract(current);
     if (!contract.ready) break;
-    const burst = current.essencePerSecond * contract.rewardSeconds;
+    const burst = clampGameNumber(current.essencePerSecond * contract.rewardSeconds);
     current = {
       ...current,
       contractsDone: Math.max(0, Math.floor(current.contractsDone)) + 1,
-      lightSeeds: current.lightSeeds + contract.rewardSeeds,
-      essence: current.essence + burst,
-      totalEssence: current.totalEssence + burst,
-      lifetimeEssence: current.lifetimeEssence + burst,
+      lightSeeds: clampGameNumber(current.lightSeeds + contract.rewardSeeds),
+      essence: clampGameNumber(current.essence + burst),
+      totalEssence: clampGameNumber(current.totalEssence + burst),
+      lifetimeEssence: clampGameNumber(current.lifetimeEssence + burst),
     };
   }
   return current === state ? state : recalcDerived(current);
@@ -1820,12 +2146,12 @@ export function isAutoClickUnlocked(stageLevel: number): boolean {
  * e sem acumular pilhas) e conta como clique normal nas estatísticas.
  */
 export function generateAutoEssence(state: GameState): GameState {
-  const amount = getClickValue(state);
+  const amount = clampGameNumber(getClickValue(state));
   return applyAchievements({
     ...state,
-    essence: state.essence + amount,
-    totalEssence: state.totalEssence + amount,
-    lifetimeEssence: state.lifetimeEssence + amount,
+    essence: clampGameNumber(state.essence + amount),
+    totalEssence: clampGameNumber(state.totalEssence + amount),
+    lifetimeEssence: clampGameNumber(state.lifetimeEssence + amount),
     totalClicks: state.totalClicks + 1,
     hasClicked: true,
   });
@@ -1853,7 +2179,7 @@ export function getMaxAffordable(
   let cost = 0;
   while (count < 1000) {
     const next = getGeneratorCost(def, owned + count);
-    if (cost + next > essence) break;
+    if (!Number.isFinite(next) || cost + next > essence) break;
     cost += next;
     count++;
   }
@@ -1877,11 +2203,11 @@ export function buyGenerator(state: GameState, id: GeneratorId, mode: BuyAmount 
     cost = getGeneratorBulkCost(def, owned, count);
   }
 
-  if (count <= 0 || state.essence < cost) return state;
+  if (count <= 0 || !Number.isFinite(cost) || state.essence < cost) return state;
 
   const next: GameState = {
     ...state,
-    essence: state.essence - cost,
+    essence: clampGameNumber(state.essence - cost),
     generators: {
       ...state.generators,
       [id]: owned + count,
@@ -1925,12 +2251,12 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
 export function generateEssence(state: GameState): GameState {
   const maxStacks = getClickComboMax(state.upgrades, state.trails);
   const stackBefore = state.clickComboTime > 0 ? Math.min(maxStacks, state.clickCombo) : 0;
-  const amount = getClickValue(state) * (1 + CLICK_COMBO_STEP * stackBefore);
+  const amount = clampGameNumber(getClickValue(state) * (1 + CLICK_COMBO_STEP * stackBefore));
   const next: GameState = {
     ...state,
-    essence: state.essence + amount,
-    totalEssence: state.totalEssence + amount,
-    lifetimeEssence: state.lifetimeEssence + amount,
+    essence: clampGameNumber(state.essence + amount),
+    totalEssence: clampGameNumber(state.totalEssence + amount),
+    lifetimeEssence: clampGameNumber(state.lifetimeEssence + amount),
     totalClicks: state.totalClicks + 1,
     hasClicked: true,
     clickCombo: Math.min(maxStacks, stackBefore + 1),
@@ -1967,18 +2293,20 @@ export function tick(state: GameState, deltaSeconds: number): GameState {
   const baseEps = buffWasActive
     ? getTotalEssencePerSecond({ ...state, buffKind: null, buffMult: 1, buffTime: 0 })
     : state.essencePerSecond;
-  const amount = buffWasActive
-    ? baseEps * state.buffMult * buffSecondsUsed + baseEps * (deltaSeconds - buffSecondsUsed)
-    : baseEps * deltaSeconds;
+  const amount = clampGameNumber(
+    buffWasActive
+      ? baseEps * state.buffMult * buffSecondsUsed + baseEps * (deltaSeconds - buffSecondsUsed)
+      : baseEps * deltaSeconds,
+  );
   const produces = amount > 0;
 
   if (!produces && !comboChanged && !buffChanged && !timeChanged) return state;
 
   let next: GameState = {
     ...state,
-    essence: state.essence + amount,
-    totalEssence: state.totalEssence + amount,
-    lifetimeEssence: state.lifetimeEssence + amount,
+    essence: clampGameNumber(state.essence + amount),
+    totalEssence: clampGameNumber(state.totalEssence + amount),
+    lifetimeEssence: clampGameNumber(state.lifetimeEssence + amount),
     clickCombo: combo,
     clickComboTime: comboTime,
     buffKind,
@@ -2053,7 +2381,7 @@ export function prestige(state: GameState): GameState {
     buffKind: null,
     buffMult: 1,
     buffTime: 0,
-    lightSeeds: state.lightSeeds + gain,
+    lightSeeds: clampGameNumber(state.lightSeeds + gain),
     prestigeCount: state.prestigeCount + 1,
   };
   return applyAchievements(recalcDerived(next));
@@ -2062,7 +2390,7 @@ export function prestige(state: GameState): GameState {
 // ---- Ferramentas de desenvolvimento (painel de teste no jogo) ----
 
 export function devAddEssence(state: GameState, amount: number): GameState {
-  return applyAchievements({ ...state, essence: state.essence + amount });
+  return applyAchievements({ ...state, essence: clampGameNumber(state.essence + amount) });
 }
 
 export function devAddGenerators(state: GameState, count: number): GameState {
@@ -2096,39 +2424,106 @@ export function devJumpStage(state: GameState, level: number): GameState {
 }
 
 export function devSimulate(state: GameState, seconds: number): GameState {
-  const gain = state.essencePerSecond * seconds;
+  const gain = clampGameNumber(state.essencePerSecond * seconds);
   return applyAchievements({
     ...state,
-    essence: state.essence + gain,
-    totalEssence: state.totalEssence + gain,
-    lifetimeEssence: state.lifetimeEssence + gain,
+    essence: clampGameNumber(state.essence + gain),
+    totalEssence: clampGameNumber(state.totalEssence + gain),
+    lifetimeEssence: clampGameNumber(state.lifetimeEssence + gain),
   });
 }
 
+function scientificNotation(value: number): string {
+  let exp = Math.floor(Math.log10(value));
+  let mantissa = value / Math.pow(10, exp);
+  // 9,999… arredondado para 10,00 vira 1,00 do próximo expoente
+  if (mantissa.toFixed(2) === '10.00') {
+    mantissa = 1;
+    exp += 1;
+  }
+  return `${mantissa.toFixed(2)}e${exp}`;
+}
+
+/**
+ * Número abreviado na escala longa brasileira (K = mil, M = milhão, B = bilhão, T = trilhão,
+ * Qa = quatrilhão, Qi = quintilhão, Sx = sextilhão, Sp = septilhão, Oc = octilhão, No = nonilhão,
+ * Dc = decilhão, Ud = undecilhão, Dd = duodecilhão, Td = tredecilhão, Qad…Vg = até vigintilhão).
+ * Acima de 10^66 cai para notação científica ("1.23e70") — nunca mais mostra "12345Td" nem "∞" para
+ * números finitos. NaN → "0"; Infinity → "∞". O arredondamento trata a virada de degrau (999,96K → 1.00M).
+ */
 export function formatNumber(value: number): string {
-  if (!Number.isFinite(value)) return '∞';
-  if (value < 0) return `-${formatNumber(-value)}`;
+  if (Number.isNaN(value)) return '0';
+  if (!Number.isFinite(value)) return value > 0 ? '∞' : '-∞';
+  if (value < 0) return `-${formatNumber(value === 0 ? 0 : -value)}`;
   if (value < 1000) {
     // mantém 1 casa decimal para o número crescer de forma suave (ex.: 10.4 → 10.5 → 11.2)
     const floored = Math.floor(value * 10) / 10;
     return floored.toFixed(1).replace(/\.0$/, '');
   }
-  const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td'];
-  let unitIndex = -1;
-  let scaled = value;
-  while (scaled >= 1000 && unitIndex < units.length - 1) {
-    scaled /= 1000;
-    unitIndex++;
+  let tier = Math.floor(Math.log10(value) / 3); // 1 = mil, 2 = milhão, ..., 21 = vigintilhão
+  if (tier < 1) tier = 1;
+  if (tier > MAX_NAMED_TIER) return scientificNotation(value);
+  let scaled = value / Math.pow(1000, tier);
+  let digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
+  // virada de degrau: 999,96K arredondaria para "1000K"; vira "1.00M"
+  if (Number(scaled.toFixed(digits)) >= 1000) {
+    tier += 1;
+    if (tier > MAX_NAMED_TIER) return scientificNotation(value);
+    scaled = value / Math.pow(1000, tier);
+    digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
   }
-  const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
-  return `${scaled.toFixed(digits)}${units[unitIndex]}`;
+  const suffix = tier === 1 ? 'K' : LARGE_SCALE[tier - 2].suffix;
+  return `${scaled.toFixed(digits)}${suffix}`;
 }
 
 /** Número completo com separador de milhar (pt-BR), para quem desliga a abreviação. */
 export function formatFullNumber(value: number): string {
-  if (!Number.isFinite(value)) return '∞';
+  if (Number.isNaN(value)) return '0';
+  if (!Number.isFinite(value)) return value > 0 ? '∞' : '-∞';
   if (value < 0) return `-${formatFullNumber(-value)}`;
+  // acima de 10^21 o navegador passaria a usar notação científica de qualquer jeito:
+  // usa a abreviação/científica da escala longa (não cabe no HUD nem faz sentido por extenso)
+  if (value >= 1e21) return formatNumber(value);
   return Math.floor(value).toLocaleString('pt-BR');
+}
+
+/**
+ * Nome por extenso da ordem de grandeza (para tooltips): "3,81 decilhões", "1,00 vigintilhão",
+ * "2,5 mil" ou "1,23 × 10^70". Usa a mesma escala longa de `formatNumber`.
+ */
+export function formatNumberName(value: number): string {
+  if (Number.isNaN(value)) return '0';
+  if (!Number.isFinite(value)) return value > 0 ? 'infinito' : '-infinito';
+  if (value < 0) return `-${formatNumberName(-value)}`;
+  if (value < 1000) return formatNumber(value);
+  let tier = Math.floor(Math.log10(value) / 3);
+  if (tier < 1) tier = 1;
+  const scientificName = (): string => {
+    let exp = Math.floor(Math.log10(value));
+    let mantissa = value / Math.pow(10, exp);
+    if (mantissa.toFixed(2) === '10.00') {
+      mantissa = 1;
+      exp += 1;
+    }
+    return `${mantissa.toFixed(2).replace('.', ',')} × 10^${exp}`;
+  };
+  if (tier > MAX_NAMED_TIER) return scientificName();
+  let scaled = value / Math.pow(1000, tier);
+  if (scaled >= 999.5) {
+    tier += 1;
+    if (tier > MAX_NAMED_TIER) return scientificName();
+    scaled = value / Math.pow(1000, tier);
+  }
+  const number =
+    scaled >= 100
+      ? scaled.toFixed(0)
+      : scaled >= 10
+        ? scaled.toFixed(1).replace('.', ',')
+        : scaled.toFixed(2).replace('.', ',');
+  if (tier === 1) return `${number} mil`;
+  const entry = LARGE_SCALE[tier - 2];
+  // singular só quando o número exibido é exatamente 1,00 (1,25 já é "1,25 quintilhões")
+  return `${number} ${scaled < 1.005 ? entry.one : entry.many}`;
 }
 
 export function formatRate(value: number): string {

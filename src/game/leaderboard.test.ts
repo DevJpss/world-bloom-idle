@@ -5,6 +5,7 @@ import {
   compareLeaderboardEntries,
   isLeaderboardNameTaken,
   LEADERBOARD_ACTIVE_MS,
+  LEADERBOARD_MAX_EPS,
   LEADERBOARD_MAX_LIFETIME,
   LEADERBOARD_TOP,
   normalizeLeaderboardEntry,
@@ -123,13 +124,41 @@ describe('entradas do ranking', () => {
     expect(result.entry.stage).toBe(0);
     expect(result.entry.prestigeCount).toBe(0);
 
-    // valor finito absurdo é limitado ao teto
+    // valor finito acima do teto do ranking é limitado a LEADERBOARD_MAX_LIFETIME (1e300)
     const huge = normalizeLeaderboardEntry(
-      { playerId: 'p-2', name: 'Caio', lifetimeEssence: 1e99 },
+      { playerId: 'p-2', name: 'Caio', lifetimeEssence: 2e300, essencePerSecond: 5e305 },
       NOW,
     );
     expect(huge.ok).toBe(true);
-    if (huge.ok) expect(huge.entry.lifetimeEssence).toBe(LEADERBOARD_MAX_LIFETIME);
+    if (huge.ok) {
+      expect(huge.entry.lifetimeEssence).toBe(LEADERBOARD_MAX_LIFETIME);
+      expect(huge.entry.essencePerSecond).toBe(LEADERBOARD_MAX_EPS);
+    }
+    expect(LEADERBOARD_MAX_LIFETIME).toBe(1e300);
+    expect(LEADERBOARD_MAX_EPS).toBe(1e300);
+  });
+
+  it('números gigantes do fim de jogo (1e33+) contam de verdade: nada de achatar em 1e30/1e15 nem empatar o topo', () => {
+    // dois jogadores acima do antigo teto de 1e30 com produções acima de 1e15 continuam distintos
+    const a = normalizeLeaderboardEntry(
+      { playerId: 'p-a', name: 'Alfa', lifetimeEssence: 3.817e38, totalEssence: 2e38, essencePerSecond: 2.5e30, stage: 7, prestigeCount: 0 },
+      NOW,
+    );
+    const b = normalizeLeaderboardEntry(
+      { playerId: 'p-b', name: 'Beta', lifetimeEssence: 1.2e36, totalEssence: 1.2e36, essencePerSecond: 9e26, stage: 7, prestigeCount: 4 },
+      NOW,
+    );
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect(a.entry.lifetimeEssence).toBe(3.817e38);
+    expect(a.entry.essencePerSecond).toBe(2.5e30);
+    expect(b.entry.lifetimeEssence).toBe(1.2e36);
+    expect(b.entry.essencePerSecond).toBe(9e26);
+    // ranking: Alfa na frente (3,8e38 > 1,2e36); sem o clamp antigo os dois empatariam em 1e30 e o desempate seria pela produção (também empatada em 1e15)
+    expect(compareLeaderboardEntries(a.entry, b.entry)).toBeLessThan(0);
+    const view = buildLeaderboardView([b.entry, a.entry], 'p-b', NOW);
+    expect(view.entries.map((e) => e.name)).toEqual(['Alfa', 'Beta']);
+    expect(view.you?.rank).toBe(2);
   });
 
   it('recusa playerId inválido e nome vazio/curto', () => {
