@@ -15,6 +15,9 @@ type PersistentState = Pick<
   | 'lifetimeEssence'
   | 'hasClicked'
   | 'totalClicks'
+  | 'playTimeSeconds'
+  | 'runTimeSeconds'
+  | 'eventsSeen'
   | 'lightSeeds'
   | 'prestigeCount'
   | 'generators'
@@ -90,6 +93,9 @@ export function loadGame(now: number = Date.now()): LoadResult {
       // saves antigos (sem o campo) já têm progresso, então não repetem o tutorial
       hasClicked: saved.hasClicked === true || totalEssence > 0,
       totalClicks: Math.floor(toNonNegativeNumber(saved.totalClicks)),
+      playTimeSeconds: toNonNegativeNumber(saved.playTimeSeconds),
+      runTimeSeconds: toNonNegativeNumber(saved.runTimeSeconds),
+      eventsSeen: Math.floor(toNonNegativeNumber(saved.eventsSeen)),
       lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
       prestigeCount: Math.floor(toNonNegativeNumber(saved.prestigeCount)),
       generators: sanitizeGenerators(saved.generators),
@@ -133,6 +139,9 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
         lifetimeEssence: state.lifetimeEssence,
         hasClicked: state.hasClicked,
         totalClicks: state.totalClicks,
+        playTimeSeconds: state.playTimeSeconds,
+        runTimeSeconds: state.runTimeSeconds,
+        eventsSeen: state.eventsSeen,
         lightSeeds: state.lightSeeds,
         prestigeCount: state.prestigeCount,
         generators: state.generators,

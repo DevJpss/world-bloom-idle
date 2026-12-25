@@ -1,0 +1,215 @@
+import { useEffect, type ReactNode } from 'react';
+import {
+  ACHIEVEMENTS,
+  countUnlockedAchievements,
+  formatDuration,
+  formatNumber,
+  formatRate,
+  GENERATORS,
+  getActiveBuffLabel,
+  getClickComboMultiplier,
+  getClickGain,
+  getClickValue,
+  getGlobalMultiplier,
+  getPrestigeGain,
+  getProductionBreakdown,
+  getWorldStage,
+  UPGRADES,
+} from '../game/logic';
+import type { GameState, GeneratorId } from '../game/types';
+import { Icon, type IconName } from './icons';
+
+type StatsModalProps = {
+  state: GameState;
+  onClose: () => void;
+};
+
+const GEN_ICONS: Record<GeneratorId, IconName> = {
+  rain: 'drop',
+  seed: 'seed',
+  tree: 'tree',
+  bird: 'bird',
+  village: 'hut',
+  workshop: 'workshop',
+  temple: 'temple',
+};
+
+const percent = (value: number) => `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;
+
+function Row({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <div className="stats-row" title={hint}>
+      <span>{label}</span>
+      <strong>{children}</strong>
+    </div>
+  );
+}
+
+export function StatsModal({ state, onClose }: StatsModalProps) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const stage = getWorldStage(state.totalEssence);
+  const breakdown = getProductionBreakdown(state);
+  const unlocked = countUnlockedAchievements(state.achievements);
+  const upgradesOwned = UPGRADES.filter((u) => state.upgrades[u.id]).length;
+  const buffActive = state.buffTime > 0 && state.buffKind != null;
+  const buffMult = buffActive ? state.buffMult : 1;
+  const clickBase = getClickValue(state);
+  const clickNow = getClickGain(state);
+  const comboMult = getClickComboMultiplier(state);
+  const nextPrestige = getPrestigeGain(state.totalEssence);
+  const totalGenerators = GENERATORS.reduce((sum, g) => sum + (state.generators[g.id] ?? 0), 0);
+  const ownedGenerators = GENERATORS.filter((g) => (state.generators[g.id] ?? 0) > 0);
+
+  return (
+    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+      <div
+        className="stats-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="stats-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="stats-head">
+          <span className="stats-orb" aria-hidden="true">
+            <Icon name="chart" size={24} />
+          </span>
+          <div className="stats-heading">
+            <h2 id="stats-title">Estatísticas do mundo</h2>
+            <p className="stats-sub">
+              {stage.name} · run de {formatDuration(state.runTimeSeconds)} · jogo de{' '}
+              {formatDuration(state.playTimeSeconds)}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="stats-close"
+            onClick={onClose}
+            aria-label="Fechar estatísticas"
+            autoFocus
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="stats-grid">
+          <section className="stats-card">
+            <h3>Resumo</h3>
+            <Row label="Essência atual">{formatNumber(state.essence)}</Row>
+            <Row label="Produção por segundo">
+              <span className="stats-mint">+{formatRate(state.essencePerSecond)}/s</span>
+            </Row>
+            <Row label="Ganho por clique">
+              {formatRate(clickNow)}
+              <small>
+                {' '}
+                (base {formatRate(clickBase)}
+                {comboMult > 1 ? ` · Pulso x${formatRate(comboMult)}` : ''})
+              </small>
+            </Row>
+            <Row label="Tempo nesta run">{formatDuration(state.runTimeSeconds)}</Row>
+            <Row label="Tempo total de jogo">{formatDuration(state.playTimeSeconds)}</Row>
+            <Row label="Cliques no mundo">{Math.floor(state.totalClicks).toLocaleString('pt-BR')}</Row>
+            <Row label="Eventos cósmicos vistos">{Math.floor(state.eventsSeen).toLocaleString('pt-BR')}</Row>
+          </section>
+
+          <section className="stats-card">
+            <h3>Legado</h3>
+            <Row label="Total gerado nesta run">{formatNumber(state.totalEssence)}</Row>
+            <Row label="Total gerado vitalício">{formatNumber(state.lifetimeEssence)}</Row>
+            <Row label="Sementes de Luz">
+              <span className="stats-gold">
+                {state.lightSeeds} <small>(+{state.lightSeeds * 5}% de produção)</small>
+              </span>
+            </Row>
+            <Row label="Renascer (prestígio)">
+              {state.prestigeCount} {state.prestigeCount === 1 ? 'vez' : 'vezes'}
+            </Row>
+            <Row label="Próximo Renascer" hint="Ganho de sementes se você renascer agora">
+              {nextPrestige > 0
+                ? `+${nextPrestige} ${nextPrestige === 1 ? 'semente' : 'sementes'}`
+                : 'disponível em 5.000 de essência na run'}
+            </Row>
+            <Row label="Bônus global permanente">
+              <span className="stats-mint">x{formatRate(getGlobalMultiplier(state))}</span>
+            </Row>
+            <Row label="Pulso">
+              {state.clickComboTime > 0 && state.clickCombo > 0
+                ? `x${formatRate(comboMult)} (${Math.ceil(state.clickComboTime)}s)`
+                : 'em repouso'}
+            </Row>
+          </section>
+
+          <section className="stats-card stats-prod-card">
+            <h3>Produção por gerador</h3>
+            {ownedGenerators.length === 0 ? (
+              <p className="stats-empty">Nenhum gerador comprado ainda. Toque no mundo para começar.</p>
+            ) : (
+              <>
+                {ownedGenerators.map((g) => {
+                  const row = breakdown.find((b) => b.id === g.id);
+                  if (!row) return null;
+                  return (
+                    <div className="stats-prod-row" key={g.id}>
+                      <span className={`stats-prod-icon gen-icon-${g.id}`} aria-hidden="true">
+                        <Icon name={GEN_ICONS[g.id]} size={17} />
+                      </span>
+                      <div className="stats-prod-body">
+                        <div className="stats-prod-top">
+                          <strong>{row.name}</strong>
+                          <span className="stats-prod-owned">x{row.owned}</span>
+                          <span className="stats-prod-value">+{formatRate(row.perSecond)}/s</span>
+                          <span className="stats-prod-share">{percent(row.share)}</span>
+                        </div>
+                        <div className="stats-bar" aria-hidden="true">
+                          <span style={{ width: `${Math.min(100, row.share * 100).toFixed(1)}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <p className="stats-note">
+                  Produção com todos os bônus{multNote(buffActive, buffMult)}. Total:{' '}
+                  <strong>+{formatRate(state.essencePerSecond)}/s</strong>.
+                </p>
+              </>
+            )}
+          </section>
+
+          <section className="stats-card">
+            <h3>Progresso</h3>
+            <Row label="Era do mundo">{stage.name}</Row>
+            <Row label="Conquistas">
+              {unlocked}/{ACHIEVEMENTS.length}
+            </Row>
+            <Row label="Upgrades">
+              {upgradesOwned}/{UPGRADES.length}
+            </Row>
+            <Row label="Geradores no total">
+              {totalGenerators.toLocaleString('pt-BR')} ({ownedGenerators.length}/{GENERATORS.length} tipos)
+            </Row>
+            <Row label="Buff cósmico ativo">
+              {buffActive && state.buffKind ? (
+                <span className="stats-gold">
+                  {getActiveBuffLabel(state.buffKind)} x{formatRate(buffMult)} ({Math.ceil(state.buffTime)}s)
+                </span>
+              ) : (
+                'nenhum no momento'
+              )}
+            </Row>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function multNote(buffActive: boolean, buffMult: number): string {
+  return buffActive ? ` (inclui buff x${formatRate(buffMult)})` : '';
+}

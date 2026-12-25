@@ -79,7 +79,10 @@ describe('save/load', () => {
         totalEssence: 100,
         lightSeeds: 7,
         prestigeCount: 2,
-        generators: { ...INITIAL_STATE.generators, village: 2 },
+        playTimeSeconds: 123.5,
+        runTimeSeconds: 45.25,
+        eventsSeen: 9,
+        generators: { ...INITIAL_STATE.generators, village: 2, workshop: 1, temple: 1 },
         achievements: { ...INITIAL_STATE.achievements, village: true, first_hut: true },
       }),
     );
@@ -87,7 +90,14 @@ describe('save/load', () => {
     const loaded = loadGame(1000 + 2000);
     expect(loaded.state.lightSeeds).toBe(7);
     expect(loaded.state.prestigeCount).toBe(2);
+    expect(loaded.state.playTimeSeconds).toBeCloseTo(123.5, 6);
+    expect(loaded.state.runTimeSeconds).toBeCloseTo(45.25, 6);
+    expect(loaded.state.eventsSeen).toBe(9);
     expect(loaded.state.generators.village).toBe(2);
+    expect(loaded.state.generators.workshop).toBe(1);
+    expect(loaded.state.generators.temple).toBe(1);
+    expect(loaded.state.buffKind).toBeNull();
+    expect(loaded.state.buffTime).toBe(0);
     expect(loaded.state.achievements.village).toBe(true);
     expect(loaded.state.achievements.first_hut).toBe(true);
     expect(loaded.state.achievements.garden).toBe(false);

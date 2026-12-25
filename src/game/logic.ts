@@ -4,6 +4,7 @@ import type {
   GameState,
   GeneratorDef,
   GeneratorId,
+  SpaceEventKind,
   UpgradeDef,
   UpgradeId,
 } from './types';
@@ -52,6 +53,24 @@ export const GENERATORS: GeneratorDef[] = [
     baseCost: 6000,
     costMultiplier: 1.15,
     baseProduction: 30,
+    minStage: 4,
+  },
+  {
+    id: 'workshop',
+    name: 'Oficina',
+    description: 'Martelos, rodas-d\'água e criação: a vila vira oficina.',
+    baseCost: 30_000,
+    costMultiplier: 1.15,
+    baseProduction: 180,
+    minStage: 4,
+  },
+  {
+    id: 'temple',
+    name: 'Templo',
+    description: 'O coração da civilização: inspira o mundo inteiro a florescer.',
+    baseCost: 180_000,
+    costMultiplier: 1.15,
+    baseProduction: 1400,
     minStage: 4,
   },
 ];
@@ -110,6 +129,17 @@ export const CLICK_EPS_SHARE = 0.08;
 export const CLICK_COMBO_STEP = 0.2;
 export const CLICK_COMBO_MAX = 5;
 export const CLICK_COMBO_WINDOW = 1.3;
+
+// ---- Efeitos mecânicos dos eventos espaciais ----
+// Meteoro: poeira estelar (+30% de produção por 20s).
+// Eclipse: alinhamento cósmico (x2 de produção por 15s).
+// Chuva de estrelas: desejo realizado (ganho imediato de 30s de produção).
+
+export const METEOR_BUFF_MULT = 1.3;
+export const METEOR_BUFF_SECONDS = 20;
+export const ECLIPSE_BUFF_MULT = 2;
+export const ECLIPSE_BUFF_SECONDS = 15;
+export const SHOOTING_STAR_BONUS_SECONDS = 30;
 
 const totalGeneratorsOwned = (state: GameState): number =>
   GENERATORS.reduce((sum, def) => sum + (state.generators[def.id] ?? 0), 0);
@@ -206,6 +236,18 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (s) => (s.generators.village ?? 0) >= 3,
   },
   {
+    id: 'first_workshop',
+    name: 'Mãos à obra',
+    description: 'Construa uma Oficina.',
+    check: (s) => (s.generators.workshop ?? 0) >= 1,
+  },
+  {
+    id: 'first_temple',
+    name: 'Fé no mundo',
+    description: 'Construa um Templo.',
+    check: (s) => (s.generators.temple ?? 0) >= 1,
+  },
+  {
     id: 'birdsong',
     name: 'Canto dos pássaros',
     description: 'Tenha 10 Ninho de Pássaros.',
@@ -245,6 +287,12 @@ export const INITIAL_STATE: GameState = {
   essencePerSecond: 0,
   hasClicked: false,
   totalClicks: 0,
+  playTimeSeconds: 0,
+  runTimeSeconds: 0,
+  eventsSeen: 0,
+  buffKind: null,
+  buffMult: 1,
+  buffTime: 0,
   lightSeeds: 0,
   prestigeCount: 0,
   clickCombo: 0,
@@ -255,6 +303,8 @@ export const INITIAL_STATE: GameState = {
     tree: 0,
     bird: 0,
     village: 0,
+    workshop: 0,
+    temple: 0,
   },
   upgrades: {
     touch: false,
@@ -343,15 +393,85 @@ export function getNextMilestone(owned: number): { threshold: number; multiplier
   return null;
 }
 
+/** Multiplicador do buff de evento cósmico ativo (1 quando não há buff). */
+export function getEventBuffMultiplier(
+  state: Pick<GameState, 'buffKind' | 'buffMult' | 'buffTime'>,
+): number {
+  return state.buffTime > 0 && state.buffKind ? Math.max(1, state.buffMult) : 1;
+}
+
 export function getTotalEssencePerSecond(
-  state: Pick<GameState, 'generators' | 'upgrades' | 'achievements' | 'lightSeeds'>,
+  state: Pick<
+    GameState,
+    'generators' | 'upgrades' | 'achievements' | 'lightSeeds' | 'buffKind' | 'buffMult' | 'buffTime'
+  >,
 ): number {
   let total = 0;
   for (const def of GENERATORS) {
     const owned = state.generators[def.id] ?? 0;
     total += def.baseProduction * owned * getGeneratorMultiplier(state, def.id, owned);
   }
-  return total * getGlobalMultiplier(state);
+  return total * getGlobalMultiplier(state) * getEventBuffMultiplier(state);
+}
+
+export type ProductionShare = {
+  id: GeneratorId;
+  name: string;
+  owned: number;
+  /** produção/s efetiva deste gerador (com multiplicadores, conquistas, sementes e buff) */
+  perSecond: number;
+  /** fração 0..1 do total produzido no momento */
+  share: number;
+};
+
+/** Quebra da produção por gerador, para a tela de estatísticas. */
+export function getProductionBreakdown(state: GameState): ProductionShare[] {
+  const total = getTotalEssencePerSecond(state);
+  const global = getGlobalMultiplier(state) * getEventBuffMultiplier(state);
+  return GENERATORS.map((def) => {
+    const owned = state.generators[def.id] ?? 0;
+    const perSecond =
+      owned > 0 ? def.baseProduction * owned * getGeneratorMultiplier(state, def.id, owned) * global : 0;
+    return {
+      id: def.id,
+      name: def.name,
+      owned,
+      perSecond,
+      share: total > 0 ? perSecond / total : 0,
+    };
+  });
+}
+
+export function getActiveBuffLabel(kind: SpaceEventKind | null): string {
+  if (kind === 'eclipse') return 'Alinhamento cósmico';
+  if (kind === 'meteor') return 'Poeira estelar';
+  return 'Desejo realizado';
+}
+
+/**
+ * Aplica o efeito mecânico de um evento espacial assim que ele começa:
+ * - meteoro: buff de +30% por 20s;
+ * - eclipse: buff de x2 por 15s;
+ * - chuva de estrelas: ganho imediato de 30s de produção.
+ * Sempre conta em `eventsSeen` (estatística vitalícia).
+ */
+export function applySpaceEvent(state: GameState, kind: SpaceEventKind): GameState {
+  const eventsSeen = state.eventsSeen + 1;
+  if (kind === 'shooting') {
+    const bonus = state.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS;
+    return applyAchievements({
+      ...state,
+      essence: state.essence + bonus,
+      totalEssence: state.totalEssence + bonus,
+      lifetimeEssence: state.lifetimeEssence + bonus,
+      eventsSeen,
+    });
+  }
+  const buffMult = kind === 'eclipse' ? ECLIPSE_BUFF_MULT : METEOR_BUFF_MULT;
+  const buffTime = kind === 'eclipse' ? ECLIPSE_BUFF_SECONDS : METEOR_BUFF_SECONDS;
+  return applyAchievements(
+    recalcDerived({ ...state, eventsSeen, buffKind: kind, buffMult, buffTime }),
+  );
 }
 
 export function recalcDerived(state: GameState): GameState {
@@ -468,25 +588,54 @@ export function generateEssence(state: GameState): GameState {
 }
 
 export function tick(state: GameState, deltaSeconds: number): GameState {
-  // O Pulso esfria mesmo sem produção; a produção passiva só roda com delta > 0.
-  const comboActive = state.clickComboTime > 0 && deltaSeconds > 0;
-  const comboTime = comboActive ? Math.max(0, state.clickComboTime - deltaSeconds) : state.clickComboTime;
+  if (deltaSeconds <= 0) return state;
+
+  // Pulso esfria mesmo sem produção.
+  const comboTime = state.clickComboTime > 0 ? Math.max(0, state.clickComboTime - deltaSeconds) : state.clickComboTime;
   const combo = comboTime <= 0 ? 0 : state.clickCombo;
+
+  // Buff de evento cósmico (meteoro/eclipse): consome segundos e expira.
+  const buffWasActive = state.buffTime > 0 && state.buffKind != null;
+  const buffSecondsUsed = buffWasActive ? Math.min(deltaSeconds, state.buffTime) : 0;
+  const buffTime = buffWasActive ? Math.max(0, state.buffTime - deltaSeconds) : state.buffTime;
+  const buffExpired = buffWasActive && buffTime <= 0;
+  const buffKind = buffExpired ? null : state.buffKind;
+  const buffMult = buffExpired ? 1 : state.buffMult;
+
+  // Tempo de jogo (só depois do primeiro clique; inclui catch-up de aba escondida).
+  const timeDelta = state.hasClicked ? deltaSeconds : 0;
+  const playTimeSeconds = state.playTimeSeconds + timeDelta;
+  const runTimeSeconds = state.runTimeSeconds + timeDelta;
+  const timeChanged = timeDelta > 0;
+
   const comboChanged = comboTime !== state.clickComboTime || combo !== state.clickCombo;
-  const produces = state.essencePerSecond > 0 && deltaSeconds > 0;
-  if (!produces) {
-    if (!comboChanged) return state;
-    return { ...state, clickCombo: combo, clickComboTime: comboTime };
-  }
-  const amount = state.essencePerSecond * deltaSeconds;
-  const next: GameState = {
+  const buffChanged = buffTime !== state.buffTime || buffKind !== state.buffKind || buffMult !== state.buffMult;
+
+  // Produção: se o buff expirar no meio do intervalo, o resto roda na taxa base.
+  const baseEps = buffWasActive
+    ? getTotalEssencePerSecond({ ...state, buffKind: null, buffMult: 1, buffTime: 0 })
+    : state.essencePerSecond;
+  const amount = buffWasActive
+    ? baseEps * state.buffMult * buffSecondsUsed + baseEps * (deltaSeconds - buffSecondsUsed)
+    : baseEps * deltaSeconds;
+  const produces = amount > 0;
+
+  if (!produces && !comboChanged && !buffChanged && !timeChanged) return state;
+
+  let next: GameState = {
     ...state,
     essence: state.essence + amount,
     totalEssence: state.totalEssence + amount,
     lifetimeEssence: state.lifetimeEssence + amount,
     clickCombo: combo,
     clickComboTime: comboTime,
+    buffKind,
+    buffMult,
+    buffTime,
+    playTimeSeconds,
+    runTimeSeconds,
   };
+  if (buffWasActive) next = recalcDerived(next);
   return applyAchievements(next);
 }
 
@@ -537,6 +686,10 @@ export function prestige(state: GameState): GameState {
     upgrades: { ...INITIAL_STATE.upgrades },
     clickCombo: 0,
     clickComboTime: 0,
+    runTimeSeconds: 0,
+    buffKind: null,
+    buffMult: 1,
+    buffTime: 0,
     lightSeeds: state.lightSeeds + gain,
     prestigeCount: state.prestigeCount + 1,
   };
@@ -620,6 +773,7 @@ export function formatDuration(totalSeconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const secs = seconds % 60;
+  if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
   if (hours > 0) return `${hours}h ${minutes}m`;
   if (minutes > 0) return `${minutes}m ${secs}s`;
   return `${secs}s`;

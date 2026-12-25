@@ -12,6 +12,23 @@ export function getTreeBoost(ownedTrees: number): number {
   return 0;
 }
 
+/** Floresta ao fundo: 1 = 100+ Árvores Anciãs, 2 = 250+. */
+export function getForestLevel(ownedTrees: number): number {
+  if (ownedTrees >= 250) return 2;
+  if (ownedTrees >= 100) return 1;
+  return 0;
+}
+
+/** Ponte de madeira sobre o lago da janela: 50+ Cabanas. */
+export function hasBridge(ownedHuts: number): boolean {
+  return ownedHuts >= 50;
+}
+
+/** Barquinho à vela no lago: 100+ Cabanas. */
+export function hasBoat(ownedHuts: number): boolean {
+  return ownedHuts >= 100;
+}
+
 /** 0 = sem vila, 1 = primeira cabana, 2 = vila com fogueira (3+), 3 = luzes de festa (25+). */
 export function getVillageTier(ownedHuts: number): number {
   if (ownedHuts >= 25) return 3;

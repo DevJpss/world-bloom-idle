@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACHIEVEMENTS,
   applyAchievements,
+  applySpaceEvent,
   buyGenerator,
   canPrestige,
   CLICK_COMBO_MAX,
@@ -11,6 +13,8 @@ import {
   devJumpStage,
   devSimulate,
   devUnlockUpgrades,
+  ECLIPSE_BUFF_MULT,
+  ECLIPSE_BUFF_SECONDS,
   formatDuration,
   formatFullNumber,
   countUnlockedAchievements,
@@ -18,9 +22,11 @@ import {
   formatRate,
   generateEssence,
   GENERATORS,
+  getActiveBuffLabel,
   getClickComboMultiplier,
   getClickGain,
   getClickValue,
+  getEventBuffMultiplier,
   getGeneratorBulkCost,
   getGeneratorCost,
   getGlobalMultiplier,
@@ -28,11 +34,15 @@ import {
   getMilestoneMultiplier,
   getNextMilestone,
   getPrestigeGain,
+  getProductionBreakdown,
   getTotalEssencePerSecond,
   getWorldStage,
   INITIAL_STATE,
+  METEOR_BUFF_MULT,
+  METEOR_BUFF_SECONDS,
   prestige,
   recalcDerived,
+  SHOOTING_STAR_BONUS_SECONDS,
   tick,
   UPGRADES,
 } from './logic';
@@ -287,7 +297,15 @@ describe('ferramentas de desenvolvimento', () => {
 
   it('devAddGenerators soma e recalcula a produção', () => {
     const next = devAddGenerators(makeState(), 10);
-    expect(next.generators).toEqual({ rain: 10, seed: 10, tree: 10, bird: 10, village: 10 });
+    expect(next.generators).toEqual({
+      rain: 10,
+      seed: 10,
+      tree: 10,
+      bird: 10,
+      village: 10,
+      workshop: 10,
+      temple: 10,
+    });
     expect(next.essencePerSecond).toBeGreaterThan(0);
   });
 
@@ -389,10 +407,16 @@ describe('prestígio (renascer)', () => {
         essence: 12_345,
         totalEssence: 18_000,
         lifetimeEssence: 50_000,
-        generators: { rain: 30, seed: 5, tree: 2, bird: 1, village: 2 },
+        generators: { rain: 30, seed: 5, tree: 2, bird: 1, village: 2, workshop: 1, temple: 1 },
         upgrades: { touch: true, cloud: true, fertilizer: false, song: false },
         achievements: { ...INITIAL_STATE.achievements, first_touch: true, first_rain: true, milestone: true },
         totalClicks: 77,
+        playTimeSeconds: 500,
+        runTimeSeconds: 120,
+        eventsSeen: 4,
+        buffKind: 'meteor',
+        buffMult: METEOR_BUFF_MULT,
+        buffTime: 10,
         lightSeeds: 1,
         prestigeCount: 0,
         clickCombo: 3,
@@ -406,12 +430,26 @@ describe('prestígio (renascer)', () => {
     expect(gain).toBe(6);
     expect(after.essence).toBe(0);
     expect(after.totalEssence).toBe(0);
-    expect(after.generators).toEqual({ rain: 0, seed: 0, tree: 0, bird: 0, village: 0 });
+    expect(after.generators).toEqual({
+      rain: 0,
+      seed: 0,
+      tree: 0,
+      bird: 0,
+      village: 0,
+      workshop: 0,
+      temple: 0,
+    });
     expect(after.upgrades).toEqual({ touch: false, cloud: false, fertilizer: false, song: false });
     expect(after.lightSeeds).toBe(7);
     expect(after.prestigeCount).toBe(1);
     expect(after.clickCombo).toBe(0);
     expect(after.clickComboTime).toBe(0);
+    expect(after.runTimeSeconds).toBe(0);
+    expect(after.playTimeSeconds).toBe(500);
+    expect(after.eventsSeen).toBe(4);
+    expect(after.buffKind).toBeNull();
+    expect(after.buffMult).toBe(1);
+    expect(after.buffTime).toBe(0);
     expect(after.lifetimeEssence).toBe(50_000);
     expect(after.totalClicks).toBe(77);
     expect(after.achievements.first_touch).toBe(true);
@@ -435,5 +473,150 @@ describe('prestígio (renascer)', () => {
       }),
     );
     expect(state.essencePerSecond).toBeCloseTo(0.1 * 2 * 1.2, 6);
+  });
+});
+
+const ALL_ACHIEVEMENTS = Object.fromEntries(
+  ACHIEVEMENTS.map((a) => [a.id, true]),
+) as GameState['achievements'];
+
+describe('Oficina e Templo (civilização)', () => {
+  it('só desbloqueiam em Mundo Vivo e mesma essência compra', () => {
+    const early = makeState({ essence: 10_000_000, totalEssence: 1000 });
+    expect(buyGenerator(early, 'workshop')).toBe(early);
+    expect(buyGenerator(early, 'temple')).toBe(early);
+
+    const alive = makeState({ essence: 10_000_000, totalEssence: 5000 });
+    const one = buyGenerator(alive, 'workshop');
+    expect(one.generators.workshop).toBe(1);
+    expect(one.achievements.first_workshop).toBe(true);
+    expect(one.achievements.first_temple).toBe(false);
+    const two = buyGenerator({ ...one, essence: 10_000_000 }, 'temple');
+    expect(two.generators.temple).toBe(1);
+    expect(two.achievements.first_temple).toBe(true);
+    expect(two.essencePerSecond).toBeGreaterThan(one.essencePerSecond);
+  });
+
+  it('a lista de geradores tem 7 tipos e inclui as duas novas construções', () => {
+    expect(GENERATORS.map((g) => g.id)).toEqual([
+      'rain',
+      'seed',
+      'tree',
+      'bird',
+      'village',
+      'workshop',
+      'temple',
+    ]);
+  });
+});
+
+describe('eventos espaciais com efeito mecânico', () => {
+  const baseState = (extra: Partial<GameState> = {}) =>
+    recalcDerived(
+      makeState({
+        essence: 10,
+        totalEssence: 5000,
+        lifetimeEssence: 100,
+        hasClicked: true,
+        generators: { ...INITIAL_STATE.generators, rain: 10 },
+        achievements: { ...ALL_ACHIEVEMENTS },
+        ...extra,
+      }),
+    );
+
+  it('meteoro dá +30% por 20s e eclipse dá x2 por 15s', () => {
+    const base = baseState();
+    const baseEps = base.essencePerSecond;
+    const meteor = applySpaceEvent(base, 'meteor');
+    expect(meteor.eventsSeen).toBe(1);
+    expect(meteor.buffKind).toBe('meteor');
+    expect(meteor.buffMult).toBeCloseTo(METEOR_BUFF_MULT, 6);
+    expect(meteor.buffTime).toBe(METEOR_BUFF_SECONDS);
+    expect(getEventBuffMultiplier(meteor)).toBeCloseTo(1.3, 6);
+    expect(meteor.essencePerSecond).toBeCloseTo(baseEps * 1.3, 6);
+    expect(meteor.essencePerClick).toBeCloseTo(getClickValue(meteor), 6);
+
+    const eclipse = applySpaceEvent(base, 'eclipse');
+    expect(eclipse.buffKind).toBe('eclipse');
+    expect(eclipse.buffMult).toBeCloseTo(ECLIPSE_BUFF_MULT, 6);
+    expect(eclipse.buffTime).toBe(ECLIPSE_BUFF_SECONDS);
+    expect(eclipse.essencePerSecond).toBeCloseTo(baseEps * 2, 6);
+
+    expect(getActiveBuffLabel('eclipse')).toBe('Alinhamento cósmico');
+    expect(getActiveBuffLabel('meteor')).toBe('Poeira estelar');
+    expect(getActiveBuffLabel('shooting')).toBe('Desejo realizado');
+  });
+
+  it('chuva de estrelas dá 30s de produção imediata', () => {
+    const base = baseState();
+    const bonus = base.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS;
+    const after = applySpaceEvent(base, 'shooting');
+    expect(after.buffKind).toBeNull();
+    expect(after.eventsSeen).toBe(1);
+    expect(after.essence).toBeCloseTo(base.essence + bonus, 6);
+    expect(after.totalEssence).toBeCloseTo(base.totalEssence + bonus, 6);
+    expect(after.lifetimeEssence).toBeCloseTo(base.lifetimeEssence + bonus, 6);
+  });
+
+  it('tick consome o buff, produz com o multiplicador e depois volta à taxa base', () => {
+    const base = baseState({ essence: 0 });
+    const baseEps = base.essencePerSecond;
+    const buffed = applySpaceEvent(base, 'eclipse');
+    const t10 = tick(buffed, 10);
+    expect(t10.buffTime).toBeCloseTo(5, 6);
+    expect(t10.buffKind).toBe('eclipse');
+    expect(t10.essence - buffed.essence).toBeCloseTo(baseEps * 2 * 10, 6);
+    expect(t10.essencePerSecond).toBeCloseTo(baseEps * 2, 6);
+
+    const t20 = tick(t10, 8); // 5s com buff + 3s sem
+    expect(t20.buffTime).toBe(0);
+    expect(t20.buffKind).toBeNull();
+    expect(t20.buffMult).toBe(1);
+    expect(t20.essence - t10.essence).toBeCloseTo(baseEps * 2 * 5 + baseEps * 3, 6);
+    expect(t20.essencePerSecond).toBeCloseTo(baseEps, 6);
+    expect(t20.playTimeSeconds).toBeCloseTo(18, 6);
+    expect(t20.runTimeSeconds).toBeCloseTo(18, 6);
+    expect(t20.eventsSeen).toBe(1);
+  });
+});
+
+describe('estatísticas e produção', () => {
+  it('getProductionBreakdown soma a produção total e distribui a participação', () => {
+    const state = recalcDerived(
+      makeState({
+        generators: { ...INITIAL_STATE.generators, rain: 10, seed: 5, village: 2, workshop: 1, temple: 1 },
+        achievements: { ...ALL_ACHIEVEMENTS },
+      }),
+    );
+    const rows = getProductionBreakdown(state);
+    expect(rows).toHaveLength(GENERATORS.length);
+    const sum = rows.reduce((acc, r) => acc + r.perSecond, 0);
+    const shares = rows.reduce((acc, r) => acc + r.share, 0);
+    expect(sum).toBeCloseTo(state.essencePerSecond, 6);
+    expect(shares).toBeCloseTo(1, 6);
+    expect(rows.find((r) => r.id === 'rain')?.owned).toBe(10);
+    expect(rows.find((r) => r.id === 'temple')?.perSecond).toBeGreaterThan(0);
+  });
+
+  it('sem geradores, a quebra fica zerada (sem divisão por zero)', () => {
+    const rows = getProductionBreakdown(recalcDerived(makeState()));
+    expect(rows.every((r) => r.perSecond === 0 && r.share === 0)).toBe(true);
+  });
+
+  it('tick acumula tempo de jogo só depois do primeiro clique', () => {
+    const idle = makeState();
+    expect(tick(idle, 3)).toBe(idle);
+    const clicked = recalcDerived(
+      makeState({ hasClicked: true, generators: { ...INITIAL_STATE.generators, rain: 10 } }),
+    );
+    const after = tick(clicked, 2.5);
+    expect(after.playTimeSeconds).toBeCloseTo(2.5, 6);
+    expect(after.runTimeSeconds).toBeCloseTo(2.5, 6);
+  });
+
+  it('formatDuration passa a mostrar dias', () => {
+    expect(formatDuration(3600)).toBe('1h 0m');
+    expect(formatDuration(90_000)).toBe('1d 1h');
+    expect(formatDuration(172_800)).toBe('2d 0h');
   });
 });

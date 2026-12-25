@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { getBirdCount, getFlowerCount, getTreeBoost, getVillageTier } from './planetProgression';
+import {
+  getBirdCount,
+  getFlowerCount,
+  getForestLevel,
+  getTreeBoost,
+  getVillageTier,
+  hasBoat,
+  hasBridge,
+} from './planetProgression';
 
 describe('progressão visual do planeta', () => {
   it('árvores crescem em 10 / 25 / 50 unidades', () => {
@@ -29,6 +37,18 @@ describe('progressão visual do planeta', () => {
     expect(getBirdCount(3)).toBe(3);
     expect(getBirdCount(24)).toBe(3);
     expect(getBirdCount(-4)).toBe(0);
+  });
+
+  it('floresta, ponte e barco chegam nos marcos de 100/250 árvores e 50/100 cabanas', () => {
+    expect(getForestLevel(0)).toBe(0);
+    expect(getForestLevel(99)).toBe(0);
+    expect(getForestLevel(100)).toBe(1);
+    expect(getForestLevel(249)).toBe(1);
+    expect(getForestLevel(250)).toBe(2);
+    expect(hasBridge(49)).toBe(false);
+    expect(hasBridge(50)).toBe(true);
+    expect(hasBoat(99)).toBe(false);
+    expect(hasBoat(100)).toBe(true);
   });
 
   it('flores vêm de sementes maduras, adubo e eras, com teto 4', () => {

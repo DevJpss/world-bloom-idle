@@ -322,6 +322,39 @@ const ICONS = {
       <circle cx="21" cy="34" r="5" fill="#ff9fcb" stroke={INK} strokeWidth="3" />
     </>
   ),
+  chart: (
+    <>
+      <path d="M8 7v34h34" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="13" y="25" width="7" height="11" rx="2" fill="#6fd0ff" stroke={INK} strokeWidth="2.6" />
+      <rect x="23" y="18" width="7" height="18" rx="2" fill="#6ff0c0" stroke={INK} strokeWidth="2.6" />
+      <rect x="33" y="11" width="7" height="25" rx="2" fill="#ffd36e" stroke={INK} strokeWidth="2.6" />
+    </>
+  ),
+  workshop: (
+    <>
+      <path
+        d="M6 20h24c3 0 5 1.8 5 4v1.4c0 2.2-1.8 3.8-4.4 3.8H22l5.4 7.8H11.6l3.6-7.8h-2.4C8.6 29.2 6 26.2 6 20Z"
+        fill="#cbd5ea"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M10 39.6h25" fill="none" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />
+      <path d="M30 15.6l7.6-6.6 4 4.2-7.8 6.6-3.8-4.2Z" fill="#ffd36e" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M30.4 16.2l-4.6 4.8" fill="none" stroke="#b9824b" strokeWidth="3.2" strokeLinecap="round" />
+    </>
+  ),
+  temple: (
+    <>
+      <path d="M24 5 7 15.4h34L24 5Z" fill="#ffd36e" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <rect x="9.4" y="16.4" width="29.2" height="4.6" rx="1.6" fill="#f4ead6" stroke={INK} strokeWidth="2.6" />
+      <rect x="11.6" y="21" width="4.8" height="16" fill="#f4ead6" stroke={INK} strokeWidth="2.4" />
+      <rect x="21.6" y="21" width="4.8" height="16" fill="#f4ead6" stroke={INK} strokeWidth="2.4" />
+      <rect x="31.6" y="21" width="4.8" height="16" fill="#f4ead6" stroke={INK} strokeWidth="2.4" />
+      <rect x="7" y="37" width="34" height="5.4" rx="2" fill="#9fd9d0" stroke={INK} strokeWidth="2.8" />
+      <circle cx="24" cy="12.4" r="2.2" fill="#fff8dc" stroke={INK} strokeWidth="1.6" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

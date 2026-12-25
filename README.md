@@ -31,7 +31,7 @@ src/
     types.ts          # tipos do estado e das definições
     logic.ts          # geradores, upgrades, custos, tick, estágios, ferramentas dev
     save.ts           # localStorage, save/load, progresso offline (100% até 8h)
-    *.test.ts         # testes (54)
+    *.test.ts         # testes (64)
   ui/
     icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
@@ -42,6 +42,7 @@ src/
     orbPacing.ts      # ritmo dos orbes de essência conforme a produção (+ teste)
     sfx.ts            # efeitos sonoros procedurais (Web Audio, sem arquivos)
     SettingsMenu.tsx  # menu de configurações (números abreviados/completos, sons)
+    StatsModal.tsx    # tela de estatísticas do mundo (botão de gráfico no HUD)
     PrestigeModal.tsx # modal de "Renascer o mundo" (prestígio)
     DevPanel.tsx      # painel de ferramentas de teste (F2)
   App.tsx             # HUD, cena, loja, eventos espaciais, orbes de essência, save automático
@@ -60,20 +61,29 @@ src/
   | tree | Árvore Anciã | 250 | 2/s | Brotando (2) |
   | bird | Ninho de Pássaros | 1200 | 8/s | Florescendo (3) |
   | village | Cabana | 6000 | 30/s | Mundo Vivo (4) |
+  | workshop | Oficina | 30.000 | 180/s | Mundo Vivo (4) |
+  | temple | Templo | 180.000 | 1400/s | Mundo Vivo (4) |
 - **Custo**: `ceil(baseCost * 1.15^owned)`. Compra em lote (`x1`, `x10`, `Máx`) soma os custos individuais.
 - **Marcos de gerador**: a cada 25 / 50 / 100 / 200 / 400... unidades (dobra o limiar) o multiplicador daquele gerador **dobra** (x2, x4, x8...). O card mostra o multiplicador atual e quanto falta pro próximo marco.
 - **Transição de estágio**: ao subir de estágio toca um aviso “O mundo evoluiu” e uma onda de vida (anéis + clarão) atravessa o planeta.
 - **Upgrades** (compra única): `touch` (clique x2, 100), `cloud` (chuva x2, 250), `fertilizer` (sementes x2, 750), `song` (produção global x2, 2000).
-- **Eras do mundo** (por `totalEssence` da run): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000). Cada era muda o planeta e libera geradores/visuais. **Civilização não é uma era**: é o gerador **Cabana** (Mundo Vivo) que constrói a vila.
-- **Conquistas** (18): desbloqueiam por cliques, compras, marcos, essência vitalícia, Cabanas e prestígio. Cada uma dá **+1% de produção** permanente (`ACHIEVEMENT_BONUS`).
+- **Eras do mundo** (por `totalEssence` da run): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000). Cada era muda o planeta e libera geradores/visuais. **Civilização não é uma era**: é a linhagem **Cabana → Oficina → Templo** (todas em Mundo Vivo) que constrói a vila na janela; a Oficina e o Templo aparecem atrás das casas conforme são comprados. Ritmo revisado por simulação: 1ª Oficina por volta de 30–35 min, 1º Templo por volta de 50 min, 1B em ~2,5h (jogador ativo).
+- **Conquistas** (20): desbloqueiam por cliques, compras, marcos, essência vitalícia, Cabanas, Oficina, Templo e prestígio. Cada uma dá **+1% de produção** permanente (`ACHIEVEMENT_BONUS`).
 - **Prestígio (Renascer)**: disponível a partir de **5.000** (Mundo Vivo). Ganho de Sementes de Luz = `floor(sqrt(totalEssence / 500))` → o primeiro Renascer rende **3 sementes (+15%)**; 1M rende 44 (+220%); cada semente dá **+5% de produção** permanente. Zera essência da run, geradores, upgrades, era e Pulso; mantém conquistas, sementes, cliques e essência vitalícia.
 - **Visualização interna**: janela de close-up na base da cena mostra a superfície de perto conforme a era e o que você comprou (magma → rocha/chuva → plantas/peixes → vila). Cada **Cabana** comprada vira uma casinha na ilha e na janela: 2+ soltam fumaça e 3 formam a vila com fogueira.
-- **Escala visual por marcos** (`ui/planetProgression.ts`, puro e testado): as 4 árvores do planeta e da janela **crescem e ganham aura** com 10, 25 e 50 Árvores Anciãs compradas; a vila ganha **bandeirinhas e lanternas de festa** com 25+ Cabanas; até **3 pássaros** voam (a terceira rota aparece com 3+ ninhos); flores surgem também com 10+ Sementes Mágicas (além do Adubo e das eras Florescendo/Mundo Vivo).
+- **Escala visual por marcos** (`ui/planetProgression.ts`, puro e testado): as 4 árvores do planeta e da janela **crescem e ganham aura** com 10, 25 e 50 Árvores Anciãs compradas; a vila ganha **bandeirinhas e lanternas de festa** com 25+ Cabanas. Com **100+/250+ Árvores** surge uma **floresta** de árvores extras no planeta e na janela; com **50+ Cabanas** nasce uma **ponte** de madeira sobre o lago e com **100+ Cabanas** um **barquinho à vela**; até **3 pássaros** voam (a terceira rota aparece com 3+ ninhos); flores surgem também com 10+ Sementes Mágicas (além do Adubo e das eras Florescendo/Mundo Vivo).
 - **Céu dia/noite (ciclo de 2 min)**: a janela tem sol, lua, estrelas, nuvens, fogueiras e janelinhas acesas à noite, vagalumes e véu noturno; o terminador do planeta na cena gira sincronizado com a mesma fase (`dayCycle.ts`: 0 = amanhecer, 0.25 = meio-dia, 0.5 = anoitecer, 0.75 = meia-noite). O rótulo no canto da janela mostra a era e o momento (Dia/Noite/Amanhecer/Anoitecer/Eclipse).
 - **Orbes de essência**: saem dos elementos comprados e voam até o contador; quanto maior a produção por segundo, mais rápido saem e mais rápido chegam (`ui/orbPacing.ts`).
-- **Eventos espaciais** ocasionais (meteoro, chuva de estrelas, eclipse): aparecem **também dentro da janela de close-up** (meteoros cruzam o céu da janela; o eclipse cobre o sol da janela com coroa e escurece a paisagem). Na cena, o planeta reage olhando para o evento com boca surpresa (“o”).
+- **Eventos espaciais com efeito mecânico** (`applySpaceEvent`, testado): 
+  - **Meteoro** → *Poeira estelar*: +30% de produção por 20s.
+  - **Eclipse** → *Alinhamento cósmico*: x2 de produção por 15s.
+  - **Chuva de estrelas** → *Desejo realizado*: ganho imediato de 30s de produção.
+  - O buff ativo aparece numa pílula no topo da cena com nome, multiplicador e segundos restantes; `tick` consome o tempo do buff (e o resto do intervalo roda na taxa base). Os bônus são transitórios (não vão para o save) e `eventsSeen` conta todos os eventos presenciados.
+  - **Eclipse visual:** a lua (escura, com crateras) entra pela direita, cruza na frente do **sol** até cobri-lo (coroa dourada + céu escurecendo), fica uns segundos e sai pela esquerda; na **janela** o fenômeno acontece alinhado ao sol atual da janela, com a mesma coreografia. O planeta olha para cima com boca de “o”; na janela as luzes da vila acendem durante o eclipse.
+  - Meteoros e chuva de estrelas também cruzam o céu da janela.
 - **Acessibilidade de movimento**: com `prefers-reduced-motion: reduce`, animações decorativas param, mas eventos e avisos (meteoro, eclipse, toasts, números de clique) continuam visíveis de forma estática enquanto duram.
 - **Configurações** (engrenagem no HUD): liga/desliga **números abreviados** no contador (desligado mostra todos os dígitos, ex. `11.800.000`) e os **sons**. Preferências em `world-bloom-idle:settings` e `world-bloom-idle:muted`.
+- **Estatísticas** (botão de gráfico no HUD, ao lado da engrenagem): modal com resumo (essência, produção/s, ganho por clique base/Pulso, tempo da run, tempo total, cliques, eventos cósmicos), legado (total da run, vitalício, sementes, renascimentos, próximo Renascer, bônus global, Pulso), **produção por gerador** (quantidade, +/s e % de participação com barra, incluindo buffs) e progresso (era, conquistas x/20, upgrades x/4, geradores totais, buff ativo). Tempo e eventos são persistidos no save.
 - **Offline**: 100% da produção por até 8h; aviso de boas-vindas com o ganho.
 - **Save**: automático a cada 5s, ao esconder a aba e ao sair. Chave `world-bloom-idle:save:v1`.
 
@@ -109,7 +119,6 @@ src/
 
 ## Próximos alvos
 
-- Mais sistemas de civilização: novos geradores/upgrades (oficina, templo, fogueira ampliada) que evoluem a vila na janela interna
-- Eventos espaciais com efeito mecânico (meteoro deixa cratera/buff, eclipse multiplica produção por alguns segundos, chuva de estrelas dá bônus de clique)
-- Mais opções de acessibilidade e desempenho (atualizar HUD a 10–15Hz, foco preso no modal, notação científica para números extremos)
-- Mais marcos visuais (floresta, ponte, barco no lago) e variações de eventos espaciais (cometa, aurora)
+- Mais sistemas de civilização: upgrades para Oficina/Templo e novas construções (fogueira ampliada, muralha, observatório)
+- Eventos espaciais: cometa, aurora e cratera visual deixada pelo meteoro
+- Mais opções de acessibilidade e desempenho (atualizar HUD a 10–15Hz, foco preso nos modais, notação científica para números extremos)

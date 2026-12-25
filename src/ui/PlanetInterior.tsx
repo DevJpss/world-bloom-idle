@@ -26,6 +26,16 @@ type PlanetInteriorProps = {
   treeBoost: number;
   /** 0–3: 3+ acende luzes de festa na vila */
   villageTier: number;
+  /** 0–2: floresta ao fundo (100+ / 250+ Árvores Anciãs) */
+  forestLevel: number;
+  /** ponte de madeira no lago (50+ Cabanas) */
+  hasBridge: boolean;
+  /** barquinho à vela no lago (100+ Cabanas) */
+  hasBoat: boolean;
+  /** Oficina construída (gerador workshop) */
+  hasWorkshop: boolean;
+  /** Templo construído (gerador temple) */
+  hasTemple: boolean;
   /** fase do ciclo dia/noite (0..1), já quantizada pela cena */
   skyPhase: number;
   eventType: WindowEventType | null;
@@ -81,6 +91,18 @@ const WIN_TUFTS: [number, number][] = [
   [350, 140.8],
   [372, 139.2],
   [392, 135.6],
+];
+
+// árvores extras da floresta (marcos de 100/250 Árvores Anciãs)
+const WIN_FOREST_SLOTS: Slot[] = [
+  { x: 16, y: 135.2, scale: 0.9 },
+  { x: 46, y: 131.6, scale: 0.95 },
+  { x: 88, y: 127.2, scale: 0.9 },
+  { x: 108, y: 126.2, scale: 0.95 },
+  { x: 148, y: 125.4, scale: 0.9 },
+  { x: 186, y: 128.4, scale: 0.9 },
+  { x: 372, y: 138.2, scale: 0.95 },
+  { x: 392, y: 135.2, scale: 0.88 },
 ];
 
 // estrelas fixas do céu da janela (posições determinísticas em %, y só no céu)
@@ -223,6 +245,52 @@ function Hut({ x, y }: { x: number; y: number }) {
   );
 }
 
+function Workshop({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.2" rx="18" ry="3" />
+      <path
+        d="M-14 0 V-13 H-1 V-17 H10 V-13 H14 V0 Z"
+        fill="#f4e6d0"
+        stroke="#3d2e5e"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M-17 -12 L-4 -23 H4 L17 -12 Z" fill="#59b6e8" stroke="#3d2e5e" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M-11 -12 H11" stroke="#2d6c9e" strokeWidth="1" />
+      <rect x="-10" y="-9" width="6" height="9" fill="#7a4f33" stroke="#3d2e5e" strokeWidth="1.2" />
+      <rect x="2.4" y="-9.4" width="6.2" height="5" rx="0.6" fill="#ffe08a" stroke="#3d2e5e" strokeWidth="1" />
+      <path d="M5.5 -9.4 V-4.4 M2.6 -6.6 H8.4" stroke="#3d2e5e" strokeWidth="0.6" />
+      <rect x="-11.6" y="-24" width="3.8" height="7" fill="#b08968" stroke="#3d2e5e" strokeWidth="1.2" />
+      {/* roda d'água */}
+      <circle cx="12.6" cy="-5.8" r="4.6" fill="none" stroke="#b9824b" strokeWidth="1.4" />
+      <path
+        d="M12.6 -10.4 V-1.2 M8 -5.8 H17.2 M9.4 -8.9 L15.8 -2.7 M15.8 -8.9 L9.4 -2.7"
+        fill="none"
+        stroke="#b9824b"
+        strokeWidth="0.8"
+      />
+    </g>
+  );
+}
+
+function Temple({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1" rx="24" ry="3.4" />
+      <rect x="-22" y="-6" width="44" height="6" rx="1.5" fill="#d9e6ff" stroke="#3d2e5e" strokeWidth="1.6" />
+      <rect x="-18" y="-11" width="36" height="5.5" rx="1.4" fill="#eef3ff" stroke="#3d2e5e" strokeWidth="1.5" />
+      <rect x="-15" y="-30" width="5.6" height="19" fill="#fff6e4" stroke="#3d2e5e" strokeWidth="1.5" />
+      <rect x="-3.6" y="-30" width="5.6" height="19" fill="#fff6e4" stroke="#3d2e5e" strokeWidth="1.5" />
+      <rect x="8.6" y="-30" width="5.6" height="19" fill="#fff6e4" stroke="#3d2e5e" strokeWidth="1.5" />
+      <path d="M-21 -30 L0 -44 L21 -30 Z" fill="#ffe08a" stroke="#3d2e5e" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M-23 -29.4 H23" stroke="#3d2e5e" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="0" cy="-35.4" r="3" fill="#6ff0c0" stroke="#3d2e5e" strokeWidth="1.1" />
+      <path d="M-1.4 -35.4 H1.4 M0 -36.8 V-34" stroke="#0c4a3a" strokeWidth="0.7" strokeLinecap="round" />
+    </g>
+  );
+}
+
 export const PlanetInterior = memo(function PlanetInterior({
   stageLevel,
   hasRain,
@@ -233,6 +301,11 @@ export const PlanetInterior = memo(function PlanetInterior({
   hutCount,
   treeBoost,
   villageTier,
+  forestLevel,
+  hasBridge,
+  hasBoat,
+  hasWorkshop,
+  hasTemple,
   skyPhase,
   eventType,
   eventId,
@@ -245,9 +318,15 @@ export const PlanetInterior = memo(function PlanetInterior({
   const skyMomentLabel = eclipse ? 'Eclipse' : SKY_MOMENT_LABELS[sky.moment];
   const stageName = STAGE_NAMES[Math.max(0, Math.min(STAGE_NAMES.length - 1, stageLevel))];
 
+  // Eclipse acontece no sol atual da janela (se ele estiver visível); à noite,
+  // usa um ponto fixo no céu para o sol e a lua não aparecerem atrás das colinas.
+  const eclipseX = sky.daylight > 0.06 ? sky.sunX : 68;
+  const eclipseY = sky.daylight > 0.06 ? Math.min(sky.sunY, 40) : 26;
   const winStyle = {
     '--sky-night': sky.night.toFixed(3),
     '--sky-daylight': sky.daylight.toFixed(3),
+    '--eclipse-x': `${eclipseX.toFixed(1)}%`,
+    '--eclipse-y': `${eclipseY.toFixed(1)}%`,
   } as CSSProperties;
 
   return (
@@ -412,6 +491,29 @@ export const PlanetInterior = memo(function PlanetInterior({
           </>
         )}
 
+        {/* marcos de civilização no lago: ponte (50+ Cabanas) e barco (100+) */}
+        {watery && hasBridge && (
+          <g className="win-bridge">
+            <path d="M292 142 C 300 132.6 318 131 332 139" fill="none" stroke="#8a5a3c" strokeWidth="3.2" strokeLinecap="round" />
+            <path d="M292 139.4 C 300 130 318 128.4 332 136.4" fill="none" stroke="#c98a55" strokeWidth="2" strokeLinecap="round" />
+            <path
+              d="M294 140 V135.2 M302 135.4 V130.6 M311 133 V128.2 M320 133.2 V128.4 M328 135.4 V130.6"
+              fill="none"
+              stroke="#8a5a3c"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+          </g>
+        )}
+        {watery && hasBoat && (
+          <g className="win-boat" transform="translate(342 143)">
+            <path d="M-9 0 Q 0 6.4 9 0 Z" fill="#d4634a" stroke="#3d2e5e" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M0 -1 V-16" fill="none" stroke="#3d2e5e" strokeWidth="1.4" strokeLinecap="round" />
+            <path d="M0.8 -15.2 L10 -4.6 H0.8 Z" fill="#fff6e4" stroke="#3d2e5e" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M-0.8 -12.4 L-7.4 -4.6 H-0.8 Z" fill="#ff7a6b" stroke="#3d2e5e" strokeWidth="1.1" strokeLinejoin="round" />
+          </g>
+        )}
+
         {/* tufos de grama (eras verdes) */}
         {stageLevel >= 2 && (
           <g className="win-tufts">
@@ -421,10 +523,25 @@ export const PlanetInterior = memo(function PlanetInterior({
           </g>
         )}
 
+        {/* floresta ao fundo (100+ / 250+ Árvores Anciãs) */}
+        {forestLevel > 0 && (
+          <GlassPlants
+            slots={WIN_FOREST_SLOTS}
+            count={forestLevel >= 2 ? 8 : 4}
+            icon="tree"
+            size={15}
+            kind="tree"
+          />
+        )}
+
         {/* plantas (só aparecem conforme você compra) */}
         <GlassPlants slots={WIN_TREES} count={treeCount} icon="tree" size={27} kind="tree" boost={treeBoost} />
         <GlassPlants slots={WIN_SPROUTS} count={sproutCount} icon="sprout" size={13} kind="sprout" />
         <GlassPlants slots={WIN_FLOWERS} count={flowerCount} icon="flower" size={13} kind="flower" />
+
+        {/* civilização: Oficina e Templo ficam atrás das cabanas */}
+        {hasWorkshop && <Workshop x={274} y={134.8} />}
+        {hasTemple && <Temple x={228} y={132} />}
 
         {/* vila (gerador Cabana): 1–3 casinhas; 2+ solta fumaça; 3 forma a vila com fogueira */}
         {hutCount > 0 && (
@@ -603,6 +720,8 @@ export const PlanetInterior = memo(function PlanetInterior({
       {eclipse && (
         <span className="win-eclipse" key={`we-${eventId}`}>
           <i className="win-eclipse-veil" />
+          <i className="win-eclipse-glow" />
+          <i className="win-eclipse-sun" />
           <i className="win-eclipse-corona" />
           <i className="win-eclipse-moon" />
         </span>

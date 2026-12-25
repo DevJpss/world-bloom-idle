@@ -1,4 +1,6 @@
-export type GeneratorId = 'rain' | 'seed' | 'tree' | 'bird' | 'village';
+export type GeneratorId = 'rain' | 'seed' | 'tree' | 'bird' | 'village' | 'workshop' | 'temple';
+
+export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse';
 
 export type GeneratorDef = {
   id: GeneratorId;
@@ -38,6 +40,8 @@ export type AchievementId =
   | 'living_world'
   | 'first_hut'
   | 'village'
+  | 'first_workshop'
+  | 'first_temple'
   | 'milestone'
   | 'birdsong'
   | 'prestige_first'
@@ -60,6 +64,16 @@ export type GameState = {
   essencePerSecond: number;
   hasClicked: boolean;
   totalClicks: number;
+  /** segundos de jogo ativos (acumula em tick; não zera no prestígio) */
+  playTimeSeconds: number;
+  /** segundos desta run (zera no prestígio) */
+  runTimeSeconds: number;
+  /** total de eventos espaciais presenciados (estatística vitalícia) */
+  eventsSeen: number;
+  /** buff mecânico de evento cósmico ativo (transitório, não vai para o save) */
+  buffKind: SpaceEventKind | null;
+  buffMult: number;
+  buffTime: number;
   /** moeda de prestígio: cada uma dá +5% de produção permanente */
   lightSeeds: number;
   prestigeCount: number;

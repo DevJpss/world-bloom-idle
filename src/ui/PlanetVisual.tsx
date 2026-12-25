@@ -28,7 +28,19 @@ type PlanetVisualProps = {
   treeBoost: number;
   /** 0–3: vila evolui; 3+ acende lanternas de festa no planeta */
   villageTier: number;
+  /** 0–2: floresta ao fundo (100+ / 250+ Árvores Anciãs) */
+  forestLevel: number;
 };
+
+/** Árvores extras que formam a floresta nos marcos de 100/250 Árvores Anciãs. */
+const FOREST_SLOTS: PlantSlot[] = [
+  { x: 139.5, y: 78.2, scale: 0.8 },
+  { x: 154.5, y: 72.4, scale: 0.78 },
+  { x: 122.0, y: 163.0, scale: 0.86 },
+  { x: 42.5, y: 66.6, scale: 0.68 },
+  { x: 108.5, y: 152.2, scale: 0.82 },
+  { x: 160.5, y: 83.4, scale: 0.74 },
+];
 
 const GLOBE_HUTS = [
   { x: 60, y: 136, scale: 1 },
@@ -97,6 +109,7 @@ export const PlanetVisual = memo(function PlanetVisual({
   hutCount,
   treeBoost,
   villageTier,
+  forestLevel,
 }: PlanetVisualProps) {
   return (
     <>
@@ -200,6 +213,15 @@ export const PlanetVisual = memo(function PlanetVisual({
           </g>
 
           {/* vida no planeta (só nas ilhas, com perspectiva por escala) */}
+          {forestLevel > 0 && (
+            <PlantGroup
+              slots={FOREST_SLOTS.slice(0, forestLevel >= 2 ? 6 : 3)}
+              count={forestLevel >= 2 ? 6 : 3}
+              icon="tree"
+              baseSize={11}
+              kind="tree"
+            />
+          )}
           <PlantGroup slots={TREE_SLOTS} count={treeCount} icon="tree" baseSize={18} kind="tree" boost={treeBoost} />
           <PlantGroup slots={SPROUT_SLOTS} count={sproutCount} icon="sprout" baseSize={11} kind="sprout" />
           <PlantGroup slots={FLOWER_SLOTS} count={flowerCount} icon="flower" baseSize={11} kind="flower" />

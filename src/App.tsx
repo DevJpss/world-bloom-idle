@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import './App.css';
 import {
   ACHIEVEMENTS,
+  applySpaceEvent,
   buyGenerator,
   buyUpgrade,
   canPrestige,
@@ -19,6 +20,7 @@ import {
   formatRate,
   generateEssence,
   GENERATORS,
+  getActiveBuffLabel,
   getClickComboMultiplier,
   getClickGain,
   getGeneratorBulkCost,
@@ -32,6 +34,7 @@ import {
   INITIAL_STATE,
   isGeneratorUnlocked,
   prestige,
+  SHOOTING_STAR_BONUS_SECONDS,
   STAGE_NAMES,
   tick,
   UPGRADES,
@@ -51,17 +54,27 @@ import type {
   FloatingText,
   GameState,
   GeneratorId,
+  SpaceEventKind,
   UpgradeId,
 } from './game/types';
 import { Icon, type IconName } from './ui/icons';
-import { DevPanel, type SpaceEventKind } from './ui/DevPanel';
+import { DevPanel } from './ui/DevPanel';
 import { PlanetInterior } from './ui/PlanetInterior';
 import { PlanetVisual } from './ui/PlanetVisual';
 import { PrestigeModal } from './ui/PrestigeModal';
 import { SettingsMenu } from './ui/SettingsMenu';
+import { StatsModal } from './ui/StatsModal';
 import { getOrbSpawnInterval, getOrbTravelDuration } from './ui/orbPacing';
 import { DAY_CYCLE_MS, getSkyState } from './ui/dayCycle';
-import { getBirdCount, getFlowerCount, getTreeBoost, getVillageTier } from './ui/planetProgression';
+import {
+  getBirdCount,
+  getFlowerCount,
+  getForestLevel,
+  getTreeBoost,
+  getVillageTier,
+  hasBoat,
+  hasBridge,
+} from './ui/planetProgression';
 import { playSfx, setSfxMuted } from './ui/sfx';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
@@ -157,6 +170,8 @@ const GENERATOR_ICONS: Record<GeneratorId, IconName> = {
   tree: 'tree',
   bird: 'bird',
   village: 'hut',
+  workshop: 'workshop',
+  temple: 'temple',
 };
 const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   touch: 'pointer',
@@ -180,6 +195,8 @@ const ACHIEVEMENT_ICONS: Record<AchievementId, IconName> = {
   living_world: 'planet',
   first_hut: 'hut',
   village: 'hut',
+  first_workshop: 'workshop',
+  first_temple: 'temple',
   birdsong: 'bird',
   prestige_first: 'seed',
   prestige_3: 'seed',
@@ -206,7 +223,9 @@ function App() {
   const [abbreviate, setAbbreviate] = useState(loadAbbreviateSetting);
   const [achToasts, setAchToasts] = useState<{ id: AchievementId; key: number }[]>([]);
   const [prestigeOpen, setPrestigeOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [spaceEvent, setSpaceEvent] = useState<SpaceEvent | null>(null);
+  const [eventFlash, setEventFlash] = useState<{ id: number; text: string } | null>(null);
   // relógio do ciclo dia/noite (atualizado 4x/s; a fase é derivada em função pura)
   const [clock, setClock] = useState(() => Date.now());
   // deslocamento do relógio do céu (ferramenta dev para pular para dia/noite)
@@ -223,6 +242,8 @@ function App() {
   const happyTimer = useRef<number | null>(null);
   const eventTimers = useRef<number[]>([]);
   const eventIdRef = useRef(0);
+  const eventFlashId = useRef(0);
+  const eventFlashTimer = useRef<number | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
@@ -476,7 +497,10 @@ function App() {
     setOrbs([]);
     setAchToasts([]);
     setPrestigeOpen(false);
+    setStatsOpen(false);
     setSpaceEvent(null);
+    setEventFlash(null);
+    if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
     prevAchievementsRef.current = fresh.achievements;
     saveGame(fresh);
   };
@@ -485,6 +509,22 @@ function App() {
     const kinds: SpaceEventKind[] = ['meteor', 'shooting', 'eclipse'];
     const kind = type ?? kinds[Math.floor(Math.random() * kinds.length)];
     const direction: 'left' | 'right' = dir ?? (Math.random() < 0.5 ? 'left' : 'right');
+
+    // Efeito mecânico do evento (buff de produção ou ganho imediato) + estatística.
+    const prev = stateRef.current;
+    const next = applySpaceEvent(prev, kind);
+    stateRef.current = next;
+    setState(next);
+    if (kind === 'shooting') {
+      const bonus = prev.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS;
+      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
+      setEventFlash({
+        id: ++eventFlashId.current,
+        text: `Desejo realizado: +${formatNumber(bonus)} essência`,
+      });
+      eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3200);
+    }
+
     eventTimers.current.forEach((t) => window.clearTimeout(t));
     eventTimers.current = [];
     const id = ++eventIdRef.current;
@@ -503,6 +543,7 @@ function App() {
     return () => {
       eventTimers.current.forEach((t) => window.clearTimeout(t));
       eventTimers.current = [];
+      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -555,8 +596,13 @@ function App() {
   const ownedTree = state.generators.tree ?? 0;
   const ownedBird = state.generators.bird ?? 0;
   const ownedVillage = state.generators.village ?? 0;
+  const ownedWorkshop = state.generators.workshop ?? 0;
+  const ownedTemple = state.generators.temple ?? 0;
   const hutCount = Math.min(3, ownedVillage);
   const villageTier = getVillageTier(ownedVillage);
+  const forestLevel = getForestLevel(ownedTree);
+  const bridgeBuilt = hasBridge(ownedVillage);
+  const boatBuilt = hasBoat(ownedVillage);
   const hasRain = ownedRain > 0;
   const raindrops = Math.min(8, ownedRain + (state.upgrades.cloud ? 3 : 0));
   const sproutCount = Math.min(4, ownedSeed);
@@ -599,6 +645,15 @@ function App() {
             muted={muted}
             onToggleMuted={() => setMuted((m) => !m)}
           />
+          <button
+            type="button"
+            className="hud-icon-btn"
+            onClick={() => setStatsOpen(true)}
+            aria-label="Estatísticas do mundo"
+            title="Estatísticas do mundo"
+          >
+            <Icon name="chart" size={18} />
+          </button>
           {state.lightSeeds > 0 && (
             <span
               className="hud-chip seeds-chip"
@@ -617,12 +672,6 @@ function App() {
               <Icon name="moon" size={16} /> Renascer
             </button>
           )}
-          <span
-            className="hud-chip"
-            title={`Ganho por clique: 1 + 8% da produção/s (x2 com Toque de Vida). Cliques rápidos acumulam Pulso até x2.`}
-          >
-            <Icon name="pointer" size={16} /> +{formatRate(clickGain)}
-          </span>
           <span className={`hud-chip stage-chip stage-chip-${stage.level}`} title="Estágio do mundo">
             <Icon name="planet" size={16} /> {stage.name}
           </span>
@@ -689,11 +738,31 @@ function App() {
           )}
 
           {/* eventos espaciais ocasionais */}
+          {(state.buffTime > 0 && state.buffKind) || eventFlash ? (
+            <div className="scene-badges" aria-live="polite">
+              {state.buffTime > 0 && state.buffKind && (
+                <span className={`buff-badge buff-${state.buffKind}`}>
+                  <Icon name={state.buffKind === 'eclipse' ? 'moon' : 'sparkle'} size={16} />
+                  <span>
+                    <strong>{getActiveBuffLabel(state.buffKind)}</strong> x{formatRate(state.buffMult)} ·{' '}
+                    {Math.ceil(state.buffTime)}s
+                  </span>
+                </span>
+              )}
+              {eventFlash && (
+                <span className="event-flash" key={eventFlash.id}>
+                  <Icon name="sparkle" size={16} /> {eventFlash.text}
+                </span>
+              )}
+            </div>
+          ) : null}
+
           {spaceEvent?.type === 'eclipse' && (
             <span className="sky-eclipse" key={`dim-${spaceEvent.id}`} aria-hidden="true" />
           )}
           {spaceEvent?.type === 'eclipse' && (
             <span className="eclipse" key={`eclipse-${spaceEvent.id}`} aria-hidden="true">
+              <span className="eclipse-sun" />
               <span className="eclipse-corona" />
               <span className="eclipse-moon" />
             </span>
@@ -744,6 +813,7 @@ function App() {
                   bloomKey={stageUp?.key ?? 0}
                   hutCount={hutCount}
                   villageTier={villageTier}
+                  forestLevel={forestLevel}
                 />
 
                 {floaters.map((f) => (
@@ -809,6 +879,11 @@ function App() {
             birdCount={birdCount}
             hutCount={hutCount}
             villageTier={villageTier}
+            forestLevel={forestLevel}
+            hasBridge={bridgeBuilt}
+            hasBoat={boatBuilt}
+            hasWorkshop={ownedWorkshop > 0}
+            hasTemple={ownedTemple > 0}
             skyPhase={skyPhaseStep}
             eventType={spaceEvent?.type ?? null}
             eventId={spaceEvent?.id ?? 0}
@@ -1089,6 +1164,8 @@ function App() {
           onClose={() => setPrestigeOpen(false)}
         />
       )}
+
+      {statsOpen && <StatsModal state={state} onClose={() => setStatsOpen(false)} />}
 
       {DEV_ENABLED && (
         <DevPanel
