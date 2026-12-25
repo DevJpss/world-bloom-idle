@@ -29,10 +29,12 @@ npm run check      # tsc + testes + lint
 src/
   game/               # LÓGICA PURA (sem React, testável)
     types.ts          # tipos do estado e das definições
-    logic.ts          # geradores, 13 upgrades, custos, tick, estágios, ferramentas dev
+    logic.ts          # geradores, 13 upgrades, custos, tick, estágios, prestígio (custo crescente), ferramentas dev
     goals.ts          # "próximo objetivo" (faixa de orientação) + texto do limite offline
     save.ts           # localStorage, backup automático, versão/migração, progresso offline
-    *.test.ts         # testes (94)
+    telemetry.ts      # eventos anônimos puros: snapshot, log/outbox com limite, ids, export
+    *.test.ts         # testes (102)
+  telemetry.ts        # cliente de telemetria no browser: localStorage, fila, envio em lote, opt-out, export
   ui/
     icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
@@ -42,15 +44,17 @@ src/
     dayCycle.ts       # ciclo dia/noite em função pura do relógio (+ teste)
     orbPacing.ts      # ritmo dos orbes de essência conforme a produção (+ teste)
     sfx.ts            # efeitos sonoros procedurais (Web Audio, sem arquivos)
-    SettingsMenu.tsx  # menu de configurações (números abreviados/completos, sons)
+    SettingsMenu.tsx  # menu de configurações (números, sons, estatísticas anônimas, exportar registro)
     StatsModal.tsx    # tela de estatísticas do mundo (botão de gráfico no HUD)
-    PrestigeModal.tsx # modal de "Renascer o mundo" (prestígio)
+    PrestigeModal.tsx # modal de "Renascer o mundo" (prestígio; +2% por semente e custo crescente)
     modalFocus.ts     # próximo índice de foco ao Tab/Shift+Tab dentro de um modal (+ teste)
     useModalFocus.ts  # prende o foco no modal, foca ao abrir e devolve o foco ao fechar
     DevPanel.tsx      # painel de ferramentas de teste (F2)
-  App.tsx             # HUD, cena, loja, eventos espaciais, orbes de essência, save automático
+  App.tsx             # HUD, cena, loja, eventos espaciais, orbes, save automático, telemetria
   App.css             # estilos (tela cheia, sem scroll de página; tema v3 no fim do arquivo)
   index.css           # fontes variáveis + tokens de cor/tipografia
+scripts/
+  telemetry-report.mjs # relatório de balanceamento (funil, compras, upgrades, onde pararam)
 ```
 
 ## Regras atuais
@@ -86,9 +90,10 @@ src/
   | faith | Fé Renovada | 4.000.000 | Templos x2 |
   | heart | Coração do Mundo | 12.000.000 | produção automática +50% |
 - **Próximo objetivo** (`goals.ts`, puro e testado): faixa no topo da loja com um objetivo por vez e barra de progresso — primeiro toque → primeira Gota de Chuva → estágios e primeiros geradores (Esfriando/Brotando/Florescendo/Mundo Vivo) → primeiro upgrade (Toque de Vida) → primeira Cabana → **Renascer** (dourado quando já dá) → primeira Oficina → primeiro Templo → Renascer de novo. Objetivos de compra ficam dourados com 100% quando a essência já paga o custo; é só orientação, não bloqueia nada. O ciclo recomeça após cada Renascer.
-- **Eras do mundo** (por `totalEssence` da run): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000). Cada era muda o planeta e libera geradores/visuais. **Civilização não é uma era**: é a linhagem **Cabana → Oficina → Templo** (todas em Mundo Vivo) que constrói a vila na janela; a Oficina e o Templo aparecem atrás das casas conforme são comprados. **Ritmo (simulação gulosa, 2 cliques/s nos primeiros 5 min, comprando upgrades assim que dá):** 5K/Renascer ~6 min, 1ª Oficina ~30 min, 1º Templo ~38 min, 10M ~39 min, 100M ~52 min, todos os 13 upgrades ~1h10, 1B ~1h16 — os upgrades comprados caem a cada poucos minutos até ~1h10 (touch 2,7min, cloud 4,7, fertilizer 11, song 17,5, roots 18,5, pulse 19, melody 25, symphony 30, hearth 33, cup 40, tools 46, faith 60, heart 70).
+- **Eras do mundo** (por `totalEssence` da run): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000). Cada era muda o planeta e libera geradores/visuais. **Civilização não é uma era**: é a linhagem **Cabana → Oficina → Templo** (todas em Mundo Vivo) que constrói a vila na janela; a Oficina e o Templo aparecem atrás das casas conforme são comprados. **Ritmo (simulação gulosa sem Renascer, 2 cliques/s nos primeiros 5 min, comprando upgrades assim que dá):** 5K/1º Renascer disponível ~6 min, 1ª Oficina ~30 min, 1º Templo ~38 min, 10M ~39 min, 100M ~52 min, todos os 13 upgrades ~1h10, 1B ~1h16 — os upgrades comprados caem a cada poucos minutos até ~1h10 (touch 2,7min, cloud 4,7, fertilizer 11, song 17,5, roots 18,5, pulse 19, melody 25, symphony 30, hearth 33, cup 40, tools 46, faith 60, heart 70).
 - **Conquistas** (20): desbloqueiam por cliques, compras, marcos, essência vitalícia, Cabanas, Oficina, Templo e prestígio. Cada uma dá **+1% de produção** permanente (`ACHIEVEMENT_BONUS`).
-- **Prestígio (Renascer)**: disponível a partir de **5.000** (Mundo Vivo). Ganho de Sementes de Luz = `floor(sqrt(totalEssence / 500))` → o primeiro Renascer rende **3 sementes (+15%)**; 1M rende 44 (+220%); cada semente dá **+5% de produção** permanente. Zera essência da run, geradores, upgrades, era e Pulso; mantém conquistas, sementes, cliques e essência vitalícia.
+- **Prestígio (Renascer)**: disponível a partir de **5.000** de essência na run (Mundo Vivo). Ganho de Sementes de Luz = `floor(sqrt(total / (500 × 2^Renasceres)))`: o 1º Renascer (5.000) rende **3 sementes**; **o custo das sementes dobra a cada Renascer** (no 2º ciclo 5.000 rende 2; no 3º e 4º, 1; do 5º em diante o total mínimo sobe: 8.000, 16.000, 32.000...). Cada semente dá **+2% de produção** permanente (`PRESTIGE_SEED_BONUS`). Exemplos: 1º Renascer a 100M rende 447 sementes (+894%); no 2º ciclo 100M rende 316. Zera essência da run, geradores, upgrades, era e Pulso; mantém conquistas, sementes, cliques e essência vitalícia.
+  - **Por que mudou:** com +5% por semente e custo fixo, cada Renascer saía mais barato que o anterior (a produção multiplicava e a próxima run ficava mais curta): simulação gulosa mirando ≥10 sementes dava 8 Renascimentos em ~1h21 e +400% (x5), com as runs caindo de 17,6 min para 5,2 min; mirando ≥25, +1000% (x11) em ~1h06. Com +2% e custo ×2 por Renascer: 8 Renascimentos mirando ≥10 levam ~2h30 e rendem +160% (x2,6), com as runs estáveis em ~18–22 min; mirando ≥25, +400% (x5) em ~2h07. O botão/Renascer fica mais caro a cada ciclo e o jogador precisa escolher melhor quando renascer.
 - **Visualização interna**: janela de close-up na base da cena mostra a superfície de perto conforme a era e o que você comprou (magma → rocha/chuva → plantas/peixes → vila). Cada **Cabana** comprada vira uma casinha na ilha e na janela: 2+ soltam fumaça e 3 formam a vila com fogueira.
 - **Escala visual por marcos** (`ui/planetProgression.ts`, puro e testado): as 4 árvores do planeta e da janela **crescem e ganham aura** com 10, 25 e 50 Árvores Anciãs compradas; a vila ganha **bandeirinhas e lanternas de festa** com 25+ Cabanas. Com **100+/250+ Árvores** surge uma **floresta** de árvores extras no planeta e na janela; com **50+ Cabanas** nasce uma **ponte** de madeira sobre o lago e com **100+ Cabanas** um **barquinho à vela**; até **3 pássaros** voam (a terceira rota aparece com 3+ ninhos); flores surgem também com 10+ Sementes Mágicas (além do Adubo e das eras Florescendo/Mundo Vivo).
 - **Céu dia/noite (ciclo de 2 min)**: a janela tem sol, lua, estrelas, nuvens, fogueiras e janelinhas acesas à noite, vagalumes e véu noturno; o terminador do planeta na cena gira sincronizado com a mesma fase (`dayCycle.ts`: 0 = amanhecer, 0.25 = meio-dia, 0.5 = anoitecer, 0.75 = meia-noite). O rótulo no canto da janela mostra a era e o momento (Dia/Noite/Amanhecer/Anoitecer/Eclipse).
@@ -101,8 +106,8 @@ src/
   - **Eclipse visual:** a lua (escura, com crateras) entra pela direita, cruza na frente do **sol** até cobri-lo (coroa dourada + céu escurecendo), fica uns segundos e sai pela esquerda; na **janela** o fenômeno acontece alinhado ao sol atual da janela, com a mesma coreografia. O planeta olha para cima com boca de “o”; na janela as luzes da vila acendem durante o eclipse.
   - Meteoros e chuva de estrelas também cruzam o céu da janela.
 - **Acessibilidade de movimento**: com `prefers-reduced-motion: reduce`, animações decorativas param, mas eventos e avisos (meteoro, eclipse, toasts, números de clique) continuam visíveis de forma estática enquanto duram.
-- **Configurações** (engrenagem no HUD): liga/desliga **números abreviados** no contador (desligado mostra todos os dígitos, ex. `11.800.000`) e os **sons**. Preferências em `world-bloom-idle:settings` e `world-bloom-idle:muted`.
-- **Estatísticas** (botão de gráfico no HUD, ao lado da engrenagem): modal com resumo (essência, produção/s, ganho por clique base/Pulso, tempo da run, tempo total, cliques, eventos cósmicos), legado (total da run, vitalício, sementes, renascimentos, próximo Renascer, bônus global, Pulso), **produção por gerador** (quantidade, +/s e % de participação com barra, incluindo buffs) e progresso (era, conquistas x/20, upgrades x/13, geradores totais, buff ativo). Tempo e eventos são persistidos no save. O modal prende o foco do teclado (Tab/Shift+Tab circulam só pelos controles dele), foca o botão de fechar ao abrir e devolve o foco ao botão de estatísticas ao fechar (Esc ou clique fora); o modal de Renascer começa em “Agora não” pelo mesmo motivo.
+- **Configurações** (engrenagem no HUD): liga/desliga **números abreviados** no contador (desligado mostra todos os dígitos, ex. `11.800.000`), os **sons** e as **Estatísticas anônimas** (coleta/telemetria; padrão ligado). Há também **Exportar registro de jogo**, que baixa um JSON com os eventos locais desta sessão e do save. Preferências em `world-bloom-idle:settings`, `world-bloom-idle:muted` e `world-bloom-idle:telemetry:enabled:v1`.
+- **Estatísticas** (botão de gráfico no HUD, ao lado da engrenagem): modal com resumo (essência, produção/s, ganho por clique base/Pulso, tempo da run, tempo total, cliques, eventos cósmicos), legado (total da run, vitalício, sementes com o bônus atual, renascimentos, custo das sementes neste ciclo, próximo Renascer, bônus global, Pulso), **produção por gerador** (quantidade, +/s e % de participação com barra, incluindo buffs) e progresso (era, conquistas x/20, upgrades x/13, geradores totais, buff ativo). Tempo e eventos são persistidos no save. O modal prende o foco do teclado (Tab/Shift+Tab circulam só pelos controles dele), foca o botão de fechar ao abrir e devolve o foco ao botão de estatísticas ao fechar (Esc ou clique fora); o modal de Renascer começa em “Agora não” pelo mesmo motivo.
 - **Offline**: 100% da produção por até 8h (até 24h com o Cálice da Lua; `getOfflineCapSeconds` decide o teto); aviso de boas-vindas com o ganho e o limite atingido, se houver.
 - **Save**: automático a cada 5s, ao esconder a aba e ao sair. Chaves `world-bloom-idle:save:v1` (principal) e `world-bloom-idle:save:v1:bak` (backup automático do save principal anterior válido). Se o principal corromper, o jogo carrega o backup (com o offline calculado pelo horário dele) e mostra o aviso “Backup recuperado”; o autosave seguinte repara o principal sem tocar no backup bom. Saves com `version` maior que a do jogo são recusados e **não** são sobrescritos (aviso “Save de uma versão mais nova”, autosave pausado até um reset explícito). O campo `version` é gravado desde a v1 e `migrateSaveData` encadeia migrações futuras.
 
@@ -121,12 +126,25 @@ src/
 - O painel aparece em `npm run dev`; em build de produção, use `?dev=1` na URL.
 - As ações são funções puras em `src/game/logic.ts` (`devAddEssence`, `devAddGenerators`, `devUnlockUpgrades`, `devJumpStage`, `devSimulate`, `devAddSeeds`).
 
+## Telemetria e balanceamento (entender o que os jogadores fazem)
+
+O jogo registra **eventos anônimos de jogo** para descobrir onde os jogadores param, quanto tempo levam em cada marco e quais geradores/upgrades usam — e ajustar o balanceamento com dados.
+
+- **O que é coletado:** nenhum dado pessoal. Um ID aleatório anônimo fica no `localStorage` (`world-bloom-idle:telemetry:player:v1`); cada sessão tem um ID próprio. Eventos: `session_start` (snapshot inicial + viewport + `reducedMotion` + `newPlayer`), `offline_return`, `save_recovered`, `save_blocked_newer`, `heartbeat` (a cada 60s e ao esconder a aba, com snapshot), `session_end`, `buy_generator` (id, quantidade, custo, total, produção/s), `generator_milestone`, `buy_upgrade` (id, custo), `achievement`, `stage_up`, `space_event`, `goal_change` (de → para), `prestige` (ganho, sementes, ciclo, total antes, tempo da run) e `save_reset`. O snapshot tem tempos de jogo, essência, era, prestígio, sementes, cliques, eventos vistos, upgrades comprados, conquistas e contagem de geradores.
+- **Privacidade/controle:** o padrão é ligado; nas **Configurações** o jogador pode desligar **Estatísticas anônimas** (nada é registrado nem enviado e a fila é esvaziada). O botão **Exportar registro de jogo** baixa um JSON com o log local + fila. O coletor local NÃO grava endereço IP.
+- **No navegador:** o log local fica em `world-bloom-idle:telemetry:log:v1` (últimos 400 eventos) e a fila em `world-bloom-idle:telemetry:outbox:v1` (até 240). Os eventos vão em lotes para `POST /api/telemetry` (debounce de 3,5s, flush a cada 20s, `sendBeacon` ao esconder/fechar a aba). `VITE_TELEMETRY_URL` muda o destino; `VITE_TELEMETRY_URL=off` (ou vazio) desliga a rede e deixa só o log local.
+- **Coletor em dev/preview/túnel:** o plugin `telemetryCollector` do `vite.config.ts` atende `/api/telemetry` no `npm run dev` e no `npm run preview`, gravando uma linha NDJSON por lote em `telemetry/events.ndjson`. Sessões de teste (`npm run dev` ou `?dev=1`) vão para `telemetry/dev.ndjson` e são ignoradas pelo relatório por padrão. A pasta `telemetry/` está no `.gitignore`. Depois de mudar o `vite.config.ts`, reinicie o dev/preview (o túnel cloudflared só aponta para a porta 4173, não precisa recriar).
+- **Ler os dados:** `npm run telemetry:report` (ou `npm run telemetry:report -- --include-dev`, `--json`, `--file caminho/events.ndjson`) lê `telemetry/events.ndjson` e mostra: jogadores/sessões, duração observada, funil de marcos com tempo mediano (1º gerador, 1º upgrade, estágios 1–4, 1ª Cabana/Oficina/Templo, 1º Renascer), compras por gerador, upgrades comprados por sessão (todos os 13, inclusive os que ninguém comprou), eventos espaciais, retornos offline, onde as sessões pararam (era, último objetivo, sessões com Renascer pronto sem renascer) e a lista de jogadores com o snapshot final. O script exclui sessões `dev` por padrão e deduplica reenvios.
+- **Produção estática (Netlify/Vercel/itch/GitHub Pages):** a API do plugin não existe nesses hosts; o jogo continua funcionando (log local + exportar), mas o envio para `/api/telemetry` falha em silêncio. Para coletar de lá, faça o build com `VITE_TELEMETRY_URL=https://seu-coletor` apontando para um endpoint próprio (ex.: Cloudflare Worker/D1, Vercel Function, Apps Script) que aceite `POST` JSON `{ v, app: "world-bloom-idle", playerId, sessionId, dev, sentAt, events: [...] }` e responda 2xx (com CORS se for outro domínio). Para desligar a rede no build: `VITE_TELEMETRY_URL=off`.
+- **Exemplo prático:** no link do túnel (preview), quem abrir sem `?dev=1` cai em `telemetry/events.ndjson`; rode `npm run telemetry:report` depois de alguns testes para ver onde as pessoas param e ajustar custos, metas e duração dos buffs.
+
 ## Publicar para testar com alguém
 
 - `npm run build` gera `dist/` (site 100% estático; `base: './'` no `vite.config.ts` já deixa o build portátil para subpasta ou domínio próprio).
 - Opções de hospedagem gratuita: **Netlify Drop** (arrastar a pasta `dist/` em app.netlify.com/drop), **Cloudflare Pages / Vercel** (build `npm run build`, saída `dist`), **GitHub Pages** ou **itch.io** (zipar o conteúdo de `dist/` como projeto HTML5).
 - O painel dev aparece só em `npm run dev` ou com `?dev=1` na URL; para amigos, compartilhe o link sem `?dev=1`.
 - O save fica no `localStorage` do navegador de quem joga (cada domínio tem seu próprio save).
+- Telemetria no link temporário: o `npm run preview` já inclui o coletor `/api/telemetry` (grava em `telemetry/events.ndjson`); em hospedagem estática veja a seção de telemetria acima.
 - Alternativa temporária sem conta: `npm run preview -- --host 127.0.0.1 --port 4173` + um túnel (ex.: `npx cloudflared tunnel --url http://127.0.0.1:4173`) enquanto o PC estiver ligado.
 - No itch.io, o build precisa de `index.html` na raiz do zip (já está) e caminhos relativos (já está, via `base: './'`). Se o jogo usa arte/IA generativa, marque a seção de divulgação de IA na página; sem isso, a página pode ser removida.
 

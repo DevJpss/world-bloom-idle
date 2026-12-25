@@ -10,7 +10,8 @@
     "test:watch": "vitest",
     "lint": "oxlint",
     "check": "tsc -b && vitest run && oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "telemetry:report": "node scripts/telemetry-report.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",

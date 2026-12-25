@@ -153,9 +153,29 @@ describe('próximo objetivo (faixa de orientação)', () => {
         lightSeeds: 3,
       }),
     );
-    // floor(sqrt(400000 / 500)) = floor(sqrt(800)) = 28
+    // com prestigeCount 1 o custo dobrou: floor(sqrt(400000 / (500 * 2))) = floor(sqrt(400)) = 20
     expect(prestigeAgain).toMatchObject({ id: 'prestige', ready: true, progress: 1 });
-    expect(prestigeAgain.title).toBe('Renasça o mundo: +28 Sementes de Luz');
+    expect(prestigeAgain.title).toBe('Renasça o mundo: +20 Sementes de Luz');
+  });
+
+  it('sem sementes suficientes no ciclo, mostra o total exigido (dobra a cada Renascer)', () => {
+    const base = {
+      hasClicked: true,
+      prestigeCount: 4,
+      totalEssence: 6000,
+      essence: 0,
+      generators: { rain: 1, seed: 1, tree: 1, bird: 1, village: 1, workshop: 1, temple: 1 },
+      upgrades: { touch: true },
+    };
+    const goal = getNextGoal(state(base));
+    expect(goal.id).toBe('prestige_locked');
+    expect(goal.ready).toBe(false);
+    expect(goal.progress).toBeCloseTo(6000 / 8000, 6);
+    expect(goal.detail).toBe('6.00K / 8.00K de essência gerada nesta run');
+
+    const ready = getNextGoal(state({ ...base, totalEssence: 8000 }));
+    expect(ready.id).toBe('prestige');
+    expect(ready.title).toBe('Renasça o mundo: +1 Semente de Luz');
   });
 
   it('depois de renascer, o ciclo recomeça pela primeira chuva', () => {

@@ -192,11 +192,13 @@ export const UPGRADES: UpgradeDef[] = [
 // ---- Conquistas (cada uma dá +1% de produção permanente) ----
 
 export const ACHIEVEMENT_BONUS = 0.01;
-export const PRESTIGE_SEED_BONUS = 0.05;
-/** base da curva de prestígio: ganho = floor(sqrt(totalEssence / 500)) */
+export const PRESTIGE_SEED_BONUS = 0.02;
+/** base da curva de prestígio: ganho = floor(sqrt(total / (PRESTIGE_BASE × custo do ciclo))) */
 export const PRESTIGE_BASE = 500;
-/** só dá para renascer a partir de Mundo Vivo (5.000): o primeiro Renascer rende 3 sementes */
+/** só dá para renascer a partir de Mundo Vivo (5.000) */
 export const PRESTIGE_MIN_TOTAL = 5000;
+/** cada Renascer multiplica por 2 o custo das sementes do ciclo seguinte */
+export const PRESTIGE_COST_GROWTH = 2;
 
 // ---- Clique híbrido (clicker + idle) ----
 // O clique acompanha a produção (8% da produção/s por toque, x2 com Toque de Vida)
@@ -806,18 +808,35 @@ export function isGeneratorUnlocked(totalEssence: number, def: GeneratorDef): bo
 
 // ---- Prestígio: Renascer ----
 
-/** Quantas Sementes de Luz o jogador ganharia ao renascer agora (0 antes de Mundo Vivo). */
-export function getPrestigeGain(totalEssence: number): number {
-  if (totalEssence < PRESTIGE_MIN_TOTAL) return 0;
-  return Math.floor(Math.sqrt(totalEssence / PRESTIGE_BASE));
+/** Multiplicador de custo das sementes neste ciclo (2^prestigeCount; 1 no primeiro Renascer). */
+export function getPrestigeCostMultiplier(prestigeCount: number): number {
+  const count = Math.max(0, Math.floor(Number.isFinite(prestigeCount) ? prestigeCount : 0));
+  return Math.pow(PRESTIGE_COST_GROWTH, count);
+}
+
+/** Total mínimo na run para o próximo Renascer render pelo menos 1 semente. */
+export function getPrestigeRequirement(prestigeCount: number): number {
+  return Math.max(PRESTIGE_MIN_TOTAL, PRESTIGE_BASE * getPrestigeCostMultiplier(prestigeCount));
+}
+
+/**
+ * Quantas Sementes de Luz o jogador ganharia ao renascer agora.
+ * A partir de 5.000 de essência na run; o custo das sementes dobra a cada Renascer:
+ * `floor(sqrt(total / (500 × 2^prestigeCount)))`. O primeiro Renascer (5.000) rende 3 sementes.
+ */
+export function getPrestigeGain(totalEssence: number, prestigeCount = 0): number {
+  if (!Number.isFinite(totalEssence) || totalEssence < PRESTIGE_MIN_TOTAL) return 0;
+  const cost = PRESTIGE_BASE * getPrestigeCostMultiplier(prestigeCount);
+  if (totalEssence < cost) return 0;
+  return Math.floor(Math.sqrt(totalEssence / cost));
 }
 
 export function canPrestige(state: GameState): boolean {
-  return getPrestigeGain(state.totalEssence) >= 1;
+  return getPrestigeGain(state.totalEssence, state.prestigeCount) >= 1;
 }
 
 export function prestige(state: GameState): GameState {
-  const gain = getPrestigeGain(state.totalEssence);
+  const gain = getPrestigeGain(state.totalEssence, state.prestigeCount);
   if (gain < 1) return state;
   const next: GameState = {
     ...state,

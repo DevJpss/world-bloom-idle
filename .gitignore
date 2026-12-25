@@ -8,3 +8,6 @@ coverage/
 
 # builds compactados para publicação
 *.zip
+
+# eventos de telemetria locais (nunca versionar)
+telemetry/

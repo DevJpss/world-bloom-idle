@@ -90,7 +90,7 @@ export type GameState = {
   buffKind: SpaceEventKind | null;
   buffMult: number;
   buffTime: number;
-  /** moeda de prestígio: cada uma dá +5% de produção permanente */
+  /** moeda de prestígio: cada uma dá +2% de produção permanente; o custo das sementes dobra a cada Renascer */
   lightSeeds: number;
   prestigeCount: number;
   /** pilha do Pulso (cliques rápidos); campo transitório, não vai para o save */

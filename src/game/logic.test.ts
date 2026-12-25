@@ -38,12 +38,16 @@ import {
   getNextMilestone,
   getNextSpaceEventDelay,
   getOfflineCapSeconds,
+  getPrestigeCostMultiplier,
   getPrestigeGain,
+  getPrestigeRequirement,
   getProductionBreakdown,
   getUpgradeUnlockStage,
   isUpgradeUnlocked,
   OFFLINE_CAP_BASE_SECONDS,
   pickSpaceEventKind,
+  PRESTIGE_COST_GROWTH,
+  PRESTIGE_SEED_BONUS,
   SPACE_EVENT_FIRST_DELAY_MS,
   SPACE_EVENT_GAP_MAX_MS,
   SPACE_EVENT_GAP_MIN_MS,
@@ -492,14 +496,36 @@ describe('conquistas', () => {
 });
 
 describe('prestígio (renascer)', () => {
-  it('ganho de sementes = floor(sqrt(total / 500)) a partir de 5.000', () => {
+  it('ganho = floor(sqrt(total / (500 × 2^renascimentos))) a partir de 5.000; o custo dobra a cada Renascer', () => {
     expect(getPrestigeGain(0)).toBe(0);
     expect(getPrestigeGain(1999)).toBe(0);
     expect(getPrestigeGain(4999)).toBe(0);
-    expect(getPrestigeGain(5000)).toBe(3); // sqrt(10) = 3.16
+    expect(getPrestigeGain(5000)).toBe(3); // 1º Renascer: sqrt(10) = 3.16
     expect(getPrestigeGain(20_000)).toBe(6); // sqrt(40) = 6.32
     expect(getPrestigeGain(18_000)).toBe(6); // sqrt(36) = 6
     expect(getPrestigeGain(1_800_000)).toBe(60); // sqrt(3600) = 60
+
+    // o custo das sementes dobra a cada Renascer: o mesmo total rende cada vez menos
+    expect(getPrestigeGain(5000, 1)).toBe(2); // sqrt(5)
+    expect(getPrestigeGain(5000, 2)).toBe(1); // sqrt(2.5)
+    expect(getPrestigeGain(5000, 3)).toBe(1); // sqrt(1.25)
+    expect(getPrestigeGain(5000, 4)).toBe(0); // custo 8.000 > total
+    expect(getPrestigeGain(8000, 4)).toBe(1); // sqrt(1)
+    expect(getPrestigeGain(20_000, 1)).toBe(4); // sqrt(20)
+    expect(getPrestigeGain(20_000, 2)).toBe(3); // sqrt(10)
+    expect(getPrestigeGain(20_000, 3)).toBe(2); // sqrt(5)
+    expect(getPrestigeGain(100_000_000, 0)).toBe(447);
+    expect(getPrestigeGain(100_000_000, 1)).toBe(316);
+
+    expect(PRESTIGE_SEED_BONUS).toBe(0.02);
+    expect(PRESTIGE_COST_GROWTH).toBe(2);
+    expect(getPrestigeCostMultiplier(0)).toBe(1);
+    expect(getPrestigeCostMultiplier(3)).toBe(8);
+    expect(getPrestigeCostMultiplier(-5)).toBe(1);
+    expect(getPrestigeRequirement(0)).toBe(5000);
+    expect(getPrestigeRequirement(3)).toBe(5000); // custo 4.000, vale o mínimo de 5.000
+    expect(getPrestigeRequirement(4)).toBe(8000);
+    expect(getPrestigeRequirement(6)).toBe(32_000);
   });
 
   it('não pode renascer sem essência suficiente (mínimo 5.000)', () => {
@@ -508,6 +534,9 @@ describe('prestígio (renascer)', () => {
       expect(canPrestige(state)).toBe(false);
       expect(prestige(state)).toBe(state);
     }
+    // depois de vários Renasceres o mínimo efetivo sobe (custo dobra a cada ciclo)
+    expect(canPrestige(makeState({ totalEssence: 5000, prestigeCount: 4 }))).toBe(false);
+    expect(canPrestige(makeState({ totalEssence: 8000, prestigeCount: 4 }))).toBe(true);
   });
 
   it('renascer zera a run, mantém conquistas e dá sementes', () => {
@@ -564,11 +593,13 @@ describe('prestígio (renascer)', () => {
     expect(after.achievements.first_touch).toBe(true);
     expect(after.achievements.prestige_first).toBe(true);
     expect(after.essencePerSecond).toBe(0);
-    // +35% (7 sementes) * bônus das conquistas
+    // +14% (7 sementes × 2%) * bônus das conquistas
     expect(getGlobalMultiplier(after)).toBeCloseTo(
-      1.35 * (1 + 0.01 * countUnlockedAchievements(after.achievements)),
+      (1 + PRESTIGE_SEED_BONUS * 7) * (1 + 0.01 * countUnlockedAchievements(after.achievements)),
       6,
     );
+    // já no 2º ciclo o próximo Renascer custa o dobro
+    expect(getPrestigeGain(18_000, after.prestigeCount)).toBe(4);
     expect(after.achievements.prestige_first).toBe(true);
     expect(after.achievements.all_upgrades).toBe(false);
     expect(after.achievements.living_world).toBe(false);
@@ -581,7 +612,7 @@ describe('prestígio (renascer)', () => {
         lightSeeds: 4,
       }),
     );
-    expect(state.essencePerSecond).toBeCloseTo(0.1 * 2 * 1.2, 6);
+    expect(state.essencePerSecond).toBeCloseTo(0.1 * 2 * (1 + PRESTIGE_SEED_BONUS * 4), 6);
   });
 });
 

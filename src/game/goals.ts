@@ -3,9 +3,9 @@ import {
   GENERATORS,
   getGeneratorCost,
   getPrestigeGain,
+  getPrestigeRequirement,
   getWorldStage,
   isUpgradeUnlocked,
-  PRESTIGE_MIN_TOTAL,
   STAGE_NAMES,
   STAGE_THRESHOLDS,
   UPGRADES,
@@ -70,7 +70,7 @@ function stageGoal(level: number, totalEssence: number): NextGoal {
 }
 
 function prestigeGoal(state: GameState): NextGoal {
-  const gain = getPrestigeGain(state.totalEssence);
+  const gain = getPrestigeGain(state.totalEssence, state.prestigeCount);
   if (gain >= 1) {
     return {
       id: 'prestige',
@@ -80,11 +80,13 @@ function prestigeGoal(state: GameState): NextGoal {
       ready: true,
     };
   }
+  // o custo das sementes dobra a cada Renascer; sem sementes ainda, mostra o total exigido neste ciclo
+  const requirement = getPrestigeRequirement(state.prestigeCount);
   return {
     id: 'prestige_locked',
     title: 'Junte essência para poder Renascer',
-    detail: `${formatNumber(Math.min(state.totalEssence, PRESTIGE_MIN_TOTAL))} / ${formatNumber(PRESTIGE_MIN_TOTAL)} de essência gerada nesta run`,
-    progress: clamp01(state.totalEssence / PRESTIGE_MIN_TOTAL),
+    detail: `${formatNumber(Math.min(state.totalEssence, requirement))} / ${formatNumber(requirement)} de essência gerada nesta run`,
+    progress: clamp01(state.totalEssence / requirement),
     ready: false,
   };
 }

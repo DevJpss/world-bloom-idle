@@ -11,9 +11,12 @@ import {
   getClickGain,
   getClickValue,
   getGlobalMultiplier,
+  getPrestigeCostMultiplier,
   getPrestigeGain,
+  getPrestigeRequirement,
   getProductionBreakdown,
   getWorldStage,
+  PRESTIGE_SEED_BONUS,
   UPGRADES,
 } from '../game/logic';
 import type { GameState, GeneratorId } from '../game/types';
@@ -67,7 +70,10 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
   const clickBase = getClickValue(state);
   const clickNow = getClickGain(state);
   const comboMult = getClickComboMultiplier(state);
-  const nextPrestige = getPrestigeGain(state.totalEssence);
+  const nextPrestige = getPrestigeGain(state.totalEssence, state.prestigeCount);
+  const prestigeRequirement = getPrestigeRequirement(state.prestigeCount);
+  const prestigeCostMult = getPrestigeCostMultiplier(state.prestigeCount);
+  const seedPercent = Math.round(PRESTIGE_SEED_BONUS * 100);
   const totalGenerators = GENERATORS.reduce((sum, g) => sum + (state.generators[g.id] ?? 0), 0);
   const ownedGenerators = GENERATORS.filter((g) => (state.generators[g.id] ?? 0) > 0);
 
@@ -131,16 +137,19 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
             <Row label="Total gerado vitalício">{formatNumber(state.lifetimeEssence)}</Row>
             <Row label="Sementes de Luz">
               <span className="stats-gold">
-                {state.lightSeeds} <small>(+{state.lightSeeds * 5}% de produção)</small>
+                {state.lightSeeds} <small>(+{state.lightSeeds * seedPercent}% de produção)</small>
               </span>
             </Row>
             <Row label="Renascer (prestígio)">
               {state.prestigeCount} {state.prestigeCount === 1 ? 'vez' : 'vezes'}
             </Row>
+            <Row label="Custo das sementes neste ciclo" hint="Dobra a cada Renascer">
+              ×{prestigeCostMult >= 1000 ? formatNumber(prestigeCostMult) : prestigeCostMult}
+            </Row>
             <Row label="Próximo Renascer" hint="Ganho de sementes se você renascer agora">
               {nextPrestige > 0
                 ? `+${nextPrestige} ${nextPrestige === 1 ? 'semente' : 'sementes'}`
-                : 'disponível em 5.000 de essência na run'}
+                : `disponível em ${formatNumber(prestigeRequirement)} de essência na run`}
             </Row>
             <Row label="Bônus global permanente">
               <span className="stats-mint">x{formatRate(getGlobalMultiplier(state))}</span>

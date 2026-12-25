@@ -38,6 +38,7 @@ import {
   isGeneratorUnlocked,
   isUpgradeUnlocked,
   pickSpaceEventKind,
+  PRESTIGE_SEED_BONUS,
   prestige,
   SHOOTING_STAR_BONUS_SECONDS,
   SPACE_EVENT_FIRST_DELAY_MS,
@@ -55,6 +56,8 @@ import {
   type OfflineReport,
 } from './game/save';
 import { formatOfflineCap, getNextGoal } from './game/goals';
+import { buildTelemetrySnapshot } from './game/telemetry';
+import { initTelemetry, isTelemetryEnabled, setTelemetryEnabled, track } from './telemetry';
 import type {
   AchievementId,
   FloatingText,
@@ -227,6 +230,13 @@ function App() {
   );
   // bloqueado: não salva por cima de um save de versão mais nova (até um reset explícito)
   const [saveBlocked, setSaveBlocked] = useState(boot.blockedByNewerVersion);
+  const [shareStats, setShareStats] = useState(() => isTelemetryEnabled());
+  // estado inicial para a telemetria (o provedor ao vivo lê stateRef/goalRef)
+  const [bootTelemetry] = useState(() => ({
+    goal: getNextGoal(boot.state),
+    newPlayer:
+      !boot.state.hasClicked && boot.state.totalClicks === 0 && boot.state.playTimeSeconds === 0,
+  }));
   const [floaters, setFloaters] = useState<FloatingText[]>([]);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [shopTab, setShopTab] = useState<ShopTab>('generators');
@@ -265,10 +275,34 @@ function App() {
   const eventIdRef = useRef(0);
   const eventFlashId = useRef(0);
   const eventFlashTimer = useRef<number | null>(null);
+  const goalRef = useRef({ id: bootTelemetry.goal.id, ready: bootTelemetry.goal.ready });
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  // Telemetria anônima de jogo: log local + envio em lote (desligável nas Configurações)
+  useEffect(() => {
+    initTelemetry({
+      getSnapshot: () => ({
+        ...buildTelemetrySnapshot(stateRef.current),
+        goal: goalRef.current.id,
+        goalReady: goalRef.current.ready,
+      }),
+      newPlayer: bootTelemetry.newPlayer,
+      offline: boot.offline
+        ? {
+            seconds: Math.round(boot.offline.seconds),
+            gained: Math.round(boot.offline.gained),
+            capped: boot.offline.capped,
+            capSeconds: boot.offline.capSeconds,
+          }
+        : null,
+      recovered: boot.recovered,
+      blockedByNewerVersion: boot.blockedByNewerVersion,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Loop de produção automática.
   // O delta aceita até o teto offline (8h): quando a aba fica escondida o rAF para,
@@ -414,6 +448,7 @@ function App() {
     if (unlocked.length === 0) return;
 
     const entries = unlocked.map((a) => ({ id: a.id, key: achToastKey.current++ }));
+    for (const a of unlocked) track('achievement', { id: a.id });
     setAchToasts((list) => [...list, ...entries]);
     playSfx('achievement');
     const keys = new Set(entries.map((e) => e.key));
@@ -473,8 +508,25 @@ function App() {
     if (next === prev) return;
     stateRef.current = next;
     setState(next);
+    const boughtCount = (next.generators[id] ?? 0) - (prev.generators[id] ?? 0);
+    track('buy_generator', {
+      id,
+      count: boughtCount,
+      cost: Math.round(prev.essence - next.essence),
+      owned: next.generators[id] ?? 0,
+      buyMode,
+      totalEssence: Math.round(next.totalEssence),
+      eps: Math.round(next.essencePerSecond * 100) / 100,
+    });
     const before = getMilestoneMultiplier(prev.generators[id] ?? 0);
     const after = getMilestoneMultiplier(next.generators[id] ?? 0);
+    if (after > before) {
+      track('generator_milestone', {
+        id,
+        owned: next.generators[id] ?? 0,
+        multiplier: after,
+      });
+    }
     playSfx(after > before ? 'milestone' : 'buy');
   };
 
@@ -484,6 +536,12 @@ function App() {
     if (next === prev) return;
     stateRef.current = next;
     setState(next);
+    track('buy_upgrade', {
+      id,
+      cost: Math.round(prev.essence - next.essence),
+      totalEssence: Math.round(next.totalEssence),
+      eps: Math.round(next.essencePerSecond * 100) / 100,
+    });
     playSfx('upgrade');
   };
 
@@ -493,6 +551,14 @@ function App() {
     if (next === prev) return;
     stateRef.current = next;
     setState(next);
+    track('prestige', {
+      gain: next.lightSeeds - prev.lightSeeds,
+      seeds: next.lightSeeds,
+      count: next.prestigeCount,
+      totalBefore: Math.round(prev.totalEssence),
+      runTimeSeconds: Math.round(prev.runTimeSeconds),
+      playTimeSeconds: Math.round(prev.playTimeSeconds),
+    });
     setPrestigeOpen(false);
     setFloaters([]);
     setBursts([]);
@@ -513,6 +579,12 @@ function App() {
 
   const handleReset = () => {
     if (!window.confirm('Apagar todo o progresso e recomeçar o mundo do zero?')) return;
+    const prev = stateRef.current;
+    track('save_reset', {
+      totalBefore: Math.round(prev.totalEssence),
+      prestigeCount: prev.prestigeCount,
+      lightSeeds: prev.lightSeeds,
+    });
     clearSave();
     setSaveBlocked(false);
     setSaveNotice(null);
@@ -542,6 +614,11 @@ function App() {
     const next = applySpaceEvent(prev, kind);
     stateRef.current = next;
     setState(next);
+    track('space_event', {
+      kind,
+      totalEssence: Math.round(next.totalEssence),
+      eventsSeen: next.eventsSeen,
+    });
     if (kind === 'shooting') {
       const bonus = prev.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS;
       if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
@@ -592,12 +669,18 @@ function App() {
     if (prev != null && stage.level > prev) {
       setStageUp({ level: stage.level, key: Date.now() });
       prevStageRef.current = stage.level;
+      track('stage_up', {
+        level: stage.level,
+        name: stage.name,
+        totalEssence: Math.round(stateRef.current.totalEssence),
+        playTimeSeconds: Math.round(stateRef.current.playTimeSeconds),
+      });
       playSfx('stage');
       const timer = window.setTimeout(() => setStageUp(null), 2400);
       return () => window.clearTimeout(timer);
     }
     prevStageRef.current = stage.level;
-  }, [stage.level]);
+  }, [stage.level, stage.name]);
 
   const reactionClass = spaceEvent
     ? spaceEvent.type === 'eclipse'
@@ -616,8 +699,25 @@ function App() {
   const nextGoal = getNextGoal(state);
   const offlineCapLabel = formatOfflineCap(getOfflineCapSeconds(state.upgrades));
   const unlockedAchievements = countUnlockedAchievements(state.achievements);
-  const prestigeGain = getPrestigeGain(state.totalEssence);
+  const prestigeGain = getPrestigeGain(state.totalEssence, state.prestigeCount);
   const canPrestigeNow = canPrestige(state);
+
+  // Objetivo mudou (compra, estágio, Renascer...): registra a transição para o funil de telemetria
+  useEffect(() => {
+    const previous = goalRef.current;
+    const current = { id: nextGoal.id, ready: nextGoal.ready };
+    goalRef.current = current;
+    if (previous.id !== current.id) {
+      track('goal_change', {
+        from: previous.id,
+        fromReady: previous.ready,
+        to: current.id,
+        toReady: current.ready,
+        totalEssence: Math.round(stateRef.current.totalEssence),
+        playTimeSeconds: Math.round(stateRef.current.playTimeSeconds),
+      });
+    }
+  }, [nextGoal.id, nextGoal.ready]);
 
   // tudo que aparece no planeta vem do que o jogador já conquistou
   const ownedRain = state.generators.rain ?? 0;
@@ -673,6 +773,12 @@ function App() {
             onToggleAbbreviate={() => setAbbreviate((v) => !v)}
             muted={muted}
             onToggleMuted={() => setMuted((m) => !m)}
+            shareStats={shareStats}
+            onToggleShareStats={() => {
+              const next = !shareStats;
+              setShareStats(next);
+              setTelemetryEnabled(next);
+            }}
           />
           <button
             type="button"
@@ -686,7 +792,7 @@ function App() {
           {state.lightSeeds > 0 && (
             <span
               className="hud-chip seeds-chip"
-              title={`Cada semente dá +5% de produção (total +${state.lightSeeds * 5}%)`}
+              title={`Cada semente dá +${Math.round(PRESTIGE_SEED_BONUS * 100)}% de produção (total +${Math.round(state.lightSeeds * PRESTIGE_SEED_BONUS * 100)}%)`}
             >
               <Icon name="seed" size={16} /> {state.lightSeeds}
             </span>
@@ -1248,6 +1354,7 @@ function App() {
         <PrestigeModal
           gain={prestigeGain}
           currentSeeds={state.lightSeeds}
+          prestigeCount={state.prestigeCount}
           onConfirm={handlePrestige}
           onClose={() => setPrestigeOpen(false)}
         />

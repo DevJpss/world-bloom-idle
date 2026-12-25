@@ -1,15 +1,26 @@
 import { useEffect } from 'react';
+import {
+  formatNumber,
+  getPrestigeCostMultiplier,
+  getPrestigeRequirement,
+  PRESTIGE_SEED_BONUS,
+} from '../game/logic';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
 
 type PrestigeModalProps = {
   gain: number;
   currentSeeds: number;
+  prestigeCount: number;
   onConfirm: () => void;
   onClose: () => void;
 };
 
-export function PrestigeModal({ gain, currentSeeds, onConfirm, onClose }: PrestigeModalProps) {
+function formatRequirement(value: number): string {
+  return value >= 1_000_000 ? formatNumber(value) : Math.round(value).toLocaleString('pt-BR');
+}
+
+export function PrestigeModal({ gain, currentSeeds, prestigeCount, onConfirm, onClose }: PrestigeModalProps) {
   // foco começa em “Agora não” (ação segura) e fica preso no modal até fechar
   const dialogRef = useModalFocus<HTMLDivElement>();
 
@@ -22,8 +33,12 @@ export function PrestigeModal({ gain, currentSeeds, onConfirm, onClose }: Presti
   }, [onClose]);
 
   const newTotal = currentSeeds + gain;
-  const bonusNow = Math.round(newTotal * 5);
-  const bonusBefore = Math.round(currentSeeds * 5);
+  const seedPercent = Math.round(PRESTIGE_SEED_BONUS * 100);
+  const bonusNow = Math.round(newTotal * seedPercent);
+  const bonusBefore = Math.round(currentSeeds * seedPercent);
+  const cycle = prestigeCount + 1;
+  const costMultiplier = getPrestigeCostMultiplier(prestigeCount);
+  const requirement = getPrestigeRequirement(prestigeCount);
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
@@ -43,8 +58,8 @@ export function PrestigeModal({ gain, currentSeeds, onConfirm, onClose }: Presti
         <p className="prestige-text">
           O mundo recomeça do zero — essência, geradores, upgrades, era e Pulso — mas suas{' '}
           <strong>conquistas</strong> ficam e você ganha <strong>Sementes de Luz</strong> para sempre.
-          Disponível a partir de <strong>5.000</strong> de essência na run; quanto maior o total,
-          mais sementes você leva.
+          Disponível a partir de <strong>{formatRequirement(requirement)}</strong> de essência na run;
+          quanto maior o total, mais sementes você leva.
         </p>
         <div className="prestige-gain">
           <Icon name="seed" size={22} />
@@ -53,8 +68,12 @@ export function PrestigeModal({ gain, currentSeeds, onConfirm, onClose }: Presti
           </span>
         </div>
         <p className="prestige-detail">
-          Cada semente dá <strong>+5% de produção</strong>: seu bônus vai de +{bonusBefore}% para +
+          Cada semente dá <strong>+{seedPercent}% de produção</strong>: seu bônus vai de +{bonusBefore}% para +
           {bonusNow}% ({newTotal} {newTotal === 1 ? 'semente' : 'sementes'}).
+        </p>
+        <p className="prestige-note">
+          {cycle}º Renascer: o custo das sementes está <strong>×{formatNumber(costMultiplier)}</strong> e
+          dobra a cada Renascer.
         </p>
         <div className="prestige-actions">
           <button type="button" className="btn-ghost" onClick={onClose} data-autofocus>
