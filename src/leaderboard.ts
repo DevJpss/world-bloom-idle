@@ -6,6 +6,7 @@ import {
   type RankedLeaderboardEntry,
 } from './game/leaderboard';
 import { createPlayerId } from './game/telemetry';
+import { GAME_RESET_EPOCH } from './game/epoch';
 
 // Cliente do ranking (browser): identidade local, nome escolhido pelo jogador, nome preferido,
 // estado recolhido do painel e chamadas para /api/leaderboard (coletor do vite.config.ts).
@@ -162,7 +163,8 @@ export async function submitLeaderboardScore(
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(submission),
+      // a geração global vai junto: o servidor recusa POSTs de clientes/saves antigos (reset de todo mundo)
+      body: JSON.stringify({ ...submission, epoch: GAME_RESET_EPOCH }),
       cache: 'no-store',
     });
     let data: unknown = null;

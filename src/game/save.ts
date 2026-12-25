@@ -2,14 +2,16 @@ import {
   ACHIEVEMENT_IDS,
   applyAchievements,
   clampGameNumber,
+  emptySeedUpgrades,
   getOfflineCapSeconds,
   INITIAL_STATE,
   MAX_GAME_NUMBER,
   OFFLINE_CAP_BASE_SECONDS,
   recalcDerived,
+  SEED_UPGRADES,
   TRAILS,
 } from './logic';
-import type { AchievementId, GameState, GeneratorId, TrailId, UpgradeId } from './types';
+import type { AchievementId, GameState, GeneratorId, SeedUpgradeId, TrailId, UpgradeId } from './types';
 
 export const SAVE_KEY = 'world-bloom-idle:save:v1';
 // Cópia do último save principal válido: se o principal corromper, o jogo recupera daqui.
@@ -32,6 +34,8 @@ type PersistentState = Pick<
   | 'runTimeSeconds'
   | 'eventsSeen'
   | 'lightSeeds'
+  | 'totalLightSeeds'
+  | 'seedUpgrades'
   | 'prestigeCount'
   | 'generators'
   | 'upgrades'
@@ -100,6 +104,17 @@ function sanitizeUpgrades(raw: unknown): GameState['upgrades'] {
   return result;
 }
 
+/** Relíquias permanentes (Sementes de Luz): saves antigos ganham zeros; níveis presos ao máximo. */
+function sanitizeSeedUpgrades(raw: unknown): GameState['seedUpgrades'] {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const result = { ...emptySeedUpgrades() };
+  for (const def of SEED_UPGRADES) {
+    const id = def.id as SeedUpgradeId;
+    result[id] = Math.min(def.maxLevel, Math.floor(toNonNegativeNumber(source[id], 0)));
+  }
+  return result;
+}
+
 function sanitizeTrails(raw: unknown): GameState['trails'] {
   const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const result = { ...INITIAL_STATE.trails };
@@ -139,6 +154,12 @@ function parseState(raw: unknown): GameState | null {
     runTimeSeconds: toNonNegativeNumber(saved.runTimeSeconds),
     eventsSeen: Math.floor(toNonNegativeNumber(saved.eventsSeen)),
     lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
+    // bônus passivo: total histórico de sementes nunca fica abaixo do saldo; save antigo = saldo
+    totalLightSeeds: Math.max(
+      Math.floor(toNonNegativeNumber(saved.lightSeeds)),
+      Math.floor(toNonNegativeNumber(saved.totalLightSeeds, Math.floor(toNonNegativeNumber(saved.lightSeeds)))),
+    ),
+    seedUpgrades: sanitizeSeedUpgrades(saved.seedUpgrades),
     prestigeCount: Math.floor(toNonNegativeNumber(saved.prestigeCount)),
     generators: sanitizeGenerators(saved.generators),
     upgrades: sanitizeUpgrades(saved.upgrades),
@@ -243,7 +264,7 @@ export function loadGame(now: number = Date.now()): LoadResult {
     const savedAt = loaded.data.savedAt;
     if (savedAt > 0 && state.essencePerSecond > 0) {
       const elapsedSeconds = Math.max(0, (now - savedAt) / 1000);
-      const capSeconds = getOfflineCapSeconds(state.upgrades);
+      const capSeconds = getOfflineCapSeconds(state.upgrades, state.trails, state.seedUpgrades);
       const effectiveSeconds = Math.min(elapsedSeconds, capSeconds);
       const gained = clampGameNumber(state.essencePerSecond * effectiveSeconds * OFFLINE_EFFICIENCY);
       if (elapsedSeconds >= MIN_OFFLINE_SECONDS && gained > 0) {
@@ -286,6 +307,8 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
         runTimeSeconds: state.runTimeSeconds,
         eventsSeen: state.eventsSeen,
         lightSeeds: state.lightSeeds,
+        totalLightSeeds: state.totalLightSeeds,
+        seedUpgrades: state.seedUpgrades,
         prestigeCount: state.prestigeCount,
         generators: state.generators,
         upgrades: state.upgrades,

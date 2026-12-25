@@ -115,7 +115,7 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
         era: 7,
         gens: ['forge', 'dyson', 'singularity'],
         trails: ['gen_forge', 'gen_dyson', 'gen_singularity'],
-        ups: ['village_spires', 'bellows', 'swarm', 'awakening', 'horizon', 'steward_wind', 'steward_hands', 'steward_harmony'],
+        ups: ['village_spires', 'bellows', 'swarm', 'awakening', 'horizon', 'steward_wind', 'steward_hands', 'steward_harmony', 'steward_overclock', 'steward_ascendant'],
       },
     ];
     let seen = emptyNoveltySeen();

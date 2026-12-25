@@ -7,6 +7,8 @@ import type {
   GameState,
   GeneratorDef,
   GeneratorId,
+  SeedUpgradeDef,
+  SeedUpgradeId,
   SpaceEventKind,
   TrailDef,
   TrailId,
@@ -669,7 +671,167 @@ export const UPGRADES: UpgradeDef[] = [
     multiplier: 1,
     minStage: 7,
   },
+  {
+    id: 'steward_overclock',
+    name: 'Mordomo Infatigável',
+    description: 'Cada ciclo do Toque automático ganha +1 toque (dois toques por ciclo, além dos Mordomos extras).',
+    cost: 8_000_000_000_000_000_000_000_000_000,
+    target: 'autoClickExtra',
+    multiplier: 1,
+    minStage: 7,
+  },
+  {
+    id: 'steward_ascendant',
+    name: 'Mordomo Ascendente',
+    description: 'Cada toque automático do Mordomo rende o dobro de essência.',
+    cost: 30_000_000_000_000_000_000_000_000_000,
+    target: 'autoClickPower',
+    multiplier: 2,
+    minStage: 7,
+  },
 ];
+
+// ---- Relíquias de Luz: melhorias permanentes compradas com Sementes de Luz ----
+// A moeda é o SALDO (`lightSeeds`); o bônus passivo de +2% por semente usa o TOTAL já ganho
+// (`totalLightSeeds`), então gastar sementes nunca reduz a produção. Nada aqui zera no Renascer.
+
+export const SEED_UPGRADES: SeedUpgradeDef[] = [
+  {
+    id: 'steward_extra',
+    name: 'Mordomo Extra',
+    description: 'Contrata mais um Mordomo para o Toque automático: +1 toque por ciclo (além do primeiro).',
+    maxLevel: 5,
+    costs: [150, 450, 1_200, 3_000, 7_500],
+    effectPerLevel: 1,
+  },
+  {
+    id: 'titan_touch',
+    name: 'Toque do Titã',
+    description: '+50% no valor de cada toque no mundo (clique manual e Toque automático) por nível.',
+    maxLevel: 5,
+    costs: [100, 300, 800, 2_000, 5_000],
+    effectPerLevel: 0.5,
+  },
+  {
+    id: 'eternal_root',
+    name: 'Raiz Eterna',
+    description: '+10% de produção global por nível. Vale para todos os geradores, para sempre.',
+    maxLevel: 5,
+    costs: [200, 600, 1_600, 4_000, 10_000],
+    effectPerLevel: 0.1,
+  },
+  {
+    id: 'light_harvest',
+    name: 'Colheita de Luz',
+    description: 'Cada Renascer rende +10% de Sementes de Luz por nível (e reduz o total exigido para a 1ª semente).',
+    maxLevel: 5,
+    costs: [250, 750, 2_000, 5_000, 12_000],
+    effectPerLevel: 0.1,
+  },
+  {
+    id: 'deep_dream',
+    name: 'Sonho Profundo',
+    description: 'O mundo produz por mais tempo com a aba fechada: +4h no limite offline por nível.',
+    maxLevel: 3,
+    costs: [300, 1_000, 3_000],
+    effectPerLevel: 4,
+  },
+];
+
+export function emptySeedUpgrades(): Record<SeedUpgradeId, number> {
+  return { steward_extra: 0, titan_touch: 0, eternal_root: 0, light_harvest: 0, deep_dream: 0 };
+}
+
+export function getSeedUpgradeDef(id: SeedUpgradeId): SeedUpgradeDef | undefined {
+  return SEED_UPGRADES.find((def) => def.id === id);
+}
+
+/** Nível de uma relíquia (tolerante a saves antigos/parciais), limitado ao máximo. */
+export function getSeedUpgradeLevel(
+  seedUpgrades: Partial<Record<SeedUpgradeId, number>> | undefined | null,
+  id: SeedUpgradeId,
+): number {
+  const def = getSeedUpgradeDef(id);
+  if (!def) return 0;
+  const raw = seedUpgrades && typeof seedUpgrades === 'object' ? seedUpgrades[id] : 0;
+  const n = typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : 0;
+  return Math.max(0, Math.min(def.maxLevel, n));
+}
+
+/** Efeito numérico atual de uma relíquia: nível × effectPerLevel (0 se não comprada). */
+export function getSeedUpgradeBonus(
+  seedUpgrades: Partial<Record<SeedUpgradeId, number>> | undefined | null,
+  id: SeedUpgradeId,
+): number {
+  const def = getSeedUpgradeDef(id);
+  if (!def) return 0;
+  return getSeedUpgradeLevel(seedUpgrades, id) * def.effectPerLevel;
+}
+
+/** Custo (em Sementes de Luz) do próximo nível; null se já está no máximo. */
+export function getSeedUpgradeCost(def: SeedUpgradeDef, level: number): number | null {
+  const lv = Math.max(0, Math.min(def.maxLevel, Math.floor(Number.isFinite(level) ? level : 0)));
+  if (lv >= def.maxLevel) return null;
+  return def.costs[lv] ?? def.costs[def.costs.length - 1] ?? null;
+}
+
+/** Total de Sementes de Luz já ganhas (base do bônus passivo); nunca menor que o saldo. */
+export function getLifetimeSeeds(
+  state: Pick<GameState, 'lightSeeds'> & { totalLightSeeds?: number },
+): number {
+  const total = typeof state.totalLightSeeds === 'number' && Number.isFinite(state.totalLightSeeds) ? state.totalLightSeeds : 0;
+  const balance = typeof state.lightSeeds === 'number' && Number.isFinite(state.lightSeeds) ? state.lightSeeds : 0;
+  return Math.max(balance, total);
+}
+
+export function canBuySeedUpgrade(
+  state: Pick<GameState, 'lightSeeds' | 'seedUpgrades'>,
+  def: SeedUpgradeDef,
+): boolean {
+  const level = getSeedUpgradeLevel(state.seedUpgrades, def.id);
+  const cost = getSeedUpgradeCost(def, level);
+  return cost != null && state.lightSeeds >= cost;
+}
+
+/** Compra um nível de uma relíquia: gasta o saldo de sementes e preserva o total (bônus passivo). */
+export function buySeedUpgrade(state: GameState, id: SeedUpgradeId): GameState {
+  const def = getSeedUpgradeDef(id);
+  if (!def) return state;
+  const level = getSeedUpgradeLevel(state.seedUpgrades, def.id);
+  const cost = getSeedUpgradeCost(def, level);
+  if (cost == null || state.lightSeeds < cost) return state;
+  const next: GameState = {
+    ...state,
+    lightSeeds: clampGameNumber(state.lightSeeds - cost),
+    seedUpgrades: { ...emptySeedUpgrades(), ...state.seedUpgrades, [def.id]: level + 1 },
+  };
+  return applyAchievements(recalcDerived(next));
+}
+
+function formatSeedHours(hours: number): string {
+  const rounded = Math.round(hours * 10) / 10;
+  return `${String(rounded).replace('.', ',')}h`;
+}
+
+/** Texto curto do efeito de uma relíquia no nível indicado (para a Loja das Sementes). */
+export function formatSeedUpgradeEffect(def: SeedUpgradeDef, level: number): string {
+  const lv = Math.max(0, Math.min(def.maxLevel, Math.floor(Number.isFinite(level) ? level : 0)));
+  switch (def.id) {
+    case 'steward_extra':
+      return `${1 + lv} ${lv === 0 ? 'toque por ciclo' : 'toques por ciclo'}`;
+    case 'titan_touch':
+      return `+${Math.round(lv * def.effectPerLevel * 100)}% no valor do clique`;
+    case 'eternal_root':
+      return `+${Math.round(lv * def.effectPerLevel * 100)}% de produção global`;
+    case 'light_harvest':
+      return `+${Math.round(lv * def.effectPerLevel * 100)}% de Sementes de Luz ao Renascer`;
+    case 'deep_dream': {
+      const hours = lv * def.effectPerLevel;
+      const base = OFFLINE_CAP_BASE_SECONDS / 3600;
+      return `+${formatSeedHours(hours)} no limite offline (total ${formatSeedHours(base + hours)})`;
+    }
+  }
+}
 
 // ---- Trilhas de aprimoramento (upgrades repetíveis com vários níveis) ----
 // Cada nível é um upgrade do catálogo. O primeiro nível usa `baseCost`; o custo do
@@ -1154,14 +1316,14 @@ const CORE_ACHIEVEMENTS: Omit<AchievementDef, 'group'>[] = [
   {
     id: 'light_50',
     name: 'Colheita de Luz',
-    description: 'Tenha 50 Sementes de Luz.',
-    check: (s) => s.lightSeeds >= 50,
+    description: 'Ganhe 50 Sementes de Luz no total (contando as já gastas).',
+    check: (s) => getLifetimeSeeds(s) >= 50,
   },
   {
     id: 'light_250',
     name: 'Jardim de Estrelas',
-    description: 'Tenha 250 Sementes de Luz.',
-    check: (s) => s.lightSeeds >= 250,
+    description: 'Ganhe 250 Sementes de Luz no total (contando as já gastas).',
+    check: (s) => getLifetimeSeeds(s) >= 250,
   },
   {
     id: 'prestige_5',
@@ -1382,9 +1544,9 @@ function generatedAchievements(): AchievementDef[] {
     list.push({
       id: `seeds_${target}`,
       name: `Colheita de Luz ${ROMAN[i]}`,
-      description: `Tenha ${target.toLocaleString('pt-BR')} Sementes de Luz.`,
+      description: `Ganhe ${target.toLocaleString('pt-BR')} Sementes de Luz no total.`,
       group: 'seeds',
-      check: (s) => s.lightSeeds >= target,
+      check: (s) => getLifetimeSeeds(s) >= target,
     });
   });
 
@@ -1601,6 +1763,8 @@ export const INITIAL_STATE: GameState = {
   buffMult: 1,
   buffTime: 0,
   lightSeeds: 0,
+  totalLightSeeds: 0,
+  seedUpgrades: emptySeedUpgrades(),
   prestigeCount: 0,
   clickCombo: 0,
   clickComboTime: 0,
@@ -1667,6 +1831,8 @@ export const INITIAL_STATE: GameState = {
     steward_wind: false,
     steward_hands: false,
     steward_harmony: false,
+    steward_overclock: false,
+    steward_ascendant: false,
   },
   trails: emptyTrails(),
   achievements: emptyAchievements(),
@@ -1744,9 +1910,15 @@ export function getGeneratorCost(def: GeneratorDef, owned: number): number {
   return Math.ceil(def.baseCost * Math.pow(def.costMultiplier, owned));
 }
 
-/** Valor base de um clique: 1 + 8% da produção/s × upgrades de clique × trilha de clique (Toque Radiante). */
+/**
+ * Valor base de um clique: 1 + 8% da produção/s × upgrades de clique × trilha de clique
+ * (Toque Radiante) × relíquia "Toque do Titã" (+50% por nível, permanente).
+ */
 export function getClickValue(
-  state: Pick<GameState, 'upgrades' | 'essencePerSecond'> & { trails?: Partial<Record<TrailId, number>> },
+  state: Pick<GameState, 'upgrades' | 'essencePerSecond'> & {
+    trails?: Partial<Record<TrailId, number>>;
+    seedUpgrades?: Partial<Record<SeedUpgradeId, number>>;
+  },
 ): number {
   let value = 1 + CLICK_EPS_SHARE * Math.max(0, state.essencePerSecond);
   for (const def of UPGRADES) {
@@ -1754,6 +1926,7 @@ export function getClickValue(
   }
   const trail = getTrailDef('click');
   if (trail) value *= Math.pow(trail.multiplier, getTrailLevel(state.trails, 'click'));
+  value *= 1 + getSeedUpgradeBonus(state.seedUpgrades, 'titan_touch');
   return value;
 }
 
@@ -1786,12 +1959,16 @@ export function getClickComboMax(
   return Math.max(1, Math.round(base)) + getTrailLevel(trails, 'comboMax');
 }
 
-/** Limite de ganho offline em segundos: 8h base, x3 com o Cálice da Lua, x2 por nível do Cálice Eterno. */
+/**
+ * Limite de ganho offline em segundos: 8h base, x3 com o Cálice da Lua, x2 por nível do
+ * Cálice Eterno e +4h por nível da relíquia "Sonho Profundo" (permanente).
+ */
 export const OFFLINE_CAP_BASE_SECONDS = 8 * 60 * 60;
 
 export function getOfflineCapSeconds(
   upgrades: GameState['upgrades'],
   trails?: Partial<Record<TrailId, number>>,
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
 ): number {
   let cap = OFFLINE_CAP_BASE_SECONDS;
   for (const def of UPGRADES) {
@@ -1799,7 +1976,7 @@ export function getOfflineCapSeconds(
   }
   const trail = getTrailDef('offlineCap');
   if (trail) cap *= Math.pow(trail.multiplier, getTrailLevel(trails, 'offlineCap'));
-  return cap;
+  return cap + getSeedUpgradeBonus(seedUpgrades, 'deep_dream') * 3600;
 }
 
 /** Duração dos eventos cósmicos: "Olhos no Céu" x1,5 e trilha "Olho que Tudo Vê" x1,2 por nível. */
@@ -1855,11 +2032,20 @@ export function countUnlockedAchievements(achievements: Record<AchievementId, bo
   return count;
 }
 
-/** Multiplicador global: bônus das conquistas (+1% cada) × sementes de luz (+2% cada). */
-export function getGlobalMultiplier(state: Pick<GameState, 'achievements' | 'lightSeeds'>): number {
+/**
+ * Multiplicador global: conquistas (+1% cada) × Sementes de Luz (+2% por semente GANHA, mesmo
+ * as já gastas na Loja das Sementes — vale o total histórico) × relíquia "Raiz Eterna" (+10% por nível).
+ */
+export function getGlobalMultiplier(
+  state: Pick<GameState, 'achievements' | 'lightSeeds'> & {
+    totalLightSeeds?: number;
+    seedUpgrades?: Partial<Record<SeedUpgradeId, number>>;
+  },
+): number {
   const ach = 1 + ACHIEVEMENT_BONUS * countUnlockedAchievements(state.achievements);
-  const seeds = 1 + PRESTIGE_SEED_BONUS * state.lightSeeds;
-  return ach * seeds;
+  const seeds = 1 + PRESTIGE_SEED_BONUS * getLifetimeSeeds(state);
+  const root = 1 + getSeedUpgradeBonus(state.seedUpgrades, 'eternal_root');
+  return ach * seeds * root;
 }
 
 /**
@@ -1930,6 +2116,8 @@ export function getTotalEssencePerSecond(
     | 'totalEssence'
     | 'achievements'
     | 'lightSeeds'
+    | 'totalLightSeeds'
+    | 'seedUpgrades'
     | 'buffKind'
     | 'buffMult'
     | 'buffTime'
@@ -2015,6 +2203,7 @@ export function recalcDerived(state: GameState): GameState {
     essencePerClick: getClickValue({
       upgrades: state.upgrades,
       trails: state.trails,
+      seedUpgrades: state.seedUpgrades,
       essencePerSecond,
     }),
   };
@@ -2126,6 +2315,7 @@ function resolveContracts(state: GameState): GameState {
       ...current,
       contractsDone: Math.max(0, Math.floor(current.contractsDone)) + 1,
       lightSeeds: clampGameNumber(current.lightSeeds + contract.rewardSeeds),
+      totalLightSeeds: clampGameNumber(getLifetimeSeeds(current) + contract.rewardSeeds),
       essence: clampGameNumber(current.essence + burst),
       totalEssence: clampGameNumber(current.totalEssence + burst),
       lifetimeEssence: clampGameNumber(current.lifetimeEssence + burst),
@@ -2175,40 +2365,51 @@ export function isAutoClickUnlocked(stageLevel: number): boolean {
 }
 
 export type AutoClickStats = {
-  /** Intervalo entre toques automáticos (ms): cai com "Mordomo Ágil". */
+  /** Intervalo entre ciclos do Toque automático (ms): cai com "Mordomo Ágil". */
   intervalMs: number;
-  /** Multiplicador de essência por toque: sobe com "Mãos Cósmicas". */
+  /** Multiplicador de essência por toque: sobe com "Mãos Cósmicas" e "Mordomo Ascendente". */
   power: number;
-  /** true com "Harmonia do Mordomo": o toque vira clique com Pulso (soma pilha e usa o multiplicador). */
+  /** true com "Harmonia do Mordomo": cada toque vira clique com Pulso (soma pilha e usa o multiplicador). */
   pulso: boolean;
+  /** Toques por ciclo: 1 (Mordomo base) + Mordomos Extras (relíquia permanente) + "Mordomo Infatigável". */
+  toques: number;
 };
 
-/** Efeitos dos upgrades do Toque automático do Mordomo (velocidade, força e Pulso). */
-export function getAutoClickStats(upgrades: GameState['upgrades']): AutoClickStats {
+/**
+ * Efeitos do Toque automático do Mordomo: velocidade, força, Pulso, número de toques por ciclo
+ * (upgrades do Mordomo + relíquia "Mordomo Extra", comprada com Sementes de Luz).
+ */
+export function getAutoClickStats(
+  upgrades: GameState['upgrades'],
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
+): AutoClickStats {
   let intervalMs = AUTO_CLICK_INTERVAL_MS;
   let power = 1;
   let pulso = false;
+  let toques = 1 + getSeedUpgradeLevel(seedUpgrades, 'steward_extra');
   for (const def of UPGRADES) {
     if (!upgrades[def.id]) continue;
     if (def.target === 'autoClickRate') intervalMs /= def.multiplier;
     else if (def.target === 'autoClickPower') power *= def.multiplier;
     else if (def.target === 'autoClickPulso') pulso = true;
+    else if (def.target === 'autoClickExtra') toques += Math.max(0, Math.round(def.multiplier));
   }
   return {
     intervalMs: Math.max(AUTO_CLICK_MIN_INTERVAL_MS, Math.round(intervalMs)),
     power,
     pulso,
+    toques: Math.max(1, toques),
   };
 }
 
 /**
- * Ganho nominal do próximo Toque automático do Mordomo (o valor que aparece no "+X" e que é
- * somado à essência em `generateAutoEssence`). Não depende do total atual: em estados com
- * essência muito maior que o clique, `depois.essence - antes.essence` pode arredondar para 0
- * no float, mas o valor nominal continua sendo o ganho real do toque.
+ * Ganho nominal do próximo Toque automático do Mordomo (um toque; o ciclo soma `toques` deles).
+ * O valor que aparece no "+X" e que é somado à essência em `generateAutoEssence`. Não depende do
+ * total atual: em estados com essência muito maior que o clique, `depois.essence - antes.essence`
+ * pode arredondar para 0 no float, mas o valor nominal continua sendo o ganho real do toque.
  */
 export function getAutoClickGain(state: GameState): number {
-  const stats = getAutoClickStats(state.upgrades);
+  const stats = getAutoClickStats(state.upgrades, state.seedUpgrades);
   const base = getClickValue(state) * stats.power;
   if (!stats.pulso) return clampGameNumber(base);
   const maxStacks = getClickComboMax(state.upgrades, state.trails);
@@ -2217,14 +2418,14 @@ export function getAutoClickGain(state: GameState): number {
 }
 
 /**
- * Toque automático do Mordomo Estelar. Sem a "Harmonia do Mordomo" é um clique "seco":
- * valor base do clique × força ("Mãos Cósmicas" / `power`), sem Pulso e sem acumular pilhas.
- * Com a Harmonia ele vira um clique com Pulso igual ao manual: soma pilha (até o teto de
- * getClickComboMax), multiplica pelo Pulso atual e renova a janela do Pulso. Em ambos os
- * casos conta como clique normal nas estatísticas e nunca passa do teto de número do jogo.
+ * Um toque automático do Mordomo Estelar. Sem a "Harmonia do Mordomo" é um clique "seco":
+ * valor base do clique × força ("Mãos Cósmicas"/"Mordomo Ascendente" / `power`), sem Pulso e sem
+ * acumular pilhas. Com a Harmonia ele vira um clique com Pulso igual ao manual: soma pilha (até
+ * o teto de getClickComboMax), multiplica pelo Pulso atual e renova a janela do Pulso. Em ambos
+ * os casos conta como clique normal nas estatísticas e nunca passa do teto de número do jogo.
  */
 export function generateAutoEssence(state: GameState): GameState {
-  const stats = getAutoClickStats(state.upgrades);
+  const stats = getAutoClickStats(state.upgrades, state.seedUpgrades);
   const amount = getAutoClickGain(state);
   if (!stats.pulso) {
     return applyAchievements({
@@ -2248,6 +2449,35 @@ export function generateAutoEssence(state: GameState): GameState {
     clickCombo: Math.min(maxStacks, stackBefore + 1),
     clickComboTime: getClickComboWindow(state.upgrades, state.trails),
   });
+}
+
+export type AutoClickCycle = {
+  /** estado depois de todos os toques do ciclo */
+  state: GameState;
+  /** ganho nominal somado do ciclo (para o "+valor" do feedback) */
+  gained: number;
+  /** quantos toques foram aplicados (toques do Mordomo base + extras) */
+  clicks: number;
+};
+
+/**
+ * Um ciclo completo do Toque automático: cada Mordomo dá um toque em sequência. Com a Harmonia
+ * cada toque emenda o Pulso do anterior (como cliques manuais rápidos); sem ela são todos secos.
+ */
+export function runAutoClickCycle(state: GameState): AutoClickCycle {
+  const toques = getAutoClickStats(state.upgrades, state.seedUpgrades).toques;
+  let next = state;
+  let gained = 0;
+  let clicks = 0;
+  for (let i = 0; i < toques; i++) {
+    const amount = getAutoClickGain(next);
+    const after = generateAutoEssence(next);
+    if (after === next) break;
+    gained = clampGameNumber(gained + amount);
+    next = after;
+    clicks++;
+  }
+  return { state: clicks > 0 ? next : state, gained: clicks > 0 ? gained : 0, clicks };
 }
 
 export function canBuyGenerator(state: GameState, def: GeneratorDef): boolean {
@@ -2433,32 +2663,49 @@ export function getPrestigeCostMultiplier(prestigeCount: number): number {
   return Math.pow(PRESTIGE_COST_GROWTH, count);
 }
 
-/** Total mínimo na run para o próximo Renascer render pelo menos 1 semente. */
-export function getPrestigeRequirement(prestigeCount: number): number {
+/** Multiplicador de Sementes de Luz por Renascer: 1 + 10% por nível de "Colheita de Luz" (relíquia permanente). */
+export function getPrestigeHarvestMultiplier(
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
+): number {
+  return 1 + getSeedUpgradeBonus(seedUpgrades, 'light_harvest');
+}
+
+/** Total mínimo na run para o próximo Renascer render pelo menos 1 semente (considera "Colheita de Luz"). */
+export function getPrestigeRequirement(
+  prestigeCount: number,
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
+): number {
   const cost = PRESTIGE_BASE * getPrestigeCostMultiplier(prestigeCount);
-  return Math.max(PRESTIGE_MIN_TOTAL, Math.ceil(cost * Math.pow(10, 1 / PRESTIGE_SEED_RATE) - 1e-9));
+  const harvest = getPrestigeHarvestMultiplier(seedUpgrades);
+  return Math.max(PRESTIGE_MIN_TOTAL, Math.ceil(cost * Math.pow(10, 1 / (PRESTIGE_SEED_RATE * harvest)) - 1e-9));
 }
 
 /**
  * Quantas Sementes de Luz o jogador ganharia ao renascer agora (curva logarítmica para o jogo longo):
- * a partir de 5.000 na run, `floor(PRESTIGE_SEED_RATE × log10(total / (500 × 2^prestigeCount)))`.
+ * a partir de 5.000 na run, `floor(PRESTIGE_SEED_RATE × log10(total / (500 × 2^prestigeCount)) × harvest)`.
+ * `harvest` é 1 + 10% por nível da relíquia permanente "Colheita de Luz" (5 níveis = ×1,5).
  * O custo em essência dobra a cada Renascer (o total exigido para o mesmo ganho dobra),
  * mas o ganho cresce com as décadas de essência — não explode com eras tardias.
  */
-export function getPrestigeGain(totalEssence: number, prestigeCount = 0): number {
+export function getPrestigeGain(
+  totalEssence: number,
+  prestigeCount = 0,
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
+): number {
   if (!Number.isFinite(totalEssence) || totalEssence < PRESTIGE_MIN_TOTAL) return 0;
   const cost = PRESTIGE_BASE * getPrestigeCostMultiplier(prestigeCount);
   if (totalEssence < cost) return 0;
   // o epsilon evita que um total exatamente no limiar (10^(1/10)×custo) caia para 0 por arredondamento
-  return Math.floor(PRESTIGE_SEED_RATE * Math.log10(totalEssence / cost) + 1e-9);
+  const harvest = getPrestigeHarvestMultiplier(seedUpgrades);
+  return Math.floor(PRESTIGE_SEED_RATE * harvest * Math.log10(totalEssence / cost) + 1e-9);
 }
 
 export function canPrestige(state: GameState): boolean {
-  return getPrestigeGain(state.totalEssence, state.prestigeCount) >= 1;
+  return getPrestigeGain(state.totalEssence, state.prestigeCount, state.seedUpgrades) >= 1;
 }
 
 export function prestige(state: GameState): GameState {
-  const gain = getPrestigeGain(state.totalEssence, state.prestigeCount);
+  const gain = getPrestigeGain(state.totalEssence, state.prestigeCount, state.seedUpgrades);
   if (gain < 1) return state;
   const next: GameState = {
     ...state,
@@ -2474,7 +2721,9 @@ export function prestige(state: GameState): GameState {
     buffKind: null,
     buffMult: 1,
     buffTime: 0,
+    // sementes: saldo sobe, total histórico sobe e as relíquias permanentes (seedUpgrades) ficam
     lightSeeds: clampGameNumber(state.lightSeeds + gain),
+    totalLightSeeds: clampGameNumber(getLifetimeSeeds(state) + gain),
     prestigeCount: state.prestigeCount + 1,
   };
   return applyAchievements(recalcDerived(next));
@@ -2508,7 +2757,14 @@ export function devMaxTrails(state: GameState): GameState {
 }
 
 export function devAddSeeds(state: GameState, count: number): GameState {
-  return applyAchievements(recalcDerived({ ...state, lightSeeds: Math.max(0, state.lightSeeds + count) }));
+  return applyAchievements(
+    recalcDerived({
+      ...state,
+      lightSeeds: Math.max(0, state.lightSeeds + count),
+      // sementes ganhas pelo painel dev também contam no total histórico (bônus passivo)
+      totalLightSeeds: clampGameNumber(Math.max(0, getLifetimeSeeds(state) + Math.max(0, count))),
+    }),
+  );
 }
 
 export function devJumpStage(state: GameState, level: number): GameState {

@@ -10,7 +10,7 @@ import {
   SAVE_VERSION,
   type SaveData,
 } from './save';
-import { INITIAL_STATE, recalcDerived } from './logic';
+import { applyAchievements, countUnlockedAchievements, INITIAL_STATE, recalcDerived } from './logic';
 import type { GameState } from './types';
 
 function createStorage(): Storage {
@@ -314,6 +314,8 @@ describe('save/load', () => {
         runTimeSeconds: 0,
         eventsSeen: 0,
         lightSeeds: 0,
+        totalLightSeeds: 0,
+        seedUpgrades: { ...INITIAL_STATE.seedUpgrades },
         prestigeCount: 0,
         generators: { ...INITIAL_STATE.generators },
         upgrades: { ...INITIAL_STATE.upgrades },
@@ -457,5 +459,102 @@ describe('save/load', () => {
     expect(old.state.trails.global).toBe(0);
     expect(old.state.contractsDone).toBe(0);
     expect(Object.keys(old.state.trails).length).toBeGreaterThan(20);
+  });
+
+  it('persiste o total de Sementes de Luz e as relíquias permanentes (gastar não reduz o total)', () => {
+    const seedUpgrades = {
+      ...INITIAL_STATE.seedUpgrades,
+      steward_extra: 2,
+      titan_touch: 1,
+      eternal_root: 3,
+      light_harvest: 2,
+      deep_dream: 1,
+    };
+    const state = applyAchievements(
+      recalcDerived(
+        makeState({
+          essence: 10,
+          totalEssence: 20, // era 0 (sem Eco da Época): produção base 1/s × sementes × Raiz Eterna
+          lightSeeds: 30,
+          totalLightSeeds: 500,
+          seedUpgrades,
+          // bônus passivo usa o total (500): 1 + 0,02 × 500 = x11, e Raiz Eterna 3 = x1,3
+          generators: { ...INITIAL_STATE.generators, rain: 10 }, // 1/s base
+        }),
+      ),
+    );
+    // conquistas de sementes liberadas (+%) já entram no estado salvo, não mudam no load
+    expect(state.lifetimeEssence).toBeDefined();
+    // produção: 1/s base × sementes (total 500 → ×11) × Raiz Eterna 3 (×1,3) × conquistas liberadas
+    const achMult = 1 + 0.01 * countUnlockedAchievements(state.achievements);
+    const expectedEps = 11 * 1.3 * achMult;
+    expect(state.essencePerSecond).toBeCloseTo(expectedEps, 8);
+    saveGame(state, 1000);
+    const loaded = loadGame(1000 + 1000);
+    expect(loaded.state.lightSeeds).toBe(30);
+    expect(loaded.state.totalLightSeeds).toBe(500);
+    expect(loaded.state.seedUpgrades).toEqual(seedUpgrades);
+    // a produção recalculada no load mantém o bônus do total e a Raiz Eterna
+    expect(loaded.state.essencePerSecond).toBeCloseTo(expectedEps, 8);
+  });
+
+  it('save antigo sem totalLightSeeds/seedUpgrades: total = saldo, relíquias zeradas; níveis limitados ao teto', () => {
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: 100,
+        state: { essence: 5, totalEssence: 10, generators: { rain: 1 }, lightSeeds: 120 },
+      }),
+    );
+    const old = loadGame(200);
+    expect(old.state.lightSeeds).toBe(120);
+    expect(old.state.totalLightSeeds).toBe(120);
+    expect(old.state.seedUpgrades).toEqual(INITIAL_STATE.seedUpgrades);
+
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: 100,
+        state: {
+          essence: 5,
+          totalEssence: 10,
+          generators: { rain: 1 },
+          lightSeeds: 40,
+          totalLightSeeds: 10, // menor que o saldo: nunca reduz o bônus
+          seedUpgrades: { steward_extra: 99, titan_touch: -3, eternal_root: 'muitos', deep_dream: 2.9, desconhecido: 5 },
+        },
+      }),
+    );
+    const loaded = loadGame(200);
+    expect(loaded.state.lightSeeds).toBe(40);
+    expect(loaded.state.totalLightSeeds).toBe(40);
+    expect(loaded.state.seedUpgrades.steward_extra).toBe(5); // máximo
+    expect(loaded.state.seedUpgrades.titan_touch).toBe(0);
+    expect(loaded.state.seedUpgrades.eternal_root).toBe(0);
+    expect(loaded.state.seedUpgrades.deep_dream).toBe(2);
+    expect(Object.keys(loaded.state.seedUpgrades).sort()).toEqual(Object.keys(INITIAL_STATE.seedUpgrades).sort());
+  });
+
+  it('Sonho Profundo aumenta o limite offline no loadGame (até 20h com o Cálice da Lua)', () => {
+    const state = recalcDerived(
+      makeState({
+        generators: { ...INITIAL_STATE.generators, tree: 1 }, // 2/s
+        upgrades: { ...INITIAL_STATE.upgrades, cup: true }, // 24h
+        seedUpgrades: { ...INITIAL_STATE.seedUpgrades, deep_dream: 3 }, // +12h → 36h
+      }),
+    );
+    saveGame(state, 10_000);
+    const capSeconds = 24 * 3600 + 12 * 3600;
+    const late = loadGame(10_000 + 30 * 3600 * 1000); // 30h < 36h: recebe tudo
+    expect(late.offline).not.toBeNull();
+    expect(late.offline!.capped).toBe(false);
+    expect(late.offline!.capSeconds).toBe(capSeconds);
+    expect(late.offline!.gained).toBeCloseTo(2 * 30 * 3600, 3);
+    const tooLate = loadGame(10_000 + 50 * 3600 * 1000); // corta em 36h
+    expect(tooLate.offline!.capped).toBe(true);
+    expect(tooLate.offline!.capSeconds).toBe(capSeconds);
+    expect(tooLate.offline!.gained).toBeCloseTo(2 * 36 * 3600, 3);
   });
 });

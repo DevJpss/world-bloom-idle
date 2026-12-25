@@ -12,6 +12,7 @@ import {
   serializeLeaderboardJournal,
   type LeaderboardEntry,
 } from './src/game/leaderboard.ts'
+import { GAME_RESET_EPOCH } from './src/game/epoch.ts'
 
 const TELEMETRY_MAX_BODY_BYTES = 512 * 1024
 const LEADERBOARD_MAX_BODY_BYTES = 8 * 1024
@@ -108,7 +109,10 @@ function telemetryCollector(): Plugin {
 /**
  * Ranking de essência entre jogadores (para o link de teste em dev/preview):
  * GET  /api/leaderboard?player=<playerId> → top 6 ativos + posição do jogador.
- * POST /api/leaderboard { playerId, name, lifetimeEssence, totalEssence, essencePerSecond, stage, prestigeCount }.
+ * POST /api/leaderboard { playerId, name, epoch, lifetimeEssence, totalEssence, essencePerSecond, stage, prestigeCount }.
+ * O `epoch` precisa ser igual ao GAME_RESET_EPOCH atual (src/game/epoch.ts): POSTs de clientes
+ * antigos (sem a geração atual) são recusados com 409 `reset_required`, então um reset global
+ * (zerar o diário + trocar a geração) não é desfeito por jogadores que continuam com a página aberta.
  * Persistido em um diário append-only `telemetry/leaderboard.ndjson` (fora do git): cada POST
  * acrescenta uma linha com a versão mais recente do jogador (o GET reduz pela última de cada um).
  * Assim `npm run dev` e `npm run preview` podem dividir o mesmo ranking sem um sobrescrever o outro;
@@ -181,6 +185,11 @@ function leaderboardApi(): Plugin {
             }
             if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
               sendJson(res, 400, { ok: false, error: 'invalid_payload' })
+              return
+            }
+            // reset global: só aceita pontuação de clientes que já estão na geração atual
+            if ((payload as { epoch?: unknown }).epoch !== GAME_RESET_EPOCH) {
+              sendJson(res, 409, { ok: false, error: 'reset_required', epoch: GAME_RESET_EPOCH })
               return
             }
 

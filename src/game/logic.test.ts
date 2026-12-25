@@ -7,8 +7,11 @@ import {
   applySpaceEvent,
   AUTO_CLICK_MIN_INTERVAL_MS,
   buyGenerator,
+  buySeedUpgrade,
   buyTrail,
   buyUpgrade,
+  canBuySeedUpgrade,
+  devAddSeeds,
   canBuyTrail,
   canBuyUpgrade,
   canPrestige,
@@ -28,9 +31,11 @@ import {
   devUnlockUpgrades,
   ECLIPSE_BUFF_MULT,
   ECLIPSE_BUFF_SECONDS,
+  emptySeedUpgrades,
   ERA_ECHO_BONUS,
   formatDuration,
   formatFullNumber,
+  formatSeedUpgradeEffect,
   countUnlockedAchievements,
   formatNumber,
   formatRate,
@@ -57,6 +62,7 @@ import {
   getGeneratorCost,
   getGeneratorForm,
   getGlobalMultiplier,
+  getLifetimeSeeds,
   getMaxAffordable,
   getMilestoneMultiplier,
   getNextMilestone,
@@ -64,8 +70,13 @@ import {
   getOfflineCapSeconds,
   getPrestigeCostMultiplier,
   getPrestigeGain,
+  getPrestigeHarvestMultiplier,
   getPrestigeRequirement,
   getProductionBreakdown,
+  getSeedUpgradeBonus,
+  getSeedUpgradeCost,
+  getSeedUpgradeDef,
+  getSeedUpgradeLevel,
   getTotalEssencePerSecond,
   getTrailCost,
   getUpgradeUnlockStage,
@@ -83,6 +94,8 @@ import {
   PRESTIGE_COST_GROWTH,
   PRESTIGE_SEED_BONUS,
   PRESTIGE_SEED_RATE,
+  runAutoClickCycle,
+  SEED_UPGRADES,
   SPACE_EVENT_FIRST_DELAY_MS,
   SPACE_EVENT_GAP_MAX_MS,
   STAGE_THEME_NAMES,
@@ -561,8 +574,8 @@ describe('ferramentas de desenvolvimento', () => {
     expect(next.totalEssence).toBeCloseTo(60, 5);
   });
 
-  it('UPGRADES tem 44 definições únicas, ordenadas por custo, cobrindo todos os 16 geradores (com as formas das eras) + utilidades', () => {
-    expect(UPGRADES).toHaveLength(44);
+  it('UPGRADES tem 46 definições únicas, ordenadas por custo, cobrindo todos os 16 geradores (com as formas das eras) + utilidades', () => {
+    expect(UPGRADES).toHaveLength(46);
     expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
     const costs = UPGRADES.map((u) => u.cost);
     expect(costs).toEqual([...costs].sort((a, b) => a - b));
@@ -582,9 +595,17 @@ describe('ferramentas de desenvolvimento', () => {
     expect(UPGRADES.some((u) => u.target === 'comboCap')).toBe(true);
     expect(UPGRADES.some((u) => u.target === 'eventDuration')).toBe(true);
     expect(UPGRADES.some((u) => u.target === 'eventPower')).toBe(true);
-    // 3 upgrades do Toque automático do Mordomo (todos da era 7)
+    // upgrades do Toque automático do Mordomo (todos da era 7)
     const autoUps = UPGRADES.filter((u) => u.target.startsWith('autoClick'));
-    expect(autoUps.map((u) => u.id)).toEqual(['steward_wind', 'steward_hands', 'steward_harmony']);
+    expect(autoUps.map((u) => u.id)).toEqual([
+      'steward_wind',
+      'steward_hands',
+      'steward_harmony',
+      'steward_overclock',
+      'steward_ascendant',
+    ]);
+    expect(autoUps.find((u) => u.id === 'steward_overclock')).toMatchObject({ target: 'autoClickExtra', multiplier: 1 });
+    expect(autoUps.find((u) => u.id === 'steward_ascendant')).toMatchObject({ target: 'autoClickPower', multiplier: 2 });
     for (const def of autoUps) expect(getUpgradeUnlockStage(def)).toBe(7);
     for (const def of generatorUpgrades) {
       expect(def.multiplier).toBeGreaterThan(1);
@@ -1431,12 +1452,25 @@ describe('contratos cósmicos, Mordomo Estelar e Toque automático', () => {
     expect(defs.steward_hands.cost).toBeLessThan(defs.steward_harmony.cost);
 
     const base = INITIAL_STATE.upgrades;
-    expect(getAutoClickStats(base)).toEqual({ intervalMs: 1500, power: 1, pulso: false });
-    expect(getAutoClickStats({ ...base, steward_wind: true })).toEqual({ intervalMs: 1000, power: 1, pulso: false });
-    expect(getAutoClickStats({ ...base, steward_hands: true })).toEqual({ intervalMs: 1500, power: 2, pulso: false });
-    expect(getAutoClickStats({ ...base, steward_harmony: true })).toEqual({ intervalMs: 1500, power: 1, pulso: true });
+    expect(getAutoClickStats(base)).toEqual({ intervalMs: 1500, power: 1, pulso: false, toques: 1 });
+    expect(getAutoClickStats({ ...base, steward_wind: true })).toEqual({ intervalMs: 1000, power: 1, pulso: false, toques: 1 });
+    expect(getAutoClickStats({ ...base, steward_hands: true })).toEqual({ intervalMs: 1500, power: 2, pulso: false, toques: 1 });
+    expect(getAutoClickStats({ ...base, steward_harmony: true })).toEqual({ intervalMs: 1500, power: 1, pulso: true, toques: 1 });
     const all = getAutoClickStats({ ...base, steward_wind: true, steward_hands: true, steward_harmony: true });
-    expect(all).toEqual({ intervalMs: 1000, power: 2, pulso: true });
+    expect(all).toEqual({ intervalMs: 1000, power: 2, pulso: true, toques: 1 });
+    // Infatigável soma +1 toque; Ascendente dobra a força de novo; Mordomos Extras (relíquia) somam +1 cada
+    expect(getAutoClickStats({ ...base, steward_overclock: true, steward_ascendant: true })).toEqual({
+      intervalMs: 1500,
+      power: 2,
+      pulso: false,
+      toques: 2,
+    });
+    expect(
+      getAutoClickStats(
+        { ...base, steward_overclock: true, steward_ascendant: true },
+        { ...emptySeedUpgrades(), steward_extra: 2 },
+      ),
+    ).toEqual({ intervalMs: 1500, power: 2, pulso: false, toques: 4 });
     // trava de segurança para upgrades futuros mais rápidos
     expect(AUTO_CLICK_MIN_INTERVAL_MS).toBeGreaterThanOrEqual(100);
     expect(all.intervalMs).toBeGreaterThanOrEqual(AUTO_CLICK_MIN_INTERVAL_MS);
@@ -1522,5 +1556,212 @@ describe('contratos cósmicos, Mordomo Estelar e Toque automático', () => {
     expect(maxed.achievements.all_trails).toBe(true);
     expect(countOwnedUpgrades(maxed)).toBe(TRAIL_LEVELS_TOTAL);
     expect(TRAIL_LEVELS_TOTAL + UPGRADES.length).toBe(UPGRADE_CATALOG_SIZE);
+  });
+});
+
+describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múltiplos', () => {
+  it('SEED_UPGRADES: 5 relíquias permanentes, custos caros e crescentes, máximo sem custo', () => {
+    expect(SEED_UPGRADES.map((d) => d.id)).toEqual([
+      'steward_extra',
+      'titan_touch',
+      'eternal_root',
+      'light_harvest',
+      'deep_dream',
+    ]);
+    expect(new Set(SEED_UPGRADES.map((d) => d.id)).size).toBe(SEED_UPGRADES.length);
+    for (const def of SEED_UPGRADES) {
+      expect(def.costs).toHaveLength(def.maxLevel);
+      expect(def.costs[0]).toBeGreaterThanOrEqual(100);
+      for (let i = 1; i < def.costs.length; i++) {
+        expect(def.costs[i]).toBeGreaterThan(def.costs[i - 1] * 2);
+      }
+      expect(getSeedUpgradeDef(def.id)).toBe(def);
+      expect(getSeedUpgradeCost(def, 0)).toBe(def.costs[0]);
+      expect(getSeedUpgradeCost(def, def.maxLevel)).toBeNull();
+    }
+    // maximizar tudo é alvo de muito longo prazo: 61.200 sementes
+    const totalMax = SEED_UPGRADES.reduce((sum, def) => sum + def.costs.reduce((a, b) => a + b, 0), 0);
+    expect(totalMax).toBe(61_200);
+    // níveis são tolerantes a lixo e limitados ao máximo
+    expect(getSeedUpgradeLevel(undefined, 'steward_extra')).toBe(0);
+    expect(getSeedUpgradeLevel({ steward_extra: 99 }, 'steward_extra')).toBe(5);
+    expect(getSeedUpgradeLevel({ steward_extra: -3 }, 'steward_extra')).toBe(0);
+    expect(getSeedUpgradeLevel({ steward_extra: Number.NaN }, 'steward_extra')).toBe(0);
+    expect(getSeedUpgradeBonus({ titan_touch: 3 }, 'titan_touch')).toBe(1.5);
+  });
+
+  it('buySeedUpgrade gasta o saldo, soma nível, preserva o total e nunca reduz o bônus passivo', () => {
+    const base = applyAchievements(
+      recalcDerived(makeState({ lightSeeds: 200, totalLightSeeds: 500, seedUpgrades: emptySeedUpgrades() })),
+    );
+    const beforeBonus = getGlobalMultiplier(base);
+    const bought = buySeedUpgrade(base, 'steward_extra');
+    expect(bought).not.toBe(base);
+    expect(bought.seedUpgrades.steward_extra).toBe(1);
+    expect(bought.lightSeeds).toBe(50);
+    expect(bought.totalLightSeeds).toBe(500);
+    expect(getGlobalMultiplier(bought)).toBeCloseTo(beforeBonus, 12);
+    expect(getLifetimeSeeds(bought)).toBe(500);
+    // o próximo nível custa 450, não 150 de novo
+    expect(getSeedUpgradeCost(getSeedUpgradeDef('steward_extra')!, 1)).toBe(450);
+    expect(buySeedUpgrade(bought, 'steward_extra')).toBe(bought); // saldo 50 < 450
+    const second = buySeedUpgrade({ ...bought, lightSeeds: 450 }, 'steward_extra');
+    expect(second.seedUpgrades.steward_extra).toBe(2);
+    expect(second.lightSeeds).toBe(0);
+    // saldo insuficiente / máximo não compram nem cobram
+    const poor = { ...base, lightSeeds: 149 };
+    expect(canBuySeedUpgrade(poor, getSeedUpgradeDef('steward_extra')!)).toBe(false);
+    expect(buySeedUpgrade(poor, 'steward_extra')).toBe(poor);
+    const maxed = { ...base, lightSeeds: 1e9, seedUpgrades: { ...emptySeedUpgrades(), deep_dream: 3 } };
+    expect(canBuySeedUpgrade(maxed, getSeedUpgradeDef('deep_dream')!)).toBe(false);
+    expect(buySeedUpgrade(maxed, 'deep_dream')).toBe(maxed);
+  });
+
+  it('relíquias: Toque do Titã, Raiz Eterna, Colheita de Luz e Sonho Profundo mudam os cálculos certos', () => {
+    const gens = { ...INITIAL_STATE.generators, rain: 10 }; // 10 × 0,1 = 1 de produção base/s
+    const plain = recalcDerived(makeState({ generators: gens }));
+    expect(plain.essencePerSecond).toBeCloseTo(1, 10);
+    const clickBase = getClickValue(plain);
+    // Toque do Titã: +50% por nível no clique (×2 no nível 2) — manual e automático
+    const titan = recalcDerived(
+      makeState({ generators: gens, seedUpgrades: { ...emptySeedUpgrades(), titan_touch: 2 } }),
+    );
+    expect(getClickValue(titan)).toBeCloseTo(clickBase * 2, 8);
+    expect(titan.essencePerClick).toBeCloseTo(clickBase * 2, 8);
+    expect(getAutoClickGain(titan)).toBeCloseTo(getClickValue(titan), 8);
+    // Raiz Eterna: +10% de produção global por nível
+    const root3 = makeState({ ...plain, seedUpgrades: { ...emptySeedUpgrades(), eternal_root: 3 } });
+    expect(getTotalEssencePerSecond(root3)).toBeCloseTo(plain.essencePerSecond * 1.3, 8);
+    expect(getAutoClickGain(recalcDerived(root3))).toBeCloseTo(plain.essencePerSecond * 0.08 * 1.3 + 1, 8);
+    // Colheita de Luz: +10% de sementes por Renascer e exigência menor para a 1ª semente
+    expect(getPrestigeHarvestMultiplier(undefined)).toBe(1);
+    expect(getPrestigeHarvestMultiplier({ light_harvest: 5 })).toBeCloseTo(1.5, 12);
+    const baseGain = getPrestigeGain(1e24, 0);
+    expect(baseGain).toBe(213);
+    expect(getPrestigeGain(1e24, 0, { light_harvest: 5 })).toBe(Math.floor(15 * Math.log10(1e24 / 500) + 1e-9));
+    expect(getPrestigeGain(1e24, 0, { light_harvest: 5 })).toBeGreaterThan(baseGain);
+    const reqBase = getPrestigeRequirement(6);
+    const reqHarvest = getPrestigeRequirement(6, { light_harvest: 5 });
+    expect(reqHarvest).toBeLessThan(reqBase);
+    expect(reqHarvest).toBe(Math.ceil(500 * 2 ** 6 * Math.pow(10, 1 / 15) - 1e-9));
+    // com a Colheita de Luz, o total exigido já rende pelo menos 1 semente
+    expect(getPrestigeGain(reqHarvest, 6, { light_harvest: 5 })).toBeGreaterThanOrEqual(1);
+    // no 1º Renascer o piso de 5.000 continua valendo (o custo base × 10^(1/15) fica abaixo do piso)
+    expect(getPrestigeRequirement(0, { light_harvest: 5 })).toBe(5000);
+    // Sonho Profundo: +4h por nível no limite offline (some depois dos multiplicadores)
+    expect(getOfflineCapSeconds(INITIAL_STATE.upgrades)).toBe(8 * 3600);
+    expect(getOfflineCapSeconds(INITIAL_STATE.upgrades, undefined, { deep_dream: 2 })).toBe(
+      8 * 3600 + 8 * 3600,
+    );
+    const cupUpgrades = { ...INITIAL_STATE.upgrades, cup: true }; // Cálice da Lua ×3 → 24h
+    expect(getOfflineCapSeconds(cupUpgrades, undefined, { deep_dream: 3 })).toBe(24 * 3600 + 12 * 3600);
+    // textos de efeito da loja
+    const def = (id: string) => SEED_UPGRADES.find((d) => d.id === id)!;
+    expect(formatSeedUpgradeEffect(def('steward_extra'), 0)).toBe('1 toque por ciclo');
+    expect(formatSeedUpgradeEffect(def('steward_extra'), 2)).toBe('3 toques por ciclo');
+    expect(formatSeedUpgradeEffect(def('titan_touch'), 2)).toBe('+100% no valor do clique');
+    expect(formatSeedUpgradeEffect(def('eternal_root'), 5)).toBe('+50% de produção global');
+    expect(formatSeedUpgradeEffect(def('light_harvest'), 3)).toBe('+30% de Sementes de Luz ao Renascer');
+    expect(formatSeedUpgradeEffect(def('deep_dream'), 3)).toBe('+12h no limite offline (total 20h)');
+    expect(formatSeedUpgradeEffect(def('deep_dream'), 0)).toBe('+0h no limite offline (total 8h)');
+  });
+
+  it('Renascer preserva as relíquias e o total de sementes; o ganho já usa a Colheita de Luz', () => {
+    const seedUpgrades = {
+      ...emptySeedUpgrades(),
+      steward_extra: 1,
+      light_harvest: 2,
+      eternal_root: 1,
+      deep_dream: 1,
+      titan_touch: 1,
+    };
+    const state = recalcDerived(
+      makeState({ totalEssence: 1e24, lightSeeds: 40, totalLightSeeds: 300, seedUpgrades }),
+    );
+    const expectedGain = getPrestigeGain(1e24, 0, seedUpgrades);
+    expect(expectedGain).toBe(Math.floor(12 * Math.log10(1e24 / 500) + 1e-9));
+    const after = prestige(state);
+    expect(after.prestigeCount).toBe(1);
+    expect(after.lightSeeds).toBe(40 + expectedGain);
+    expect(after.totalLightSeeds).toBe(300 + expectedGain);
+    expect(after.seedUpgrades).toEqual(seedUpgrades);
+    expect(after.upgrades).toEqual(INITIAL_STATE.upgrades);
+    expect(after.trails).toEqual(INITIAL_STATE.trails);
+    // bônus passivo depois do Renascer: cada semente ganha continua contando (não só o saldo)
+    const achMult = 1 + 0.01 * countUnlockedAchievements(after.achievements);
+    expect(getGlobalMultiplier(after) / achMult).toBeCloseTo(
+      (1 + PRESTIGE_SEED_BONUS * after.totalLightSeeds) * 1.1,
+      8,
+    );
+    // devAddSeeds soma no saldo e no total histórico
+    const seedsAdded = devAddSeeds(makeState({ lightSeeds: 10, totalLightSeeds: 100 }), 25);
+    expect(seedsAdded.lightSeeds).toBe(35);
+    expect(seedsAdded.totalLightSeeds).toBe(125);
+  });
+
+  it('runAutoClickCycle: um toque por Mordomo (Extras + Infatigável), emendando o Pulso com Harmonia', () => {
+    // sem geradores (produção 0): o valor do clique fica estável mesmo liberando conquistas
+    const dryBase = makeState({ seedUpgrades: { ...emptySeedUpgrades(), steward_extra: 1 } }); // 2 Mordomos
+    const two = runAutoClickCycle(dryBase);
+    expect(two.clicks).toBe(2);
+    expect(two.state.totalClicks).toBe(2);
+    expect(two.gained).toBeCloseTo(2, 8); // 2 toques secos de 1 cada
+    expect(two.state.clickCombo).toBe(0); // seco não acumula Pulso
+    const one = runAutoClickCycle(makeState());
+    expect(one.clicks).toBe(1);
+    expect(one.gained).toBeCloseTo(1, 8);
+
+    // Harmonia + 5 Mordomos Extras + Infatigável = 7 toques por ciclo, cada um emendando o Pulso
+    const pulsoState = recalcDerived(
+      makeState({
+        upgrades: { ...INITIAL_STATE.upgrades, steward_harmony: true, steward_overclock: true },
+        seedUpgrades: { ...emptySeedUpgrades(), steward_extra: 5 },
+      }),
+    );
+    const stats = getAutoClickStats(pulsoState.upgrades, pulsoState.seedUpgrades);
+    expect(stats.toques).toBe(7);
+    expect(getClickValue(pulsoState)).toBe(1);
+    const cycle = runAutoClickCycle(pulsoState);
+    expect(cycle.clicks).toBe(7);
+    expect(cycle.state.totalClicks).toBe(7);
+    // 1 + 1,2 + 1,4 + 1,6 + 1,8 + 2 + 2 (teto de 5 pilhas: os dois últimos usam ×2)
+    const expected = 1 + 1.2 + 1.4 + 1.6 + 1.8 + 2 + 2;
+    expect(cycle.gained).toBeCloseTo(expected, 8);
+    expect(cycle.state.essence).toBeCloseTo(expected, 8);
+    expect(cycle.state.clickCombo).toBe(5); // teto de pilhas respeitado (5)
+    expect(cycle.state.clickComboTime).toBeCloseTo(
+      getClickComboWindow(pulsoState.upgrades, pulsoState.trails),
+      8,
+    );
+
+    // Força: Ascendente ×2, Mãos Cósmicas ×2 e Toque do Titã nível 2 (×2): clique 2 × força 4 = 8 por toque
+    const strong = recalcDerived(
+      makeState({
+        upgrades: {
+          ...INITIAL_STATE.upgrades,
+          steward_harmony: true,
+          steward_ascendant: true,
+          steward_hands: true,
+        },
+        seedUpgrades: { ...emptySeedUpgrades(), titan_touch: 2, steward_extra: 2 },
+      }),
+    );
+    const strongStats = getAutoClickStats(strong.upgrades, strong.seedUpgrades);
+    expect(strongStats.toques).toBe(3);
+    expect(strongStats.power).toBe(4);
+    expect(getClickValue(strong)).toBe(2);
+    // 3 toques: 8 × (1 + 1,2 + 1,4) = 28,8
+    expect(runAutoClickCycle(strong).gained).toBeCloseTo(8 * (1 + 1.2 + 1.4), 8);
+  });
+
+  it('conquistas de sementes usam o total histórico: gastar não bloqueia novas conquistas', () => {
+    const spent = applyAchievements(makeState({ lightSeeds: 0, totalLightSeeds: 300 }));
+    expect(spent.achievements.light_50).toBe(true);
+    expect(spent.achievements.light_250).toBe(true);
+    expect(spent.achievements.seeds_100).toBe(true);
+    expect(spent.achievements.seeds_500).toBe(false);
+    // saldo menor que o total nunca reduz o total usado no bônus
+    expect(getLifetimeSeeds({ lightSeeds: 10, totalLightSeeds: 300 })).toBe(300);
+    expect(getLifetimeSeeds({ lightSeeds: 10 })).toBe(10);
   });
 });

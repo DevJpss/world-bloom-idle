@@ -75,7 +75,9 @@ export type UpgradeId =
   // upgrades do Toque automático do Mordomo Estelar (era 7)
   | 'steward_wind'
   | 'steward_hands'
-  | 'steward_harmony';
+  | 'steward_harmony'
+  | 'steward_overclock'
+  | 'steward_ascendant';
 
 export type UpgradeTarget =
   | 'click'
@@ -86,10 +88,11 @@ export type UpgradeTarget =
   | 'comboCap'
   | 'eventDuration'
   | 'eventPower'
-  // Toque automático do Mordomo: velocidade (intervalo ÷), força (ganho ×) e flag de Pulso
+  // Toque automático do Mordomo: velocidade (intervalo ÷), força (ganho ×), flag de Pulso e +1 toque por ciclo
   | 'autoClickRate'
   | 'autoClickPower'
-  | 'autoClickPulso';
+  | 'autoClickPulso'
+  | 'autoClickExtra';
 
 export type UpgradeDef = {
   id: UpgradeId;
@@ -102,6 +105,20 @@ export type UpgradeDef = {
   multiplier: number;
   /** era mínima para o upgrade aparecer (padrão 0; upgrades de gerador herdam o minStage do gerador) */
   minStage?: number;
+};
+
+/** Relíquias de Luz: melhorias permanentes compradas com Sementes de Luz (não zeram no Renascer). */
+export type SeedUpgradeId = 'steward_extra' | 'titan_touch' | 'eternal_root' | 'light_harvest' | 'deep_dream';
+
+export type SeedUpgradeDef = {
+  id: SeedUpgradeId;
+  name: string;
+  description: string;
+  maxLevel: number;
+  /** custo em Sementes de Luz de cada nível (índice = nível atual antes da compra) */
+  costs: number[];
+  /** efeito por nível: +1 toque (steward_extra), +0,5 clique (titan_touch), +0,1 produção (eternal_root), +0,1 sementes (light_harvest), +4 horas offline (deep_dream) */
+  effectPerLevel: number;
 };
 
 export type TrailTarget =
@@ -191,8 +208,12 @@ export type GameState = {
   buffKind: SpaceEventKind | null;
   buffMult: number;
   buffTime: number;
-  /** moeda de prestígio: cada uma dá +2% de produção permanente; o custo das sementes dobra a cada Renascer */
+  /** moeda de prestígio (saldo): cada semente já ganha dá +2% de produção permanente; o custo das sementes dobra a cada Renascer */
   lightSeeds: number;
+  /** total de Sementes de Luz já ganhas (o bônus passivo de +2% usa este total; gastar sementes não reduz o bônus) */
+  totalLightSeeds: number;
+  /** níveis das relíquias permanentes compradas com Sementes de Luz (nunca zeram no Renascer) */
+  seedUpgrades: Record<SeedUpgradeId, number>;
   prestigeCount: number;
   /** pilha do Pulso (cliques rápidos); campo transitório, não vai para o save */
   clickCombo: number;

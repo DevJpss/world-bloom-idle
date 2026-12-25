@@ -4,8 +4,10 @@ import {
   ACHIEVEMENTS,
   applySpaceEvent,
   buyGenerator,
+  buySeedUpgrade,
   buyTrail,
   buyUpgrade,
+  canBuySeedUpgrade,
   canBuyTrail,
   countTrailLevels,
   canBuyUpgrade,
@@ -23,12 +25,10 @@ import {
   formatNumber,
   formatNumberName,
   formatRate,
-  generateAutoEssence,
   generateEssence,
   GENERATORS,
   getActiveBuffLabel,
   getActiveContract,
-  getAutoClickGain,
   getAutoClickStats,
   getClickComboMax,
   getClickComboMultiplier,
@@ -39,12 +39,15 @@ import {
   getGeneratorCost,
   getGeneratorForm,
   getGeneratorMultiplier,
+  getLifetimeSeeds,
   getMaxAffordable,
   getMilestoneMultiplier,
   getNextMilestone,
   getNextSpaceEventDelay,
   getOfflineCapSeconds,
   getPrestigeGain,
+  getPrestigeRequirement,
+  getSeedUpgradeCost,
   getTrailCost,
   getTrailLevel,
   getUpgradeUnlockStage,
@@ -57,6 +60,8 @@ import {
   pickSpaceEventKind,
   PRESTIGE_SEED_BONUS,
   prestige,
+  runAutoClickCycle,
+  SEED_UPGRADES,
   SHOOTING_STAR_BONUS_SECONDS,
   SPACE_EVENT_FIRST_DELAY_MS,
   STAGE_NAMES,
@@ -124,6 +129,7 @@ import type {
   GeneratorId,
   SpaceEventKind,
   TrailDef,
+  SeedUpgradeId,
   TrailId,
   UpgradeId,
 } from './game/types';
@@ -135,6 +141,7 @@ import { NameModal } from './ui/NameModal';
 import { PlanetInterior } from './ui/PlanetInterior';
 import { PlanetVisual } from './ui/PlanetVisual';
 import { PrestigeModal } from './ui/PrestigeModal';
+import { SeedShopModal } from './ui/SeedShopModal';
 import { SettingsMenu } from './ui/SettingsMenu';
 import { StatsModal } from './ui/StatsModal';
 import { getOrbSpawnInterval, getOrbTravelDuration } from './ui/orbPacing';
@@ -436,6 +443,8 @@ const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   steward_wind: 'wind',
   steward_hands: 'hand',
   steward_harmony: 'harmony',
+  steward_overclock: 'wind',
+  steward_ascendant: 'harmony',
 };
 
 function App() {
@@ -489,6 +498,7 @@ function App() {
   // guarda-roupa do planeta (cosmético escolhido fica no localStorage) + Mordomo Estelar + contratos
   const [cosmetic, setCosmetic] = useState<CosmeticId>(loadCosmetic);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [seedShopOpen, setSeedShopOpen] = useState(false);
   const [steward, setSteward] = useState<StewardPrefs>(loadSteward);
   const [contractFlash, setContractFlash] = useState<{ id: number; text: string } | null>(null);
   // "novidades" das abas: noveltySeen = o que já foi visto (persistido); noveltyHighlight = o que
@@ -655,10 +665,14 @@ function App() {
     let frame = 0;
     const loop = (time: number) => {
       if (lastTime.current != null) {
-        // teto offline dinâmico (8h base; 24h com o Cálice da Lua)
+        // teto offline dinâmico (8h base; Cálice da Lua/trilha/Sonho Profundo ampliam)
         const delta = Math.min(
           Math.max(0, (time - lastTime.current) / 1000),
-          getOfflineCapSeconds(stateRef.current.upgrades),
+          getOfflineCapSeconds(
+            stateRef.current.upgrades,
+            stateRef.current.trails,
+            stateRef.current.seedUpgrades,
+          ),
         );
         if (delta > 0) {
           setState((prev) => {
@@ -880,8 +894,9 @@ function App() {
   };
 
   // Mordomo Estelar: só o Toque automático (não compra geradores nem milagres sozinho).
-  // No Mundo Singular, dá um toque a cada getAutoClickStats().intervalMs (1,5s base;
-  // 1,0s com "Mordomo Ágil"), com a mesma reação visual do clique manual.
+  // No Mundo Singular, dispara um ciclo do Toque automático a cada getAutoClickStats().intervalMs
+  // (1,5s base; 1,0s com "Mordomo Ágil"), com a mesma reação visual do clique manual. Cada ciclo
+  // aplica `toques` toques (Mordomo base + Mordomos Extras da Loja das Sementes + Infatigável).
   useEffect(() => {
     const autoClick = isAutoClickUnlocked(stage.level) && steward.autoClick;
     if (!autoClick) return;
@@ -892,16 +907,17 @@ function App() {
     const timer = window.setInterval(() => {
       const now = performance.now();
       const prev = stateRef.current;
-      if (now - lastAutoClick < getAutoClickStats(prev.upgrades).intervalMs) return;
+      const stats = getAutoClickStats(prev.upgrades, prev.seedUpgrades);
+      if (now - lastAutoClick < stats.intervalMs) return;
       lastAutoClick = now;
-      // Ganho nominal do toque: em estados com essência muito acima do valor do clique,
-      // `depois.essence - antes.essence` pode arredondar para 0 no float — o "+valor" e as
-      // faíscas precisam aparecer mesmo assim.
-      const gained = getAutoClickGain(prev);
-      const after = generateAutoEssence(prev);
-      if (after === prev) return;
-      stateRef.current = after;
-      setState(after);
+      // runAutoClickCycle aplica um toque por Mordomo e devolve o ganho nominal somado do ciclo:
+      // em estados com essência muito acima do clique, `depois.essence - antes.essence` poderia
+      // arredondar para 0 no float — o "+valor" e as faíscas usam o ganho nominal.
+      const cycle = runAutoClickCycle(prev);
+      if (cycle.clicks === 0) return;
+      const gained = cycle.gained;
+      stateRef.current = cycle.state;
+      setState(cycle.state);
       // o Toque automático parece um clique manual: o planeta reage (feliz), solta o
       // "+valor" flutuante e as faíscas num ponto aleatório do mundo, com som de clique
       const rect = document.querySelector('.world-button')?.getBoundingClientRect();
@@ -994,7 +1010,7 @@ function App() {
     playSfx('upgrade');
   };
 
-  const autoClickStats = getAutoClickStats(state.upgrades);
+  const autoClickStats = getAutoClickStats(state.upgrades, state.seedUpgrades);
 
   const toggleSteward = (key: keyof StewardPrefs) => {
     setSteward((prev) => {
@@ -1006,6 +1022,25 @@ function App() {
 
   const handleSelectCosmetic = (id: CosmeticId) => {
     setCosmetic(sanitizeCosmeticId(id));
+  };
+
+  /** Compra uma relíquia permanente com o saldo de Sementes de Luz (não mexe no total/bônus passivo). */
+  const handleBuySeedUpgrade = (id: SeedUpgradeId) => {
+    const prev = stateRef.current;
+    const def = SEED_UPGRADES.find((d) => d.id === id);
+    const next = buySeedUpgrade(prev, id);
+    if (!def || next === prev) return;
+    const cost = getSeedUpgradeCost(def, prev.seedUpgrades[id] ?? 0);
+    stateRef.current = next;
+    setState(next);
+    track('buy_seed_upgrade', {
+      id,
+      level: next.seedUpgrades[id],
+      cost,
+      seeds: next.lightSeeds,
+      totalSeeds: next.totalLightSeeds,
+    });
+    playSfx('upgrade');
   };
 
   const handlePrestige = () => {
@@ -1061,6 +1096,7 @@ function App() {
     setAchToasts([]);
     setPrestigeOpen(false);
     setStatsOpen(false);
+    setSeedShopOpen(false);
     setSpaceEvent(null);
     setEventFlash(null);
     setContractFlash(null);
@@ -1293,10 +1329,19 @@ function App() {
     }
   };
   const nextGoal = getNextGoal(state);
-  const offlineCapLabel = formatOfflineCap(getOfflineCapSeconds(state.upgrades, state.trails));
+  const offlineCapLabel = formatOfflineCap(
+    getOfflineCapSeconds(state.upgrades, state.trails, state.seedUpgrades),
+  );
   const trailLevelsOwned = countTrailLevels(state.trails);
-  const prestigeGain = getPrestigeGain(state.totalEssence, state.prestigeCount);
+  const prestigeGain = getPrestigeGain(state.totalEssence, state.prestigeCount, state.seedUpgrades);
+  const prestigeRequirement = getPrestigeRequirement(state.prestigeCount, state.seedUpgrades);
   const canPrestigeNow = canPrestige(state);
+  // Loja das Sementes: botão no HUD (contador de sementes) aparece depois do 1º Renascer ou
+  // assim que houver qualquer semente; o destaque conta relíquias que dá para comprar agora.
+  const lifetimeSeeds = getLifetimeSeeds(state);
+  const seedsWalletUnlocked =
+    state.prestigeCount > 0 || state.lightSeeds > 0 || state.totalLightSeeds > 0;
+  const affordableSeedUpgrades = SEED_UPGRADES.filter((def) => canBuySeedUpgrade(state, def)).length;
   // mecânicas novas: Contratos Cósmicos (após o 1º Renascer), Mordomo Estelar (era 6) e Toque automático (era 7)
   const contractsUnlocked = isContractsUnlocked(state);
   const activeContract = getActiveContract(state);
@@ -1409,13 +1454,25 @@ function App() {
           >
             <Icon name="chart" size={18} />
           </button>
-          {state.lightSeeds > 0 && (
-            <span
-              className="hud-chip seeds-chip"
-              title={`Cada semente dá +${Math.round(PRESTIGE_SEED_BONUS * 100)}% de produção (total +${Math.round(state.lightSeeds * PRESTIGE_SEED_BONUS * 100)}%)`}
+          {seedsWalletUnlocked && (
+            <button
+              type="button"
+              className={`hud-chip seeds-chip${affordableSeedUpgrades > 0 ? ' has-offer' : ''}`}
+              onClick={() => setSeedShopOpen(true)}
+              aria-label={`Sementes de Luz: ${state.lightSeeds} disponíveis. Abrir a Loja das Sementes`}
+              title={`${state.lightSeeds} Sementes de Luz disponíveis · ${lifetimeSeeds} ganhas no total (+${lifetimeSeeds * Math.round(PRESTIGE_SEED_BONUS * 100)}% de produção para sempre). Abrir a Loja das Sementes${
+                affordableSeedUpgrades > 0
+                  ? ` — ${affordableSeedUpgrades} ${affordableSeedUpgrades === 1 ? 'relíquia disponível' : 'relíquias disponíveis'} agora`
+                  : ''
+              }`}
             >
               <Icon name="seed" size={16} /> {state.lightSeeds}
-            </span>
+              {affordableSeedUpgrades > 0 && (
+                <span className="seeds-dot" aria-hidden="true">
+                  {affordableSeedUpgrades}
+                </span>
+              )}
+            </button>
           )}
           {canPrestigeNow && (
             <button
@@ -1832,7 +1889,7 @@ function App() {
                   disabled={!autoClickUnlocked}
                   title={
                     autoClickUnlocked
-                      ? `Toque automático a cada ${formatRate(autoClickStats.intervalMs / 1000)}s · ${formatRate(autoClickStats.power)}× essência por toque · ${autoClickStats.pulso ? 'acumula e usa o Pulso como um clique manual' : 'sem acumular Pulso'}`
+                      ? `Toque automático a cada ${formatRate(autoClickStats.intervalMs / 1000)}s · ${autoClickStats.toques} ${autoClickStats.toques === 1 ? 'toque' : 'toques'} por ciclo · ${formatRate(autoClickStats.power)}× essência por toque · ${autoClickStats.pulso ? 'acumula e usa o Pulso como um clique manual' : 'sem acumular Pulso'}`
                       : `Desbloqueia em: ${STAGE_NAMES[7]}`
                   }
                 >
@@ -2250,9 +2307,21 @@ function App() {
         <PrestigeModal
           gain={prestigeGain}
           currentSeeds={state.lightSeeds}
+          totalSeeds={lifetimeSeeds}
           prestigeCount={state.prestigeCount}
+          requirement={prestigeRequirement}
           onConfirm={handlePrestige}
           onClose={() => setPrestigeOpen(false)}
+        />
+      )}
+
+      {seedShopOpen && (
+        <SeedShopModal
+          seeds={state.lightSeeds}
+          totalSeeds={lifetimeSeeds}
+          seedUpgrades={state.seedUpgrades}
+          onBuy={handleBuySeedUpgrade}
+          onClose={() => setSeedShopOpen(false)}
         />
       )}
 

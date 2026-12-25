@@ -1,17 +1,17 @@
 import { useEffect } from 'react';
-import {
-  formatNumber,
-  getPrestigeCostMultiplier,
-  getPrestigeRequirement,
-  PRESTIGE_SEED_BONUS,
-} from '../game/logic';
+import { formatNumber, getPrestigeCostMultiplier, PRESTIGE_SEED_BONUS } from '../game/logic';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
 
 type PrestigeModalProps = {
   gain: number;
+  /** saldo de Sementes de Luz que pode ser gasto na Loja das Sementes */
   currentSeeds: number;
+  /** total de Sementes de Luz já ganhas (base do bônus passivo de +2% cada) */
+  totalSeeds: number;
   prestigeCount: number;
+  /** total na run exigido para o próximo Renascer render pelo menos 1 semente */
+  requirement: number;
   onConfirm: () => void;
   onClose: () => void;
 };
@@ -20,7 +20,15 @@ function formatRequirement(value: number): string {
   return value >= 1_000_000 ? formatNumber(value) : Math.round(value).toLocaleString('pt-BR');
 }
 
-export function PrestigeModal({ gain, currentSeeds, prestigeCount, onConfirm, onClose }: PrestigeModalProps) {
+export function PrestigeModal({
+  gain,
+  currentSeeds,
+  totalSeeds,
+  prestigeCount,
+  requirement,
+  onConfirm,
+  onClose,
+}: PrestigeModalProps) {
   // foco começa em “Agora não” (ação segura) e fica preso no modal até fechar
   const dialogRef = useModalFocus<HTMLDivElement>();
 
@@ -32,13 +40,13 @@ export function PrestigeModal({ gain, currentSeeds, prestigeCount, onConfirm, on
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const newTotal = currentSeeds + gain;
+  const newBalance = currentSeeds + gain;
   const seedPercent = Math.round(PRESTIGE_SEED_BONUS * 100);
-  const bonusNow = Math.round(newTotal * seedPercent);
-  const bonusBefore = Math.round(currentSeeds * seedPercent);
+  // o bônus passivo vale para TODAS as sementes já ganhas (gastar na Loja das Sementes não reduz)
+  const bonusNow = Math.round((totalSeeds + gain) * seedPercent);
+  const bonusBefore = Math.round(totalSeeds * seedPercent);
   const cycle = prestigeCount + 1;
   const costMultiplier = getPrestigeCostMultiplier(prestigeCount);
-  const requirement = getPrestigeRequirement(prestigeCount);
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
@@ -57,9 +65,10 @@ export function PrestigeModal({ gain, currentSeeds, prestigeCount, onConfirm, on
         <h2 id="prestige-title">Renascer o mundo</h2>
         <p className="prestige-text">
           O mundo recomeça do zero — essência, geradores, upgrades, era e Pulso — mas suas{' '}
-          <strong>conquistas</strong> ficam e você ganha <strong>Sementes de Luz</strong> para sempre.
-          Disponível a partir de <strong>{formatRequirement(requirement)}</strong> de essência na run;
-          quanto maior o total, mais sementes você leva.
+          <strong>conquistas</strong> e <strong>relíquias permanentes</strong> ficam, e você ganha{' '}
+          <strong>Sementes de Luz</strong>. Disponível a partir de{' '}
+          <strong>{formatRequirement(requirement)}</strong> de essência na run; quanto maior o total,
+          mais sementes você leva.
         </p>
         <div className="prestige-gain">
           <Icon name="seed" size={22} />
@@ -68,8 +77,11 @@ export function PrestigeModal({ gain, currentSeeds, prestigeCount, onConfirm, on
           </span>
         </div>
         <p className="prestige-detail">
-          Cada semente dá <strong>+{seedPercent}% de produção</strong>: seu bônus vai de +{bonusBefore}% para +
-          {bonusNow}% ({newTotal} {newTotal === 1 ? 'semente' : 'sementes'}).
+          Cada semente rende <strong>+{seedPercent}% de produção para sempre</strong> — mesmo depois de
+          gasta. Seu bônus vai de +{bonusBefore}% para +{bonusNow}% ({totalSeeds + gain}{' '}
+          {totalSeeds + gain === 1 ? 'semente ganha' : 'sementes ganhas'} no total) e você terá{' '}
+          <strong>{newBalance}</strong> {newBalance === 1 ? 'semente' : 'sementes'} para gastar na{' '}
+          <strong>Loja das Sementes</strong> (toque no contador de sementes no topo).
         </p>
         <p className="prestige-note">
           {cycle}º Renascer: o custo das sementes está <strong>×{formatNumber(costMultiplier)}</strong> e

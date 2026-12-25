@@ -801,9 +801,11 @@ export const PlanetInterior = memo(function PlanetInterior({
           </g>
         )}
 
-        {/* nuvem de chuva (se você tem Gotas de Chuva) */}
+        {/* nuvem de chuva (se você tem Gotas de Chuva). Fica mais abaixo no céu (translate 18 45):
+            na posição antiga (18 18) ela cobria a Estação Orbital (x=86, y=38) e as placas solares dela
+            apareciam cortadas atrás da nuvem, parecendo "algo estranho" no céu */}
         {hasRain && stageLevel >= 1 && (
-          <g className="win-rain" transform="translate(18 18)">
+          <g className="win-rain" transform="translate(18 45)">
             <g className="win-cloud">
               <ellipse cx="72" cy="34" rx="30" ry="10.5" fill="#fbf8f0" stroke="#2b2238" strokeWidth="1.4" />
               <circle cx="55" cy="28" r="11" fill="#fbf8f0" stroke="#2b2238" strokeWidth="1.4" />

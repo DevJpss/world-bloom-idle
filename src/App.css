@@ -3033,13 +3033,14 @@
   box-shadow: none;
 }
 .generator-card.unreleased .gen-cost { display: none; }
+/* mesmo box em locked / can-buy / bought: o chip muda só de cor, nunca de tamanho
+   (antes o chip "can-buy" era maior e, ao comprar, o card encolhia ~4px e empurrava todos os
+   cards abaixo — a lista inteira "dançava" a cada upgrade comprado) */
 .upgrade-card.can-buy .gen-owned {
   color: var(--gold-ink);
   background: linear-gradient(180deg, #ffe08a 0%, #ffc857 100%);
   border-color: rgba(255, 255, 255, 0.6);
   box-shadow: 0 2.5px 0 rgba(120, 80, 20, 0.6);
-  font-size: 12px;
-  padding: 3px 10px;
 }
 .upgrade-card.locked .gen-owned { color: #e8d9a8; background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 220, 140, 0.22); }
 .buy-bar {
@@ -4687,7 +4688,9 @@
   height: 100%;
   overflow: visible;
   pointer-events: none;
-  z-index: 4;
+  /* acima da chuva/nuvem (rain-layer z 5) e da órbita da lua (5), abaixo dos bursts (11):
+     o cosmético (auréola, cartola, coroa...) nunca fica "escondido atrás da nuvem" */
+  z-index: 6;
   filter: drop-shadow(0 4px 6px rgba(6, 8, 36, 0.45));
   animation: cosmeticIn 260ms ease-out;
 }
@@ -5994,4 +5997,327 @@
     animation: none !important;
   }
   .globe-beacon-beam { opacity: 0.5; }
+}
+
+/* ============================================================
+   v6 — Loja das Sementes (relíquias permanentes) + chip de sementes clicável
+   ============================================================ */
+button.seeds-chip {
+  font-family: var(--font-body);
+  cursor: pointer;
+  position: relative;
+  transition: transform 90ms ease, filter 120ms ease, box-shadow 120ms ease;
+}
+button.seeds-chip:hover { filter: brightness(1.06); transform: translateY(-1px); }
+button.seeds-chip:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(120, 80, 20, 0.55); }
+button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.seeds-chip.has-offer { animation: seedsOffer 1.8s ease-in-out infinite alternate; }
+@keyframes seedsOffer {
+  from { box-shadow: 0 3px 0 rgba(120, 80, 20, 0.55), 0 0 10px rgba(255, 200, 90, 0.22); }
+  to { box-shadow: 0 3px 0 rgba(120, 80, 20, 0.55), 0 0 20px rgba(255, 214, 110, 0.62); }
+}
+.seeds-dot {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 1px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff9a7a 0%, #ff6b6b 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  color: #2b0f1a;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.seed-modal {
+  width: min(720px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 17px 20px 17px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(255, 196, 92, 0.26) 0%, transparent 60%),
+    radial-gradient(90% 50% at 50% 110%, rgba(111, 240, 192, 0.14) 0%, transparent 60%),
+    linear-gradient(180deg, #1c1d5e 0%, #10123d 100%);
+  border: 1.5px solid rgba(255, 222, 150, 0.5);
+  border-radius: 26px;
+  box-shadow: 0 0 0 5px rgba(255, 200, 100, 0.14), 0 26px 60px rgba(1, 3, 18, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 205, 110, 0.45) transparent;
+}
+.seed-modal:focus { outline: none; }
+.seed-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.seed-orb {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fffbe8 0%, #ffe08a 50%, #ffb84d 100%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16), 0 0 20px rgba(255, 200, 90, 0.45);
+}
+.seed-heading { flex: 1 1 auto; min-width: 0; }
+.seed-heading h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+.seed-sub {
+  margin: 3px 0 0;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #c9cdf5;
+}
+.seed-close {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.seed-close:hover { background: rgba(255, 255, 255, 0.2); }
+.seed-close:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+
+.seed-wallet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: rgba(8, 10, 38, 0.45);
+  border: 1.5px solid rgba(255, 214, 130, 0.28);
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 1.35;
+  color: #c3cbf3;
+}
+.seed-balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fff3cc;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.seed-balance strong { font-size: 15px; font-weight: 800; color: #ffe08a; }
+.seed-balance svg { flex: 0 0 auto; }
+.seed-passive { flex: 1 1 240px; min-width: 0; }
+.seed-count {
+  flex: 0 0 auto;
+  font-weight: 800;
+  color: #9af8d6;
+  white-space: nowrap;
+}
+
+.seed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.seed-card {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text);
+  border-radius: 16px;
+  border: 1.5px solid rgba(150, 200, 255, 0.18);
+  background: linear-gradient(180deg, rgba(56, 64, 152, 0.55) 0%, rgba(33, 38, 106, 0.66) 100%);
+  box-shadow: 0 3px 0 rgba(6, 8, 32, 0.5);
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+.seed-card.can-buy {
+  border-color: rgba(255, 214, 120, 0.68);
+  background: linear-gradient(180deg, rgba(84, 76, 158, 0.62) 0%, rgba(46, 44, 118, 0.72) 100%);
+  box-shadow: inset 4px 0 0 var(--gold), 0 3px 0 rgba(34, 20, 6, 0.55), 0 0 20px rgba(255, 190, 90, 0.14);
+}
+.seed-card.can-buy:hover {
+  border-color: rgba(255, 226, 150, 0.9);
+  box-shadow: inset 4px 0 0 var(--gold), 0 5px 0 rgba(34, 20, 6, 0.55), 0 0 24px rgba(255, 190, 90, 0.24);
+}
+.seed-card:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.seed-card.is-locked {
+  cursor: not-allowed;
+  opacity: 0.74;
+  background: linear-gradient(180deg, rgba(45, 52, 128, 0.42) 0%, rgba(26, 31, 88, 0.58) 100%);
+  border-color: rgba(150, 190, 255, 0.12);
+  box-shadow: 0 3px 0 rgba(6, 8, 32, 0.42);
+}
+.seed-card.is-maxed {
+  cursor: default;
+  border-color: rgba(111, 240, 192, 0.34);
+  background: linear-gradient(180deg, rgba(40, 104, 104, 0.42) 0%, rgba(26, 72, 86, 0.55) 100%);
+  box-shadow: inset 4px 0 0 rgba(111, 240, 192, 0.65), 0 3px 0 rgba(5, 22, 24, 0.5);
+}
+.seed-card-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fffbea 0%, #ffe08a 58%, #ffc857 100%);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.26), 0 4px 10px rgba(0, 0, 0, 0.28), inset 0 -3px 0 rgba(140, 90, 20, 0.25);
+}
+.seed-icon-eternal_root { background: radial-gradient(circle at 35% 28%, #f1fff6 0%, #a5f0c4 58%, #5fe3a1 100%); }
+.seed-icon-light_harvest { background: radial-gradient(circle at 35% 28%, #fffbea 0%, #ffe39a 58%, #ffc857 100%); }
+.seed-icon-deep_dream { background: radial-gradient(circle at 35% 28%, #f4f1ff 0%, #c9b8ff 58%, #9c8cff 100%); }
+.seed-icon-titan_touch { background: radial-gradient(circle at 35% 28%, #fff1e8 0%, #ffc6a6 58%, #ff9a7a 100%); }
+.seed-icon-steward_extra { background: radial-gradient(circle at 35% 28%, #eef8ff 0%, #b6dcff 58%, #7fb6ff 100%); }
+.seed-card-icon svg { display: block; }
+.seed-card.is-locked .seed-card-icon { filter: grayscale(0.7) brightness(0.88); opacity: 0.75; }
+.seed-card.is-maxed .seed-card-icon { filter: none; opacity: 1; }
+
+.seed-card-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.seed-card-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.seed-card-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seed-card-level {
+  flex: 0 0 auto;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffe08a;
+  white-space: nowrap;
+}
+.seed-card-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 1.33;
+  color: #b8c2f2;
+  min-height: 29.2px;
+}
+.seed-card-effect,
+.seed-card-next {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seed-card-effect { color: #cfe0ff; font-weight: 600; }
+.seed-card-next { color: #9fb0e4; }
+.seed-card.can-buy .seed-card-next { color: #9af8d6; font-weight: 700; }
+.seed-card.is-maxed .seed-card-next.is-max { color: #9af8d6; font-weight: 700; }
+
+.seed-card-buy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 92px;
+}
+.seed-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, #ffe08a 0%, #ffc857 100%);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 2.5px 0 rgba(120, 80, 20, 0.6);
+  white-space: nowrap;
+}
+.seed-card.can-buy .seed-cost {
+  color: var(--mint-ink);
+  background: linear-gradient(180deg, #8ff6cf 0%, #4ce0ae 100%);
+  box-shadow: 0 2.5px 0 rgba(14, 104, 78, 0.7), 0 0 14px rgba(76, 224, 174, 0.3);
+}
+.seed-card-buy small {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+  color: #9fb0e4;
+  white-space: nowrap;
+}
+.seed-card.can-buy .seed-card-buy small { color: #9af8d6; font-weight: 800; }
+.seed-maxed {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mint-ink);
+  background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+}
+.seed-foot {
+  margin: 0 2px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #a9b6e8;
+}
+.seed-foot strong { color: #ffe08a; }
+
+@media (max-width: 560px) {
+  .seed-card { grid-template-columns: 36px minmax(0, 1fr); }
+  .seed-card-buy { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; justify-self: stretch; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seeds-chip.has-offer { animation: none !important; }
+  button.seeds-chip:hover { transform: none; }
+  .seed-card.can-buy:hover { transform: none; }
 }

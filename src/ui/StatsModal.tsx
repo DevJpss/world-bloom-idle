@@ -13,12 +13,15 @@ import {
   getClickGain,
   getClickValue,
   getGlobalMultiplier,
+  getLifetimeSeeds,
   getPrestigeCostMultiplier,
   getPrestigeGain,
   getPrestigeRequirement,
   getProductionBreakdown,
+  getSeedUpgradeLevel,
   getWorldStage,
   PRESTIGE_SEED_BONUS,
+  SEED_UPGRADES,
   TRAIL_LEVELS_TOTAL,
   UPGRADE_CATALOG_SIZE,
   UPGRADES,
@@ -90,10 +93,16 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
   const clickBase = getClickValue(state);
   const clickNow = getClickGain(state);
   const comboMult = getClickComboMultiplier(state);
-  const nextPrestige = getPrestigeGain(state.totalEssence, state.prestigeCount);
-  const prestigeRequirement = getPrestigeRequirement(state.prestigeCount);
+  const nextPrestige = getPrestigeGain(state.totalEssence, state.prestigeCount, state.seedUpgrades);
+  const prestigeRequirement = getPrestigeRequirement(state.prestigeCount, state.seedUpgrades);
   const prestigeCostMult = getPrestigeCostMultiplier(state.prestigeCount);
   const seedPercent = Math.round(PRESTIGE_SEED_BONUS * 100);
+  const lifetimeSeeds = getLifetimeSeeds(state);
+  const seedRelicLevels = SEED_UPGRADES.reduce(
+    (sum, def) => sum + getSeedUpgradeLevel(state.seedUpgrades, def.id),
+    0,
+  );
+  const seedRelicMax = SEED_UPGRADES.reduce((sum, def) => sum + def.maxLevel, 0);
   const totalGenerators = GENERATORS.reduce((sum, g) => sum + (state.generators[g.id] ?? 0), 0);
   const ownedGenerators = GENERATORS.filter((g) => (state.generators[g.id] ?? 0) > 0);
 
@@ -157,8 +166,14 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
             <Row label="Total gerado vitalício">{formatNumber(state.lifetimeEssence)}</Row>
             <Row label="Sementes de Luz">
               <span className="stats-gold">
-                {state.lightSeeds} <small>(+{state.lightSeeds * seedPercent}% de produção)</small>
+                {state.lightSeeds} disponíveis{' '}
+                <small>
+                  (+{lifetimeSeeds * seedPercent}% de produção; {lifetimeSeeds} ganhas no total)
+                </small>
               </span>
+            </Row>
+            <Row label="Relíquias de Luz" hint="Melhorias permanentes compradas com Sementes de Luz">
+              {seedRelicLevels}/{seedRelicMax} níveis
             </Row>
             <Row label="Renascer (prestígio)">
               {state.prestigeCount} {state.prestigeCount === 1 ? 'vez' : 'vezes'}
