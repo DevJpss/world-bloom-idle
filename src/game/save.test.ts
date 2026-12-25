@@ -68,6 +68,51 @@ describe('save/load', () => {
     expect(loaded.state.essencePerClick).toBe(2);
   });
 
+  it('persiste sementes de luz, prestígio, conquistas e cabanas', () => {
+    const base = recalcDerived(
+      makeState({
+        essence: 10,
+        totalEssence: 100,
+        lightSeeds: 7,
+        prestigeCount: 2,
+        generators: { ...INITIAL_STATE.generators, village: 2 },
+        achievements: { ...INITIAL_STATE.achievements, village: true, first_hut: true },
+      }),
+    );
+    saveGame(base, 1000);
+    const loaded = loadGame(1000 + 2000);
+    expect(loaded.state.lightSeeds).toBe(7);
+    expect(loaded.state.prestigeCount).toBe(2);
+    expect(loaded.state.generators.village).toBe(2);
+    expect(loaded.state.achievements.village).toBe(true);
+    expect(loaded.state.achievements.first_hut).toBe(true);
+    expect(loaded.state.achievements.garden).toBe(false);
+  });
+
+  it('sanitiza campos novos ausentes ou inválidos em saves antigos', () => {
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: 100,
+        state: {
+          essence: 5,
+          totalEssence: 10,
+          generators: { rain: 1 },
+          lightSeeds: -4,
+          prestigeCount: 'muitos',
+          achievements: { village: 'sim' },
+        },
+      }),
+    );
+    const loaded = loadGame(1000);
+    expect(loaded.state.lightSeeds).toBe(0);
+    expect(loaded.state.prestigeCount).toBe(0);
+    expect(loaded.state.generators.village).toBe(0);
+    expect(loaded.state.achievements.village).toBe(false);
+    expect(Object.keys(loaded.state.achievements).length).toBeGreaterThan(10);
+  });
+
   it('respeita o limite de 8h de ganho offline', () => {
     const state = recalcDerived(
       makeState({ generators: { ...INITIAL_STATE.generators, tree: 1 } }), // 2/s

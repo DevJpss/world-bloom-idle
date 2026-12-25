@@ -1,4 +1,4 @@
-export type GeneratorId = 'rain' | 'seed' | 'tree' | 'bird';
+export type GeneratorId = 'rain' | 'seed' | 'tree' | 'bird' | 'village';
 
 export type GeneratorDef = {
   id: GeneratorId;
@@ -36,7 +36,8 @@ export type AchievementId =
   | 'essence_100k'
   | 'stage_bloom'
   | 'living_world'
-  | 'civilization'
+  | 'first_hut'
+  | 'village'
   | 'milestone'
   | 'birdsong'
   | 'prestige_first'

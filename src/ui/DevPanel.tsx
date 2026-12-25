@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { STAGE_NAMES } from '../game/logic';
 import { Icon } from './icons';
 
 /**
@@ -25,8 +26,6 @@ const ESSENCE_CHOICES = [
   { label: '+10K', value: 10000 },
   { label: '+100K', value: 100000 },
 ];
-
-const STAGE_NAMES = ['Formação', 'Esfriando', 'Brotando', 'Florescendo', 'Mundo Vivo', 'Civilização'];
 
 const EVENTS: { type: SpaceEventKind; label: string }[] = [
   { type: 'meteor', label: 'Meteoro' },

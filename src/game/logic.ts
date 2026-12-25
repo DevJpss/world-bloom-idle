@@ -45,6 +45,15 @@ export const GENERATORS: GeneratorDef[] = [
     baseProduction: 8,
     minStage: 3,
   },
+  {
+    id: 'village',
+    name: 'Cabana',
+    description: 'O primeiro abrigo da civilização. Três cabanas formam uma vila.',
+    baseCost: 6000,
+    costMultiplier: 1.15,
+    baseProduction: 30,
+    minStage: 4,
+  },
 ];
 
 export const UPGRADES: UpgradeDef[] = [
@@ -173,10 +182,16 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     check: (s) => s.totalEssence >= STAGE_THRESHOLDS[4],
   },
   {
-    id: 'civilization',
-    name: 'Civilização',
-    description: 'Alcance o estágio Civilização.',
-    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[5],
+    id: 'first_hut',
+    name: 'Primeiro abrigo',
+    description: 'Construa uma Cabana.',
+    check: (s) => (s.generators.village ?? 0) >= 1,
+  },
+  {
+    id: 'village',
+    name: 'Vila formada',
+    description: 'Tenha 3 Cabanas.',
+    check: (s) => (s.generators.village ?? 0) >= 3,
   },
   {
     id: 'birdsong',
@@ -225,6 +240,7 @@ export const INITIAL_STATE: GameState = {
     seed: 0,
     tree: 0,
     bird: 0,
+    village: 0,
   },
   upgrades: {
     touch: false,
@@ -432,18 +448,16 @@ export function tick(state: GameState, deltaSeconds: number): GameState {
 
 // ---- Estágios ----
 
-export const STAGE_THRESHOLDS = [0, 30, 200, 1000, 5000, 25000] as const;
+export const STAGE_THRESHOLDS = [0, 30, 200, 1000, 5000] as const;
 export const STAGE_NAMES = [
   'Em formação',
   'Esfriando',
   'Brotando',
   'Florescendo',
   'Mundo Vivo',
-  'Civilização',
 ] as const;
 
 export function getWorldStage(totalEssence: number): { name: string; level: number } {
-  if (totalEssence >= STAGE_THRESHOLDS[5]) return { name: STAGE_NAMES[5], level: 5 };
   if (totalEssence >= STAGE_THRESHOLDS[4]) return { name: STAGE_NAMES[4], level: 4 };
   if (totalEssence >= STAGE_THRESHOLDS[3]) return { name: STAGE_NAMES[3], level: 3 };
   if (totalEssence >= STAGE_THRESHOLDS[2]) return { name: STAGE_NAMES[2], level: 2 };
@@ -538,6 +552,13 @@ export function formatNumber(value: number): string {
   }
   const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
   return `${scaled.toFixed(digits)}${units[unitIndex]}`;
+}
+
+/** Número completo com separador de milhar (pt-BR), para quem desliga a abreviação. */
+export function formatFullNumber(value: number): string {
+  if (!Number.isFinite(value)) return '∞';
+  if (value < 0) return `-${formatFullNumber(-value)}`;
+  return Math.floor(value).toLocaleString('pt-BR');
 }
 
 export function formatRate(value: number): string {

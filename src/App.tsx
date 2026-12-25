@@ -13,6 +13,7 @@ import {
   devSimulate,
   devUnlockUpgrades,
   formatDuration,
+  formatFullNumber,
   formatNumber,
   formatRate,
   generateEssence,
@@ -37,6 +38,7 @@ import {
   AUTOSAVE_INTERVAL_MS,
   clearSave,
   loadGame,
+  OFFLINE_CAP_SECONDS,
   saveGame,
   type LoadResult,
   type OfflineReport,
@@ -53,10 +55,24 @@ import { DevPanel, type SpaceEventKind } from './ui/DevPanel';
 import { PlanetInterior } from './ui/PlanetInterior';
 import { PlanetVisual } from './ui/PlanetVisual';
 import { PrestigeModal } from './ui/PrestigeModal';
+import { SettingsMenu } from './ui/SettingsMenu';
+import { getOrbSpawnInterval, getOrbTravelDuration } from './ui/orbPacing';
 import { playSfx, setSfxMuted } from './ui/sfx';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
 const MUTED_KEY = 'world-bloom-idle:muted';
+const SETTINGS_KEY = 'world-bloom-idle:settings';
+
+function loadAbbreviateSetting(): boolean {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return true;
+    const data = JSON.parse(raw) as { abbreviateNumbers?: boolean };
+    return data.abbreviateNumbers !== false;
+  } catch {
+    return true;
+  }
+}
 
 type ShopTab = 'generators' | 'upgrades' | 'achievements';
 
@@ -135,6 +151,7 @@ const GENERATOR_ICONS: Record<GeneratorId, IconName> = {
   seed: 'seed',
   tree: 'tree',
   bird: 'bird',
+  village: 'hut',
 };
 const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   touch: 'pointer',
@@ -156,7 +173,8 @@ const ACHIEVEMENT_ICONS: Record<AchievementId, IconName> = {
   essence_100k: 'leaf',
   stage_bloom: 'flower',
   living_world: 'planet',
-  civilization: 'trophy',
+  first_hut: 'hut',
+  village: 'hut',
   birdsong: 'bird',
   prestige_first: 'seed',
   prestige_3: 'seed',
@@ -180,6 +198,7 @@ function App() {
       return false;
     }
   });
+  const [abbreviate, setAbbreviate] = useState(loadAbbreviateSetting);
   const [achToasts, setAchToasts] = useState<{ id: AchievementId; key: number }[]>([]);
   const [prestigeOpen, setPrestigeOpen] = useState(false);
   const [spaceEvent, setSpaceEvent] = useState<SpaceEvent | null>(null);
@@ -200,13 +219,16 @@ function App() {
     stateRef.current = state;
   }, [state]);
 
-  // Loop de produção automática
+  // Loop de produção automática.
+  // O delta aceita até o teto offline (8h): quando a aba fica escondida o rAF para,
+  // e no primeiro frame ao voltar o tempo escondido é creditado de uma vez (mesmo
+  // teto do ganho offline, para não estourar se a aba ficar dias parada).
   useEffect(() => {
     let frame = 0;
     const loop = (time: number) => {
       if (lastTime.current != null) {
-        const delta = Math.min((time - lastTime.current) / 1000, 1);
-        setState((prev) => tick(prev, delta));
+        const delta = Math.min(Math.max(0, (time - lastTime.current) / 1000), OFFLINE_CAP_SECONDS);
+        if (delta > 0) setState((prev) => tick(prev, delta));
       }
       lastTime.current = time;
       frame = requestAnimationFrame(loop);
@@ -215,20 +237,26 @@ function App() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  // Save automático + save ao sair/ocultar a aba
+  // Save automático + save ao sair/ocultar a aba.
+  // Escondida, a produção não avança em memória: o save do momento em que a aba
+  // foi escondida é preservado (sem atualizar savedAt), para que ao voltar o loop
+  // credite o tempo parado e, se a aba for fechada, o load credite o offline.
   useEffect(() => {
     const persist = () => saveGame(stateRef.current);
-    const interval = window.setInterval(persist, AUTOSAVE_INTERVAL_MS);
+    const persistIfVisible = () => {
+      if (document.visibilityState !== 'hidden') persist();
+    };
+    const interval = window.setInterval(persistIfVisible, AUTOSAVE_INTERVAL_MS);
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') persist();
     };
-    window.addEventListener('beforeunload', persist);
+    window.addEventListener('beforeunload', persistIfVisible);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener('beforeunload', persist);
+      window.removeEventListener('beforeunload', persistIfVisible);
       document.removeEventListener('visibilitychange', onVisibility);
-      persist();
+      persistIfVisible();
     };
   }, []);
 
@@ -242,11 +270,22 @@ function App() {
     }
   }, [muted]);
 
-  // Essência visual: orbes saem dos elementos comprados e voam até o HUD
+  // Preferência de exibição dos números (abreviados ou dígitos completos)
   useEffect(() => {
-    const spawnOrb = () => {
-      const s = stateRef.current;
-      if (s.essencePerSecond <= 0) return;
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ abbreviateNumbers: abbreviate }));
+    } catch {
+      // storage indisponível: ignora
+    }
+  }, [abbreviate]);
+
+  // Essência visual: orbes saem dos elementos comprados e voam até o HUD.
+  // Quanto maior a produção por segundo, mais rápido saem e mais rápido chegam.
+  useEffect(() => {
+    let timer = 0;
+    let cancelled = false;
+
+    const spawnOrb = (eps: number) => {
       const target = document.querySelector('.hud-resource');
       if (!target) return;
       const tr = target.getBoundingClientRect();
@@ -272,15 +311,30 @@ function App() {
       }
 
       const id = orbId.current++;
-      const dur = 760 + Math.random() * 320;
+      const dur = getOrbTravelDuration(eps, Math.random());
       setOrbs((prev) => [
         ...prev,
         { id, x, y, tx: tr.left + tr.width / 2 - x, ty: tr.top + tr.height / 2 - y, dur },
       ]);
       window.setTimeout(() => setOrbs((prev) => prev.filter((o) => o.id !== id)), dur + 90);
     };
-    const interval = window.setInterval(spawnOrb, 480);
-    return () => window.clearInterval(interval);
+
+    const scheduleNext = () => {
+      const s = stateRef.current;
+      const interval = getOrbSpawnInterval(s.essencePerSecond);
+      timer = window.setTimeout(() => {
+        if (cancelled) return;
+        const current = stateRef.current;
+        if (current.essencePerSecond > 0) spawnOrb(current.essencePerSecond);
+        scheduleNext();
+      }, interval);
+    };
+
+    scheduleNext();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   // Conquistas recém-desbloqueadas viram toast + som
@@ -458,6 +512,8 @@ function App() {
   const ownedSeed = state.generators.seed ?? 0;
   const ownedTree = state.generators.tree ?? 0;
   const ownedBird = state.generators.bird ?? 0;
+  const ownedVillage = state.generators.village ?? 0;
+  const hutCount = Math.min(3, ownedVillage);
   const hasRain = ownedRain > 0;
   const raindrops = Math.min(8, ownedRain + (state.upgrades.cloud ? 3 : 0));
   const sproutCount = Math.min(4, ownedSeed);
@@ -467,6 +523,11 @@ function App() {
     (state.upgrades.fertilizer ? 2 : 0) + (stage.level >= 3 ? 1 : 0) + (stage.level >= 4 ? 1 : 0),
   );
   const birdCount = Math.min(2, ownedBird);
+  const essenceText = abbreviate ? formatNumber(state.essence) : formatFullNumber(state.essence);
+  const essenceFontSize =
+    !abbreviate && essenceText.length > 9
+      ? `min(${Math.max(16, 40 - (essenceText.length - 9) * 2)}px, 7.2vw)`
+      : undefined;
 
   return (
     <div className="game">
@@ -481,20 +542,22 @@ function App() {
 
         <div className="hud-resource">
           <span className="resource-icon" aria-hidden="true"><Icon name="leaf" size={26} /></span>
-          <span className="resource-value">{formatNumber(state.essence)}</span>
+          <span
+            className="resource-value"
+            style={essenceFontSize ? { fontSize: essenceFontSize } : undefined}
+          >
+            {essenceText}
+          </span>
           <span className="resource-rate">+{formatRate(state.essencePerSecond)}/s</span>
         </div>
 
         <div className="hud-side">
-          <button
-            type="button"
-            className="hud-icon-btn"
-            onClick={() => setMuted((m) => !m)}
-            aria-label={muted ? 'Ativar sons' : 'Silenciar sons'}
-            title={muted ? 'Ativar sons' : 'Silenciar sons'}
-          >
-            <Icon name={muted ? 'mute' : 'sound'} size={18} />
-          </button>
+          <SettingsMenu
+            abbreviate={abbreviate}
+            onToggleAbbreviate={() => setAbbreviate((v) => !v)}
+            muted={muted}
+            onToggleMuted={() => setMuted((m) => !m)}
+          />
           {state.lightSeeds > 0 && (
             <span
               className="hud-chip seeds-chip"
@@ -621,6 +684,7 @@ function App() {
                   song={state.upgrades.song}
                   touch={state.upgrades.touch}
                   bloomKey={stageUp?.key ?? 0}
+                  hutCount={hutCount}
                 />
 
                 {floaters.map((f) => (
@@ -669,6 +733,7 @@ function App() {
             treeCount={treeCount}
             flowerCount={flowerCount}
             birdCount={birdCount}
+            hutCount={hutCount}
           />
         </section>
 

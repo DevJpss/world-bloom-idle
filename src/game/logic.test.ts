@@ -9,6 +9,7 @@ import {
   devSimulate,
   devUnlockUpgrades,
   formatDuration,
+  formatFullNumber,
   countUnlockedAchievements,
   formatNumber,
   formatRate,
@@ -66,6 +67,12 @@ describe('formatNumber / formatRate / formatDuration', () => {
     expect(formatDuration(3600)).toBe('1h 0m');
     expect(formatDuration(3660)).toBe('1h 1m');
   });
+
+  it('formatFullNumber usa dígitos completos com separador pt-BR', () => {
+    expect(formatFullNumber(1234)).toBe('1.234');
+    expect(formatFullNumber(11_800_000)).toBe('11.800.000');
+    expect(formatFullNumber(0)).toBe('0');
+  });
 });
 
 describe('clique e tick', () => {
@@ -84,6 +91,15 @@ describe('clique e tick', () => {
     const next = tick(recalcDerived(producing), 10);
     expect(next.essence).toBeCloseTo(2, 5);
     expect(next.totalEssence).toBeCloseTo(2, 5);
+  });
+
+  it('tick credita intervalos longos (tempo com a aba escondida/dormindo)', () => {
+    const producing = recalcDerived(makeState({ generators: { ...INITIAL_STATE.generators, rain: 10 } }));
+    // 10 gotas = 1/s (× conquistas); 1h parada rende 3600s de produção
+    const afterHour = tick(producing, 3600);
+    expect(afterHour.essence).toBeCloseTo(producing.essencePerSecond * 3600, 6);
+    expect(afterHour.lifetimeEssence).toBeCloseTo(producing.essencePerSecond * 3600, 6);
+    expect(afterHour.totalEssence).toBeCloseTo(producing.essencePerSecond * 3600, 6);
   });
 });
 
@@ -141,33 +157,38 @@ describe('multiplicadores e estágios', () => {
     expect(Object.values(all.upgrades).every(Boolean)).toBe(true);
   });
 
-  it('estágios do mundo por total de essência (6 eras)', () => {
+  it('estágios do mundo por total de essência (5 eras)', () => {
     expect(getWorldStage(0).level).toBe(0);
     expect(getWorldStage(30)).toEqual({ name: 'Esfriando', level: 1 });
     expect(getWorldStage(200)).toEqual({ name: 'Brotando', level: 2 });
     expect(getWorldStage(1000)).toEqual({ name: 'Florescendo', level: 3 });
     expect(getWorldStage(5000)).toEqual({ name: 'Mundo Vivo', level: 4 });
-    expect(getWorldStage(25_000)).toEqual({ name: 'Civilização', level: 5 });
+    expect(getWorldStage(25_000)).toEqual({ name: 'Mundo Vivo', level: 4 });
   });
 
   it('geradores são desbloqueados pela era do mundo', () => {
-    const richButYoung = makeState({ essence: 10_000, totalEssence: 0 });
+    const richButYoung = makeState({ essence: 100_000, totalEssence: 0 });
     expect(buyGenerator(richButYoung, 'seed')).toBe(richButYoung);
     expect(buyGenerator(richButYoung, 'tree')).toBe(richButYoung);
     expect(buyGenerator(richButYoung, 'bird')).toBe(richButYoung);
+    expect(buyGenerator(richButYoung, 'village')).toBe(richButYoung);
     // gota de chuva está disponível desde o início
     expect(buyGenerator(richButYoung, 'rain').generators.rain).toBe(1);
 
-    const cooled = makeState({ essence: 10_000, totalEssence: 30 });
+    const cooled = makeState({ essence: 100_000, totalEssence: 30 });
     expect(buyGenerator(cooled, 'seed').generators.seed).toBe(1);
     expect(buyGenerator(cooled, 'tree')).toBe(cooled);
 
-    const sprouting = makeState({ essence: 10_000, totalEssence: 200 });
+    const sprouting = makeState({ essence: 100_000, totalEssence: 200 });
     expect(buyGenerator(sprouting, 'tree').generators.tree).toBe(1);
     expect(buyGenerator(sprouting, 'bird')).toBe(sprouting);
 
-    const blooming = makeState({ essence: 10_000, totalEssence: 1000 });
+    const blooming = makeState({ essence: 100_000, totalEssence: 1000 });
     expect(buyGenerator(blooming, 'bird').generators.bird).toBe(1);
+    expect(buyGenerator(blooming, 'village')).toBe(blooming);
+
+    const living = makeState({ essence: 100_000, totalEssence: 5000 });
+    expect(buyGenerator(living, 'village').generators.village).toBe(1);
   });
 
   it('marcos: x2 a cada 25/50/100/200... unidades', () => {
@@ -208,12 +229,12 @@ describe('ferramentas de desenvolvimento', () => {
 
   it('devAddGenerators soma e recalcula a produção', () => {
     const next = devAddGenerators(makeState(), 10);
-    expect(next.generators).toEqual({ rain: 10, seed: 10, tree: 10, bird: 10 });
+    expect(next.generators).toEqual({ rain: 10, seed: 10, tree: 10, bird: 10, village: 10 });
     expect(next.essencePerSecond).toBeGreaterThan(0);
   });
 
   it('devJumpStage posiciona no estágio pedido', () => {
-    for (let level = 0; level <= 5; level++) {
+    for (let level = 0; level <= 4; level++) {
       const jumped = devJumpStage(makeState({ totalEssence: 9999 }), level);
       expect(getWorldStage(jumped.totalEssence).level).toBe(level);
     }
@@ -252,6 +273,17 @@ describe('conquistas', () => {
     const withMilestone = buyGenerator(makeState({ essence: 100_000, totalEssence: 500 }), 'rain', 'max');
     expect(withMilestone.generators.rain).toBeGreaterThanOrEqual(25);
     expect(withMilestone.achievements.milestone).toBe(true);
+  });
+
+  it('cabanas desbloqueiam conquistas de vila', () => {
+    const worldAlive = makeState({ totalEssence: 5000, essence: 10_000_000 });
+    const one = buyGenerator(worldAlive, 'village');
+    expect(one.generators.village).toBe(1);
+    expect(one.achievements.first_hut).toBe(true);
+    expect(one.achievements.village).toBe(false);
+    const three = buyGenerator({ ...one, essence: 10_000_000 }, 'village', 'max');
+    expect(three.generators.village).toBeGreaterThanOrEqual(3);
+    expect(three.achievements.village).toBe(true);
   });
 
   it('conquistas de essência usam a essência vitalícia', () => {
@@ -296,7 +328,7 @@ describe('prestígio (renascer)', () => {
         essence: 12_345,
         totalEssence: 18_000,
         lifetimeEssence: 50_000,
-        generators: { rain: 30, seed: 5, tree: 2, bird: 1 },
+        generators: { rain: 30, seed: 5, tree: 2, bird: 1, village: 2 },
         upgrades: { touch: true, cloud: true, fertilizer: false, song: false },
         achievements: { ...INITIAL_STATE.achievements, first_touch: true, first_rain: true, milestone: true },
         totalClicks: 77,
@@ -311,7 +343,7 @@ describe('prestígio (renascer)', () => {
     expect(gain).toBe(3);
     expect(after.essence).toBe(0);
     expect(after.totalEssence).toBe(0);
-    expect(after.generators).toEqual({ rain: 0, seed: 0, tree: 0, bird: 0 });
+    expect(after.generators).toEqual({ rain: 0, seed: 0, tree: 0, bird: 0, village: 0 });
     expect(after.upgrades).toEqual({ touch: false, cloud: false, fertilizer: false, song: false });
     expect(after.lightSeeds).toBe(4);
     expect(after.prestigeCount).toBe(1);

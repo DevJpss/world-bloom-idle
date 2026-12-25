@@ -14,7 +14,15 @@ type PlanetInteriorProps = {
   treeCount: number;
   flowerCount: number;
   birdCount: number;
+  /** quantas cabanas (gerador Cabana) aparecem na vila (0–3) */
+  hutCount: number;
 };
+
+const WIN_HUTS = [
+  { x: 204, y: 131.6 },
+  { x: 228, y: 135 },
+  { x: 251, y: 137.4 },
+];
 
 type Slot = { x: number; y: number; scale: number };
 
@@ -111,12 +119,15 @@ export const PlanetInterior = memo(function PlanetInterior({
   treeCount,
   flowerCount,
   birdCount,
+  hutCount,
 }: PlanetInteriorProps) {
   const watery = stageLevel >= 2;
-  const village = stageLevel >= 5;
 
   return (
-    <div className={`world-window window-stage-${stageLevel}`} aria-hidden="true">
+    <div
+      className={`world-window window-stage-${stageLevel} ${hutCount > 0 ? 'window-village' : ''}`}
+      aria-hidden="true"
+    >
       <svg className="window-svg" viewBox="0 0 400 170" preserveAspectRatio="xMidYMax slice">
         <defs>
           <radialGradient id="winLavaGrad">
@@ -216,29 +227,44 @@ export const PlanetInterior = memo(function PlanetInterior({
         <GlassPlants slots={WIN_SPROUTS} count={sproutCount} icon="sprout" size={13} kind="sprout" />
         <GlassPlants slots={WIN_FLOWERS} count={flowerCount} icon="flower" size={13} kind="flower" />
 
-        {/* vila (era Civilização) */}
-        {village && (
+        {/* vila (gerador Cabana): 1–3 casinhas; 2+ solta fumaça; 3 forma a vila com fogueira */}
+        {hutCount > 0 && (
           <g className="win-village">
-            <Hut x={204} y={131.6} />
-            <Hut x={228} y={135} />
-            <Hut x={251} y={137.4} />
-            <g transform="translate(240 141)">
-              <ellipse className="win-fire-glow" cx="0" cy="-4" rx="15" ry="9" fill="url(#winFireGlow)" />
-              <rect x="-7" y="-1.6" width="14" height="2.8" rx="1.4" fill="#8a5a3c" stroke="#3a3056" strokeWidth="1.2" />
-              <path className="win-flame" d="M0 -15 C 4 -10 5.4 -6.6 4 -3.2 -2 -5.6 -2.6 -9.6 0 -15Z" fill="#ff9a3c" stroke="#3a3056" strokeWidth="1.2" strokeLinejoin="round" />
-              <path className="win-flame inner" d="M0.4 -10 C 2 -7.4 2.6 -5.2 1.8 -3.4 -0.8 -4.8 -1 -7.2 0.4 -10Z" fill="#ffe27a" />
-            </g>
-            <g className="win-chimney-smoke">
-              <circle cx="256" cy="118" r="3.4" />
-              <circle cx="262" cy="111" r="2.6" />
-              <circle cx="257" cy="105" r="2" />
-            </g>
+            {WIN_HUTS.slice(0, hutCount).map((hut, i) => (
+              <Hut key={i} x={hut.x} y={hut.y} />
+            ))}
+            {hutCount >= 2 && (
+              <g className="win-chimney-smoke">
+                <circle cx="256" cy="118" r="3.4" />
+                <circle cx="262" cy="111" r="2.6" />
+                <circle cx="257" cy="105" r="2" />
+              </g>
+            )}
+            {hutCount >= 3 && (
+              <g transform="translate(240 141)">
+                <ellipse className="win-fire-glow" cx="0" cy="-4" rx="15" ry="9" fill="url(#winFireGlow)" />
+                <rect x="-7" y="-1.6" width="14" height="2.8" rx="1.4" fill="#8a5a3c" stroke="#3a3056" strokeWidth="1.2" />
+                <path
+                  className="win-flame"
+                  d="M0 -15 C 4 -10 5.4 -6.6 4 -3.2 -2 -5.6 -2.6 -9.6 0 -15Z"
+                  fill="#ff9a3c"
+                  stroke="#3a3056"
+                  strokeWidth="1.2"
+                  strokeLinejoin="round"
+                />
+                <path
+                  className="win-flame inner"
+                  d="M0.4 -10 C 2 -7.4 2.6 -5.2 1.8 -3.4 -0.8 -4.8 -1 -7.2 0.4 -10Z"
+                  fill="#ffe27a"
+                />
+              </g>
+            )}
           </g>
         )}
 
         {/* nuvem de chuva (se você tem Gotas de Chuva) */}
         {hasRain && stageLevel >= 1 && (
-          <g className="win-rain">
+          <g className="win-rain" transform="translate(0 6)">
             <g className="win-cloud">
               <ellipse cx="72" cy="34" rx="30" ry="10.5" fill="#ffffff" />
               <circle cx="55" cy="28" r="11" fill="#ffffff" />
@@ -290,7 +316,7 @@ export const PlanetInterior = memo(function PlanetInterior({
               <animateMotion
                 dur="15s"
                 repeatCount="indefinite"
-                path="M -20 48 C 80 24 180 60 280 40 C 330 30 380 44 430 36"
+                path="M -20 54 C 80 30 180 66 280 46 C 330 36 380 50 430 42"
               />
               <g transform="translate(-10 -10)">
                 <FlyingBird />
@@ -302,7 +328,7 @@ export const PlanetInterior = memo(function PlanetInterior({
                   dur="18s"
                   begin="-6s"
                   repeatCount="indefinite"
-                  path="M 430 64 C 320 40 220 72 120 50 C 70 40 20 54 -30 46"
+                  path="M 430 70 C 320 46 220 78 120 56 C 70 46 20 60 -30 52"
                 />
                 <g transform="translate(-8 -8) scale(0.8)">
                   <FlyingBird delay={0.15} />

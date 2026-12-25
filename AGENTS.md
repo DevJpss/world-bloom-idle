@@ -25,7 +25,8 @@ mate o processo da porta 5173 e suba o dev server de novo.
   - `ui/sfx.ts`: sons procedurais (Web Audio; sem arquivos). Mudo em `world-bloom-idle:muted`.
   - `ui/PrestigeModal.tsx`: modal de “Renascer” (prestígio).
 - Mapeamento id→ícone fica na UI (`GENERATOR_ICONS`, `UPGRADE_ICONS`, `ACHIEVEMENT_ICONS`); a lógica não conhece ícones.
-- Progressão: 6 eras (`STAGE_THRESHOLDS`), geradores com `minStage`, conquistas (+1% cada), prestígio (`lightSeeds`, +5% cada; `getPrestigeGain = floor(sqrt(total/2000))`). Eventos espaciais e reações do planeta são UI (classes `look-*` em `.planet`).
+- Progressão: 5 eras (`STAGE_THRESHOLDS` = [0, 30, 200, 1000, 5000]), geradores com `minStage` (a vila vem do gerador `village`/Cabana, não de uma era), 18 conquistas (+1% cada), prestígio (`lightSeeds`, +5% cada; `getPrestigeGain = floor(sqrt(total/2000))`). Eventos espaciais e reações do planeta são UI (classes `look-*` em `.planet`).
+- `ui/SettingsMenu.tsx` guarda preferências de UI em `localStorage` (`world-bloom-idle:settings`: `abbreviateNumbers`; `world-bloom-idle:muted`). A lógica não conhece essas preferências: o contador usa `formatNumber` ou `formatFullNumber`.
 
 ## UI/visual
 
@@ -33,7 +34,8 @@ mate o processo da porta 5173 e suba o dev server de novo.
 - Paleta: espaço índigo (`#0d1233`→`#1e2254`), painéis creme (`#fffdf8`/`#fff8ea`), acentos azul `#3f93d8`, verde `#1f7a4a`/`#7bdc93`, amarelo `#ffd45c`.
 - O planeta tem 5 estágios (`planet-stage-0..4`) controlados por CSS vars em `.planet`; a sombra de terminador gira com `.world-night`.
 - O rosto do planeta tem camadas (`eyes-sleep/eyes-normal/eyes-happy`, `mouth-sleep/smile/big/happy`) controladas por CSS a partir de `.planet-stage-N` e `.planet.is-happy`. Sem bochechas.
-- Orbes de essência (`essence-fx`/`essence-orb`) nascem nos elementos comprados e voam até `.hud-resource`.
+- Orbes de essência (`essence-fx`/`essence-orb`) nascem nos elementos comprados e voam até `.hud-resource`; intervalo/duração escalam com a produção via `ui/orbPacing.ts` (funções puras testadas).
+- Janela de close-up (`PlanetInterior.tsx`): `viewBox="0 0 400 170"` com `preserveAspectRatio="xMidYMax slice"`; o CSS mantém `aspect-ratio: 400 / 170` (altura em `--win-h`) para não cortar o céu (nuvem/pássaros) nem o chão. A vila aparece pelo `hutCount` (gerador Cabana), não pela era.
 
 ## Fluxo recomendado
 

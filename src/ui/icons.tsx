@@ -282,6 +282,38 @@ const ICONS = {
       <path d="M30 18l11 12M41 18 30 30" fill="none" stroke="#e06a6a" strokeWidth="3.6" strokeLinecap="round" />
     </>
   ),
+  gear: (
+    <>
+      <g fill="#cfe3f7" stroke={INK} strokeWidth="3">
+        <rect x="20.6" y="3" width="6.8" height="42" rx="3" />
+        <rect x="20.6" y="3" width="6.8" height="42" rx="3" transform="rotate(45 24 24)" />
+        <rect x="20.6" y="3" width="6.8" height="42" rx="3" transform="rotate(90 24 24)" />
+        <rect x="20.6" y="3" width="6.8" height="42" rx="3" transform="rotate(135 24 24)" />
+      </g>
+      <circle cx="24" cy="24" r="12" fill="#e6f2fb" stroke={INK} strokeWidth="3" />
+      <circle cx="24" cy="24" r="4.6" fill="#fffdf8" stroke={INK} strokeWidth="3" />
+    </>
+  ),
+  hut: (
+    <>
+      <path
+        d="M9 24 24 9l15 15v17a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2Z"
+        fill="#f2d9b0"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6 25 24 7l18 18-3.4 3.4L24 14.4 9.4 28.4Z"
+        fill="#d96b4f"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <rect x="20" y="28" width="8" height="13" rx="1.4" fill="#8a5a3c" stroke={INK} strokeWidth="2.4" />
+      <rect x="30" y="28" width="6" height="6" rx="1.2" fill="#ffd45c" stroke={INK} strokeWidth="2.2" />
+    </>
+  ),
   sliders: (
     <>
       <path d="M8 14h32M8 24h32M8 34h32" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
