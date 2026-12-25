@@ -1,11 +1,17 @@
-import { memo } from 'react';
-import { FlyingBird, Sprite } from './icons';
+import { memo, type CSSProperties } from 'react';
+import { STAGE_NAMES } from '../game/logic';
+import { SKY_MOMENT_LABELS, getSkyFromPhase } from './dayCycle';
+import { FlyingBird, Icon, Sprite } from './icons';
 
 /**
  * Visualização interna do planeta: uma janela em close na superfície,
- * na base da cena (onde ficavam as colinas). Reflete a era do mundo e o
- * que o jogador construiu: magma → rocha → água → plantas → vila.
+ * na base da cena (onde ficavam as colinas). Reflete a era do mundo, o que o
+ * jogador construiu (magma → rocha → água → plantas → vila) e o céu do momento:
+ * ciclo dia/noite (sol, lua, estrelas, luzes acesas) e eventos espaciais
+ * (meteoros, chuva de estrelas e eclipse) aparecem aqui também.
  */
+
+type WindowEventType = 'meteor' | 'shooting' | 'eclipse';
 
 type PlanetInteriorProps = {
   stageLevel: number;
@@ -16,12 +22,24 @@ type PlanetInteriorProps = {
   birdCount: number;
   /** quantas cabanas (gerador Cabana) aparecem na vila (0–3) */
   hutCount: number;
+  /** fase do ciclo dia/noite (0..1), já quantizada pela cena */
+  skyPhase: number;
+  eventType: WindowEventType | null;
+  eventId: number;
+  eventDir: 'left' | 'right';
 };
 
 const WIN_HUTS = [
   { x: 204, y: 131.6 },
   { x: 228, y: 135 },
   { x: 251, y: 137.4 },
+];
+
+// posição do centro da janelinha acesa de cada cabana (para o brilho noturno)
+const HUT_WINDOW_GLOW = [
+  { x: 210.7, y: 124.8 },
+  { x: 234.7, y: 128.2 },
+  { x: 257.7, y: 130.6 },
 ];
 
 type Slot = { x: number; y: number; scale: number };
@@ -46,12 +64,70 @@ const WIN_FLOWERS: Slot[] = [
   { x: 30, y: 134.4, scale: 0.92 },
 ];
 
+// tufos de grama (x, y sobre a curva do chão)
+const WIN_TUFTS: [number, number][] = [
+  [24, 136.2],
+  [50, 131.6],
+  [86, 127.4],
+  [118, 125.2],
+  [148, 125.4],
+  [176, 126.8],
+  [284, 138.6],
+  [304, 140.4],
+  [350, 140.8],
+  [372, 139.2],
+  [392, 135.6],
+];
+
+// estrelas fixas do céu da janela (posições determinísticas em %, y só no céu)
+const WIN_STARS = Array.from({ length: 26 }, (_, i) => {
+  const nx = Math.sin((i + 1) * 12.9898) * 43758.5453;
+  const ny = Math.sin((i + 1) * 78.233) * 12543.123;
+  const fx = Math.abs(nx - Math.trunc(nx));
+  const fy = Math.abs(ny - Math.trunc(ny));
+  return {
+    x: Number((4 + fx * 92).toFixed(1)),
+    y: Number((6 + fy * 40).toFixed(1)),
+    size: Number((1.2 + ((i * 7) % 5) * 0.42).toFixed(2)),
+    delay: `${((i % 6) * 0.45).toFixed(2)}s`,
+    spark: i % 7 === 0,
+  };
+});
+
+type Streak = { sx: number; sy: number; ex: number; ey: number; dur: number; delay: number };
+
+const WIN_METEOR_BIG: Streak = { sx: -16, sy: 2, ex: 112, ey: 44, dur: 1.9, delay: 0 };
+const WIN_METEOR_SHOWER: Streak[] = [
+  { sx: -12, sy: 5, ex: 56, ey: 38, dur: 1.5, delay: 0 },
+  { sx: 18, sy: -4, ex: 102, ey: 34, dur: 1.75, delay: 0.22 },
+  { sx: -14, sy: 13, ex: 46, ey: 50, dur: 1.6, delay: 0.45 },
+  { sx: 32, sy: 1, ex: 112, ey: 40, dur: 1.7, delay: 0.7 },
+  { sx: -8, sy: 9, ex: 68, ey: 48, dur: 1.5, delay: 0.95 },
+];
+
+function streakStyle(dir: 'left' | 'right', spec: Streak): CSSProperties {
+  const sx = dir === 'left' ? spec.sx : 100 - spec.sx;
+  const ex = dir === 'left' ? spec.ex : 100 - spec.ex;
+  return {
+    '--sx': `${sx}%`,
+    '--sy': `${spec.sy}%`,
+    '--ex': `${ex}%`,
+    '--ey': `${spec.ey}%`,
+    '--dur': `${spec.dur}s`,
+    '--delay': `${spec.delay}s`,
+  } as CSSProperties;
+}
+
 const GROUND_PATH =
   'M0 140 C 20 136 40 132 60 130 C 90 126.5 110 125 130 125 ' +
   'C 160 125 175 126.5 190 129 C 220 133.5 240 136 260 137 ' +
   'C 290 139 305 141 320 141 C 350 141 375 138 400 134 L 400 170 L 0 170 Z';
 const SOIL_PATH =
   'M0 155 C 40 150 80 149 130 151 C 180 153 230 157 300 157 C 340 157 375 154 400 151 L 400 170 L 0 170 Z';
+const RIDGE_FAR_PATH =
+  'M0 118 C 24 104 44 92 66 96 C 86 100 96 112 112 110 C 130 108 142 90 164 88 ' +
+  'C 184 86 198 102 214 106 C 232 110 246 100 264 96 C 286 92 302 104 322 108 ' +
+  'C 342 112 362 100 382 102 C 390 103 396 108 400 110 L 400 170 L 0 170 Z';
 const HILL_PATH =
   'M0 132 C 40 112 90 106 135 120 C 170 131 200 108 250 108 C 300 108 330 126 365 120 C 382 117 392 121 400 126 L 400 170 L 0 170 Z';
 
@@ -75,6 +151,7 @@ function GlassPlants({
         const s = size * slot.scale;
         return (
           <g key={`${kind}-${i}`} transform={`translate(${slot.x} ${slot.y})`}>
+            <ellipse className="win-plant-shadow" cx="0" cy="0.8" rx={s * 0.3} ry={s * 0.09} />
             <g className="win-pop" style={{ animationDelay: `${i * 0.12}s` }}>
               <g
                 className={`win-sway ${kind}`}
@@ -103,11 +180,35 @@ function WindowButterfly({ alt }: { alt?: boolean }) {
 function Hut({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <path d="M-12 0V-10L0-19l12 9V0Z" fill="#f2d9b0" stroke="#3a3056" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M-15 -9 0 -21l15 12-3 1.6L0 -16l-12 8.6Z" fill="#d96b4f" stroke="#3a3056" strokeWidth="1.6" strokeLinejoin="round" />
-      <rect x="-3" y="-8" width="6" height="8" fill="#8a5a3c" stroke="#3a3056" strokeWidth="1.2" />
-      <rect x="4" y="-11" width="4.4" height="4.4" fill="#ffd45c" stroke="#3a3056" strokeWidth="1" />
-      <rect x="5" y="-19" width="3.4" height="5" fill="#b08968" stroke="#3a3056" strokeWidth="1.2" />
+      <ellipse className="win-hut-shadow" cx="0" cy="1.4" rx="15" ry="2.8" />
+      {/* parede de madeira clara */}
+      <path
+        d="M-11.5 0 V-11.5 L0 -19.5 L11.5 -11.5 V0 Z"
+        fill="#f4e2c2"
+        stroke="#2b2238"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      {/* tábuas */}
+      <path d="M-7.8 -10.6 V-0.6 M-4.2 -12.6 V-0.6 M4.4 -10.6 V-7.4" stroke="#c9ab84" strokeWidth="0.9" strokeLinecap="round" />
+      {/* porta */}
+      <path d="M-5.6 0 V-10.4 a2.4 2.4 0 0 1 4.8 0 V0 Z" fill="#7a4f33" stroke="#2b2238" strokeWidth="1.3" strokeLinejoin="round" />
+      <circle cx="-2.1" cy="-5" r="0.62" fill="#f2bf4a" />
+      {/* janelinha acesa */}
+      <rect x="4.2" y="-9.4" width="4.8" height="4.8" rx="0.7" fill="#ffd45c" stroke="#2b2238" strokeWidth="1.2" />
+      <path d="M6.6 -9.2 V-4.8 M4.4 -7 H8.8" stroke="#2b2238" strokeWidth="0.7" />
+      {/* telhado de barro com cumeeira e beirado */}
+      <path
+        d="M-15.4 -9.6 L0 -22.4 L15.4 -9.6 L12.6 -8 L0 -18.6 L-12.6 -8 Z"
+        fill="#d4634a"
+        stroke="#2b2238"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M-7.4 -13.6 L0 -19.6 L7.4 -13.6" fill="none" stroke="#f09a72" strokeWidth="1.1" strokeLinecap="round" />
+      {/* chaminé */}
+      <path d="M4.8 -20.8 V-18.8" fill="none" />
+      <rect x="4.6" y="-23.4" width="3.8" height="6.2" rx="0.6" fill="#b08968" stroke="#2b2238" strokeWidth="1.3" />
     </g>
   );
 }
@@ -120,33 +221,105 @@ export const PlanetInterior = memo(function PlanetInterior({
   flowerCount,
   birdCount,
   hutCount,
+  skyPhase,
+  eventType,
+  eventId,
+  eventDir,
 }: PlanetInteriorProps) {
   const watery = stageLevel >= 2;
+  const sky = getSkyFromPhase(skyPhase);
+  const eclipse = eventType === 'eclipse';
+  const meteor = eventType === 'meteor' || eventType === 'shooting';
+  const skyMomentLabel = eclipse ? 'Eclipse' : SKY_MOMENT_LABELS[sky.moment];
+  const stageName = STAGE_NAMES[Math.max(0, Math.min(STAGE_NAMES.length - 1, stageLevel))];
+
+  const winStyle = {
+    '--sky-night': sky.night.toFixed(3),
+    '--sky-daylight': sky.daylight.toFixed(3),
+  } as CSSProperties;
 
   return (
     <div
-      className={`world-window window-stage-${stageLevel} ${hutCount > 0 ? 'window-village' : ''}`}
+      className={`world-window window-stage-${stageLevel} ${hutCount > 0 ? 'window-village' : ''} ${eclipse ? 'is-eclipse' : ''}`}
+      style={winStyle}
       aria-hidden="true"
     >
+      {/* céu da janela: sol, lua, estrelas, meteoros e eclipse */}
+      <div className="win-sky">
+        <div className="win-stars">
+          {WIN_STARS.map((star, i) =>
+            star.spark ? (
+              <i
+                key={i}
+                className="win-star spark"
+                style={{ left: `${star.x}%`, top: `${star.y}%`, animationDelay: star.delay }}
+              />
+            ) : (
+              <i
+                key={i}
+                className="win-star"
+                style={{
+                  left: `${star.x}%`,
+                  top: `${star.y}%`,
+                  width: star.size,
+                  height: star.size,
+                  animationDelay: star.delay,
+                }}
+              />
+            ),
+          )}
+        </div>
+
+        <span
+          className={`win-orb sun ${sky.daylight > 0.04 && !eclipse ? 'is-up' : ''}`}
+          style={{ left: `${sky.sunX.toFixed(1)}%`, top: `${sky.sunY.toFixed(1)}%` }}
+        />
+        <span
+          className={`win-orb moon ${sky.night > 0.04 && !eclipse ? 'is-up' : ''}`}
+          style={{ left: `${sky.moonX.toFixed(1)}%`, top: `${sky.moonY.toFixed(1)}%` }}
+        />
+        <span className="win-cloudlet c1" />
+        <span className="win-cloudlet c2" />
+
+        {meteor && (
+          <span className="win-meteors" key={`wm-${eventId}`}>
+            {(eventType === 'meteor' ? [WIN_METEOR_BIG] : WIN_METEOR_SHOWER).map((m, i) => (
+              <i
+                key={i}
+                className={`win-meteor ${eventType === 'meteor' ? 'big' : 'small'} ${eventDir === 'right' ? 'rev' : ''}`}
+                style={streakStyle(eventDir, m)}
+              />
+            ))}
+          </span>
+        )}
+      </div>
+
       <svg className="window-svg" viewBox="0 0 400 170" preserveAspectRatio="xMidYMax slice">
         <defs>
           <radialGradient id="winLavaGrad">
-            <stop offset="0%" stopColor="#ffe27a" />
-            <stop offset="50%" stopColor="#ff9a3c" />
+            <stop offset="0%" stopColor="#fff0a8" />
+            <stop offset="45%" stopColor="#ff9a3c" />
             <stop offset="100%" stopColor="#c2401c" />
           </radialGradient>
           <radialGradient id="winFireGlow">
             <stop offset="0%" stopColor="#ffe27a" stopOpacity="0.9" />
             <stop offset="100%" stopColor="#ff9a3c" stopOpacity="0" />
           </radialGradient>
+          <radialGradient id="winWarmGlow">
+            <stop offset="0%" stopColor="#ffe9a0" stopOpacity="0.95" />
+            <stop offset="45%" stopColor="#ffb24a" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#ffb24a" stopOpacity="0" />
+          </radialGradient>
         </defs>
 
-        {/* colinas ao fundo */}
+        {/* serras ao fundo + colina do meio */}
+        <path className="win-ridge-far" d={RIDGE_FAR_PATH} />
         <path className="win-hill" d={HILL_PATH} />
 
         {/* chão e corte do solo */}
         <path className="win-ground" d={GROUND_PATH} />
         <path className="win-soil" d={SOIL_PATH} />
+        <path className="win-soil-line" d="M0 155 C 40 150 80 149 130 151 C 180 153 230 157 300 157 C 340 157 375 154 400 151" />
         <circle className="win-pebble" cx="60" cy="161" r="2.4" />
         <circle className="win-pebble" cx="150" cy="163" r="1.8" />
         <circle className="win-pebble" cx="246" cy="162" r="2.6" />
@@ -156,8 +329,9 @@ export const PlanetInterior = memo(function PlanetInterior({
         {/* era do magma: lago de lava, rachaduras e brasas */}
         {stageLevel === 0 ? (
           <>
+            <ellipse className="win-lava-glow" cx="300" cy="146" rx="64" ry="17" fill="url(#winFireGlow)" />
             <ellipse className="win-lava" cx="300" cy="148" rx="48" ry="9" fill="url(#winLavaGrad)" />
-            <ellipse className="win-lava-glow" cx="300" cy="146" rx="62" ry="16" fill="url(#winFireGlow)" />
+            <path className="win-lava-crust" d="M276 148 C 284 144 292 150 300 146 C 310 142 320 149 328 146" />
             <g className="win-embers">
               <circle cx="282" cy="136" r="1.6" />
               <circle cx="300" cy="130" r="1.3" />
@@ -180,9 +354,13 @@ export const PlanetInterior = memo(function PlanetInterior({
             </g>
             {watery ? (
               <>
+                <ellipse className="win-pond-bank" cx="316" cy="144.5" rx="44" ry="10" />
                 <ellipse className="win-pond" cx="316" cy="143" rx="38" ry="7.5" />
+                <path className="win-pond-rim" d="M279 142 C 288 137 306 135 324 136 C 338 137 349 140 354 143" />
                 <ellipse className="win-glint" cx="304" cy="141.4" rx="9" ry="1.5" />
-                <ellipse className="win-glint g2" cx="328" cy="144.4" rx="6" ry="1.1" />
+                <ellipse className="win-glint g2" cx="331" cy="144.6" rx="6" ry="1.1" />
+                <ellipse className="win-lily" cx="340" cy="143.6" rx="3.4" ry="1.6" />
+                <ellipse className="win-lily" cx="289" cy="141.6" rx="2.6" ry="1.3" />
                 {stageLevel >= 3 && (
                   <g className="win-fish">
                     <g>
@@ -192,8 +370,8 @@ export const PlanetInterior = memo(function PlanetInterior({
                         path="M 298 142 C 306 138 318 138 324 142 C 318 146 306 146 298 142 Z"
                       />
                       <g transform="translate(-5 -3)">
-                        <ellipse cx="5.4" cy="3" rx="3.6" ry="2" fill="#ffb347" stroke="#3a3056" strokeWidth="0.9" />
-                        <path d="M2.4 3 0.2 1.4v3.2Z" fill="#ff8f6b" stroke="#3a3056" strokeWidth="0.7" strokeLinejoin="round" />
+                        <ellipse cx="5.4" cy="3" rx="3.6" ry="2" fill="#ffb347" stroke="#2f2540" strokeWidth="0.9" />
+                        <path d="M2.4 3 0.2 1.4v3.2Z" fill="#ff8f6b" stroke="#2f2540" strokeWidth="0.7" strokeLinejoin="round" />
                         <circle cx="7.2" cy="2.6" r="0.55" fill="#241f33" />
                       </g>
                     </g>
@@ -205,8 +383,8 @@ export const PlanetInterior = memo(function PlanetInterior({
                         path="M 332 144 C 324 140 312 141 308 144 C 314 147 326 147 332 144 Z"
                       />
                       <g transform="translate(-5 -3)">
-                        <ellipse cx="4.6" cy="3" rx="3.2" ry="1.8" fill="#ffd08a" stroke="#3a3056" strokeWidth="0.9" />
-                        <path d="M7.6 3 9.8 1.5v3Z" fill="#ffb47a" stroke="#3a3056" strokeWidth="0.7" strokeLinejoin="round" />
+                        <ellipse cx="4.6" cy="3" rx="3.2" ry="1.8" fill="#ffd08a" stroke="#2f2540" strokeWidth="0.9" />
+                        <path d="M7.6 3 9.8 1.5v3Z" fill="#ffb47a" stroke="#2f2540" strokeWidth="0.7" strokeLinejoin="round" />
                         <circle cx="2.9" cy="2.6" r="0.5" fill="#241f33" />
                       </g>
                     </g>
@@ -222,8 +400,17 @@ export const PlanetInterior = memo(function PlanetInterior({
           </>
         )}
 
+        {/* tufos de grama (eras verdes) */}
+        {stageLevel >= 2 && (
+          <g className="win-tufts">
+            {WIN_TUFTS.map(([x, y], i) => (
+              <path key={i} d={`M${x} ${y} l-1.6 -4.4 M${x} ${y} l0.2 -5.4 M${x} ${y} l2.4 -3.4`} />
+            ))}
+          </g>
+        )}
+
         {/* plantas (só aparecem conforme você compra) */}
-        <GlassPlants slots={WIN_TREES} count={treeCount} icon="tree" size={26} kind="tree" />
+        <GlassPlants slots={WIN_TREES} count={treeCount} icon="tree" size={27} kind="tree" />
         <GlassPlants slots={WIN_SPROUTS} count={sproutCount} icon="sprout" size={13} kind="sprout" />
         <GlassPlants slots={WIN_FLOWERS} count={flowerCount} icon="flower" size={13} kind="flower" />
 
@@ -235,26 +422,27 @@ export const PlanetInterior = memo(function PlanetInterior({
             ))}
             {hutCount >= 2 && (
               <g className="win-chimney-smoke">
-                <circle cx="256" cy="118" r="3.4" />
-                <circle cx="262" cy="111" r="2.6" />
-                <circle cx="257" cy="105" r="2" />
+                <circle cx="256" cy="113" r="3.2" />
+                <circle cx="261" cy="106" r="2.5" />
+                <circle cx="256.5" cy="100" r="1.9" />
               </g>
             )}
             {hutCount >= 3 && (
-              <g transform="translate(240 141)">
-                <ellipse className="win-fire-glow" cx="0" cy="-4" rx="15" ry="9" fill="url(#winFireGlow)" />
-                <rect x="-7" y="-1.6" width="14" height="2.8" rx="1.4" fill="#8a5a3c" stroke="#3a3056" strokeWidth="1.2" />
+              <g transform="translate(239 143)">
+                <rect x="-8" y="-1.8" width="16" height="3.2" rx="1.6" fill="#7a4f33" stroke="#2b2238" strokeWidth="1.3" />
+                <circle cx="-4" cy="-2.6" r="2" fill="#8d9199" stroke="#2b2238" strokeWidth="1" />
+                <circle cx="4" cy="-2.6" r="2" fill="#8d9199" stroke="#2b2238" strokeWidth="1" />
                 <path
                   className="win-flame"
-                  d="M0 -15 C 4 -10 5.4 -6.6 4 -3.2 -2 -5.6 -2.6 -9.6 0 -15Z"
+                  d="M0 -16 C 4.4 -10.6 5.6 -6.8 4 -3.2 -2 -5.8 -2.8 -10 0 -16Z"
                   fill="#ff9a3c"
-                  stroke="#3a3056"
+                  stroke="#2b2238"
                   strokeWidth="1.2"
                   strokeLinejoin="round"
                 />
                 <path
                   className="win-flame inner"
-                  d="M0.4 -10 C 2 -7.4 2.6 -5.2 1.8 -3.4 -0.8 -4.8 -1 -7.2 0.4 -10Z"
+                  d="M0.4 -10.6 C 2 -7.8 2.6 -5.4 1.8 -3.6 -0.8 -5 -1 -7.6 0.4 -10.6Z"
                   fill="#ffe27a"
                 />
               </g>
@@ -264,12 +452,14 @@ export const PlanetInterior = memo(function PlanetInterior({
 
         {/* nuvem de chuva (se você tem Gotas de Chuva) */}
         {hasRain && stageLevel >= 1 && (
-          <g className="win-rain" transform="translate(0 6)">
+          <g className="win-rain" transform="translate(18 18)">
             <g className="win-cloud">
-              <ellipse cx="72" cy="34" rx="30" ry="10.5" fill="#ffffff" />
-              <circle cx="55" cy="28" r="11" fill="#ffffff" />
-              <circle cx="77" cy="24" r="13" fill="#ffffff" />
-              <circle cx="92" cy="31" r="9" fill="#ffffff" />
+              <ellipse cx="72" cy="34" rx="30" ry="10.5" fill="#fbf8f0" stroke="#2b2238" strokeWidth="1.4" />
+              <circle cx="55" cy="28" r="11" fill="#fbf8f0" stroke="#2b2238" strokeWidth="1.4" />
+              <circle cx="77" cy="24" r="13" fill="#fbf8f0" stroke="#2b2238" strokeWidth="1.4" />
+              <circle cx="92" cy="31" r="9" fill="#fbf8f0" stroke="#2b2238" strokeWidth="1.4" />
+              <ellipse cx="73" cy="30" rx="26" ry="7" fill="#fbf8f0" />
+              <path d="M62 38 C 70 41 82 41 90 38" fill="none" stroke="#cfd9e6" strokeWidth="1.4" strokeLinecap="round" />
             </g>
             <g className="win-drops">
               <line x1="52" y1="44" x2="50" y2="52" />
@@ -337,7 +527,42 @@ export const PlanetInterior = memo(function PlanetInterior({
             )}
           </g>
         )}
+
+        {/* noite: véu azul sobre a paisagem + luzes acesas por cima */}
+        <rect className="win-night-veil" x="0" y="0" width="400" height="170" />
+        <g className="win-night-lights">
+          {WIN_HUTS.slice(0, hutCount).map((_, i) => (
+            <circle key={i} className="win-window-glow" cx={HUT_WINDOW_GLOW[i].x} cy={HUT_WINDOW_GLOW[i].y} r="8.5" fill="url(#winWarmGlow)" />
+          ))}
+          {hutCount >= 3 && <circle className="win-fire-glow" cx="239" cy="137" r="15" fill="url(#winWarmGlow)" />}
+          {stageLevel >= 2 && (
+            <g className="win-fireflies">
+              <circle cx="88" cy="108" r="1.1" />
+              <circle cx="148" cy="112" r="0.9" />
+              <circle cx="272" cy="118" r="1" />
+              <circle cx="362" cy="122" r="1.1" />
+              <circle cx="38" cy="122" r="0.8" />
+              <circle cx="196" cy="102" r="0.8" />
+            </g>
+          )}
+        </g>
       </svg>
+
+      {/* eclipse também no céu da janela */}
+      {eclipse && (
+        <span className="win-eclipse" key={`we-${eventId}`}>
+          <i className="win-eclipse-veil" />
+          <i className="win-eclipse-corona" />
+          <i className="win-eclipse-moon" />
+        </span>
+      )}
+
+      <span className="window-plate">
+        <Icon name="planet" size={12} /> Superfície · {stageName}
+      </span>
+      <span className={`window-time moment-${eclipse ? 'eclipse' : sky.moment}`}>
+        <i aria-hidden="true" /> {skyMomentLabel}
+      </span>
     </div>
   );
 });

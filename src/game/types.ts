@@ -63,6 +63,10 @@ export type GameState = {
   /** moeda de prestígio: cada uma dá +5% de produção permanente */
   lightSeeds: number;
   prestigeCount: number;
+  /** pilha do Pulso (cliques rápidos); campo transitório, não vai para o save */
+  clickCombo: number;
+  /** segundos restantes até o Pulso zerar; campo transitório, não vai para o save */
+  clickComboTime: number;
   generators: Record<GeneratorId, number>;
   upgrades: Record<UpgradeId, boolean>;
   achievements: Record<AchievementId, boolean>;

@@ -35,8 +35,10 @@ export function PrestigeModal({ gain, currentSeeds, onConfirm, onClose }: Presti
         </span>
         <h2 id="prestige-title">Renascer o mundo</h2>
         <p className="prestige-text">
-          O mundo recomeça do zero — essência, geradores, upgrades e estágio — mas suas{' '}
+          O mundo recomeça do zero — essência, geradores, upgrades, era e Pulso — mas suas{' '}
           <strong>conquistas</strong> ficam e você ganha <strong>Sementes de Luz</strong> para sempre.
+          Disponível a partir de <strong>5.000</strong> de essência na run; quanto maior o total,
+          mais sementes você leva.
         </p>
         <div className="prestige-gain">
           <Icon name="seed" size={22} />

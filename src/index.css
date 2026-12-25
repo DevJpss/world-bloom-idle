@@ -1,14 +1,39 @@
-@import '@fontsource/fredoka/400.css';
-@import '@fontsource/fredoka/500.css';
-@import '@fontsource/fredoka/600.css';
-@import '@fontsource/fredoka/700.css';
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/plus-jakarta-sans/index.css';
 
 :root {
-  font-family: 'Fredoka', 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
-  line-height: 1.35;
-  font-weight: 400;
-  color: #2f2a44;
-  background: #dff6ff;
+  /* Direção de arte "Caderno de Campo Cósmico": tinta escura, papel creme,
+     verde-musgo, coral e dourado. Fraunces (display) + Plus Jakarta Sans (texto). */
+  --ink: #211a2d;
+  --ink-soft: #4b4159;
+  --ink-faint: #766b85;
+  --paper: #f4ead6;
+  --paper-deep: #e8dbc0;
+  --paper-bright: #fcf6e8;
+  --night: #0b0e26;
+  --night-2: #15183f;
+  --night-3: #232457;
+  --moss: #2c7556;
+  --moss-deep: #1d5540;
+  --moss-bright: #8fd9a8;
+  --sky: #3a8bc2;
+  --sky-deep: #245f92;
+  --sky-bright: #93d7f0;
+  --coral: #db674a;
+  --coral-deep: #b44a32;
+  --gold: #f2bf4a;
+  --gold-bright: #ffd970;
+  --gold-deep: #b9882f;
+  --plum: #6b4b8e;
+  --plum-soft: #cdb9e6;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-body: 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='120' height='120' filter='url(%23n)' opacity='0.55'/></svg>");
+  font-family: var(--font-body);
+  line-height: 1.4;
+  font-weight: 450;
+  color: var(--ink);
+  background: var(--night);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -28,7 +53,7 @@ body,
 body {
   margin: 0;
   overflow: hidden;
-  background: #dff6ff;
+  background: var(--night);
 }
 
 button {

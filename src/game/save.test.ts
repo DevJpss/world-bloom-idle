@@ -65,7 +65,11 @@ describe('save/load', () => {
     expect(loaded.offline!.capped).toBe(false);
     expect(loaded.state.essence).toBeCloseTo(123.4 + 1600, 3);
     expect(loaded.state.totalEssence).toBeCloseTo(500 + 1600, 3);
-    expect(loaded.state.essencePerClick).toBe(2);
+    // clique acompanha a produção (2 × [1 + 8% da produção/s]) e as conquistas aplicadas no load
+    expect(loaded.state.essencePerClick).toBeCloseTo(
+      2 * (1 + 0.08 * loaded.state.essencePerSecond),
+      6,
+    );
   });
 
   it('persiste sementes de luz, prestígio, conquistas e cabanas', () => {

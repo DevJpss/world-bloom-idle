@@ -5,6 +5,7 @@ import {
   buyGenerator,
   buyUpgrade,
   canPrestige,
+  CLICK_COMBO_MAX,
   countUnlockedAchievements,
   devAddEssence,
   devAddGenerators,
@@ -18,6 +19,8 @@ import {
   formatRate,
   generateEssence,
   GENERATORS,
+  getClickComboMultiplier,
+  getClickGain,
   getGeneratorBulkCost,
   getGeneratorCost,
   getGeneratorMultiplier,
@@ -57,6 +60,7 @@ import { PlanetVisual } from './ui/PlanetVisual';
 import { PrestigeModal } from './ui/PrestigeModal';
 import { SettingsMenu } from './ui/SettingsMenu';
 import { getOrbSpawnInterval, getOrbTravelDuration } from './ui/orbPacing';
+import { DAY_CYCLE_MS, getSkyState } from './ui/dayCycle';
 import { playSfx, setSfxMuted } from './ui/sfx';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
@@ -202,6 +206,10 @@ function App() {
   const [achToasts, setAchToasts] = useState<{ id: AchievementId; key: number }[]>([]);
   const [prestigeOpen, setPrestigeOpen] = useState(false);
   const [spaceEvent, setSpaceEvent] = useState<SpaceEvent | null>(null);
+  // relógio do ciclo dia/noite (atualizado 4x/s; a fase é derivada em função pura)
+  const [clock, setClock] = useState(() => Date.now());
+  // deslocamento do relógio do céu (ferramenta dev para pular para dia/noite)
+  const [skyOffset, setSkyOffset] = useState(0);
 
   const prevStageRef = useRef<number | null>(null);
   const prevAchievementsRef = useRef(boot.state.achievements);
@@ -228,13 +236,25 @@ function App() {
     const loop = (time: number) => {
       if (lastTime.current != null) {
         const delta = Math.min(Math.max(0, (time - lastTime.current) / 1000), OFFLINE_CAP_SECONDS);
-        if (delta > 0) setState((prev) => tick(prev, delta));
+        if (delta > 0) {
+          setState((prev) => {
+            const next = tick(prev, delta);
+            stateRef.current = next;
+            return next;
+          });
+        }
       }
       lastTime.current = time;
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // Relógio do céu: alimenta o ciclo dia/noite sem chamar Date.now() no render.
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 250);
+    return () => window.clearInterval(id);
   }, []);
 
   // Save automático + save ao sair/ocultar a aba.
@@ -355,8 +375,13 @@ function App() {
   }, [state.achievements]);
 
   const handleGenerate = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const amount = state.essencePerClick;
-    setState((prev) => generateEssence(prev));
+    // Usa o estado mais recente de forma síncrona: cliques muito rápidos no mesmo
+    // frame precisam acumular o Pulso sem perder cliques.
+    const prev = stateRef.current;
+    const amount = getClickGain(prev);
+    const next = generateEssence(prev);
+    stateRef.current = next;
+    setState(next);
     playSfx('click');
 
     // expressão de felicidade por um instante ao clicar
@@ -429,6 +454,15 @@ function App() {
     playSfx('prestige');
   };
 
+  const handleJumpSky = (phase: number) => {
+    setSkyOffset((prev) => {
+      const current = clock + prev;
+      const target = phase * DAY_CYCLE_MS;
+      const delta = (((target - (current % DAY_CYCLE_MS)) % DAY_CYCLE_MS) + DAY_CYCLE_MS) % DAY_CYCLE_MS;
+      return prev + delta;
+    });
+  };
+
   const handleReset = () => {
     if (!window.confirm('Apagar todo o progresso e recomeçar o mundo do zero?')) return;
     clearSave();
@@ -473,6 +507,13 @@ function App() {
   }, []);
 
   const stage = getWorldStage(state.totalEssence);
+  // Ciclo dia/noite: a cena usa a fase contínua (terminador do planeta) e a
+  // janela de close-up recebe a fase em passos de ~0,7s para não re-renderizar o SVG a 60fps.
+  const sky = getSkyState(clock + skyOffset);
+  const skyPhaseStep = Math.round(sky.phase * 180) / 180;
+  const comboStacks = state.clickComboTime > 0 ? state.clickCombo : 0;
+  const clickGain = getClickGain(state);
+  const comboMultiplier = getClickComboMultiplier(state);
 
   // Transição de estágio: dispara a "onda de vida" + aviso quando o mundo evolui
   useEffect(() => {
@@ -576,8 +617,11 @@ function App() {
               <Icon name="moon" size={16} /> Renascer
             </button>
           )}
-          <span className="hud-chip" title="Ganho por clique">
-            <Icon name="pointer" size={16} /> +{formatRate(state.essencePerClick)}
+          <span
+            className="hud-chip"
+            title={`Ganho por clique: 1 + 8% da produção/s (x2 com Toque de Vida). Cliques rápidos acumulam Pulso até x2.`}
+          >
+            <Icon name="pointer" size={16} /> +{formatRate(clickGain)}
           </span>
           <span className={`hud-chip stage-chip stage-chip-${stage.level}`} title="Estágio do mundo">
             <Icon name="planet" size={16} /> {stage.name}
@@ -586,7 +630,16 @@ function App() {
       </header>
 
       <main className="stage">
-        <section className="world-scene" aria-label="Mundo">
+        <section
+          className="world-scene"
+          aria-label="Mundo"
+          style={
+            {
+              '--sky-night': sky.night.toFixed(3),
+              '--sky-daylight': sky.daylight.toFixed(3),
+            } as React.CSSProperties
+          }
+        >
           <span className="space-nebula neb-a" aria-hidden="true" />
           <span className="space-nebula neb-b" aria-hidden="true" />
           <span className="scene-sun" aria-hidden="true" />
@@ -663,13 +716,15 @@ function App() {
           )}
 
           <div className="scene-stage">
+            <span className="scene-orbit" aria-hidden="true" />
             <button
               className={`world-button ${!state.hasClicked ? 'is-new' : ''}`}
               onClick={handleGenerate}
               aria-label="Gerar essência"
             >
               <span
-                className={`planet planet-stage-${stage.level} ${happy ? 'is-happy' : ''} ${reactionClass}`}
+                className={`planet planet-stage-${stage.level} ${happy ? 'is-happy' : ''} ${reactionClass} ${comboStacks > 0 ? 'has-pulse' : ''}`}
+                style={{ '--night-angle': `${(sky.phase * 360).toFixed(1)}deg` } as React.CSSProperties}
               >
                 <PlanetVisual
                   stageLevel={stage.level}
@@ -717,11 +772,25 @@ function App() {
             </button>
 
             <div className="tip-slot">
-              {!state.hasClicked && (
+              {!state.hasClicked ? (
                 <p className="world-tip">
                   <span className="tip-hand" aria-hidden="true"><Icon name="pointer" size={18} /></span>
                   Clique no mundo para gerar essência
                 </p>
+              ) : (
+                <div className={`click-meter ${comboStacks > 0 ? 'is-hot' : ''}`}>
+                  <span className="click-meter-value">
+                    <Icon name="pointer" size={13} /> +{formatRate(clickGain)} por clique
+                  </span>
+                  <span className="pulse-pips" aria-hidden="true">
+                    {Array.from({ length: CLICK_COMBO_MAX }, (_, i) => (
+                      <i key={i} className={i < comboStacks ? 'on' : ''} />
+                    ))}
+                  </span>
+                  <span className="pulse-label">
+                    {comboStacks > 0 ? `Pulso x${formatRate(comboMultiplier)}` : 'Clique rápido = Pulso'}
+                  </span>
+                </div>
               )}
             </div>
           </div>
@@ -734,6 +803,10 @@ function App() {
             flowerCount={flowerCount}
             birdCount={birdCount}
             hutCount={hutCount}
+            skyPhase={skyPhaseStep}
+            eventType={spaceEvent?.type ?? null}
+            eventId={spaceEvent?.id ?? 0}
+            eventDir={spaceEvent?.dir ?? 'left'}
           />
         </section>
 
@@ -807,9 +880,9 @@ function App() {
                       key={def.id}
                       className="generator-card locked unreleased"
                       disabled
-                      title={`Desbloqueia no estágio ${STAGE_NAMES[def.minStage]}`}
+                      title={`Desbloqueia em: ${STAGE_NAMES[def.minStage]}`}
                     >
-                      <span className="gen-icon" aria-hidden="true">
+                      <span className={`gen-icon gen-icon-${def.id}`} aria-hidden="true">
                         <Icon name={GENERATOR_ICONS[def.id]} size={32} />
                       </span>
                       <span className="gen-body">
@@ -857,7 +930,7 @@ function App() {
                     onClick={() => handleBuyGenerator(def.id)}
                     disabled={!canBuy}
                   >
-                    <span className="gen-icon" aria-hidden="true">
+                    <span className={`gen-icon gen-icon-${def.id}`} aria-hidden="true">
                       <Icon name={GENERATOR_ICONS[def.id]} size={32} />
                     </span>
                     <span className="gen-body">
@@ -1020,6 +1093,7 @@ function App() {
           onSimulate={(seconds) => setState((prev) => devSimulate(prev, seconds))}
           onAddSeeds={(count) => setState((prev) => devAddSeeds(prev, count))}
           onTriggerEvent={(type) => triggerSpaceEvent(type)}
+          onJumpSky={handleJumpSky}
           onReset={handleReset}
         />
       )}

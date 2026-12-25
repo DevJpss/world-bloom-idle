@@ -17,6 +17,7 @@ type DevPanelProps = {
   onSimulate: (seconds: number) => void;
   onAddSeeds: (count: number) => void;
   onTriggerEvent: (type: SpaceEventKind) => void;
+  onJumpSky: (phase: number) => void;
   onReset: () => void;
 };
 
@@ -33,6 +34,13 @@ const EVENTS: { type: SpaceEventKind; label: string }[] = [
   { type: 'eclipse', label: 'Eclipse' },
 ];
 
+const SKY_PHASES: { label: string; phase: number }[] = [
+  { label: 'Amanhecer', phase: 0 },
+  { label: 'Dia', phase: 0.25 },
+  { label: 'Anoitecer', phase: 0.5 },
+  { label: 'Noite', phase: 0.75 },
+];
+
 export function DevPanel({
   onAddEssence,
   onAddGenerators,
@@ -41,6 +49,7 @@ export function DevPanel({
   onSimulate,
   onAddSeeds,
   onTriggerEvent,
+  onJumpSky,
   onReset,
 }: DevPanelProps) {
   const [open, setOpen] = useState(false);
@@ -142,6 +151,22 @@ export function DevPanel({
                   onClick={() => onTriggerEvent(ev.type)}
                 >
                   {ev.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Céu (dia/noite)</span>
+            <div className="dev-row">
+              {SKY_PHASES.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  className="dev-btn"
+                  onClick={() => onJumpSky(s.phase)}
+                >
+                  {s.label}
                 </button>
               ))}
             </div>

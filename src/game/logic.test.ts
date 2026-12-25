@@ -3,6 +3,9 @@ import {
   applyAchievements,
   buyGenerator,
   canPrestige,
+  CLICK_COMBO_MAX,
+  CLICK_COMBO_WINDOW,
+  CLICK_EPS_SHARE,
   devAddEssence,
   devAddGenerators,
   devJumpStage,
@@ -15,6 +18,9 @@ import {
   formatRate,
   generateEssence,
   GENERATORS,
+  getClickComboMultiplier,
+  getClickGain,
+  getClickValue,
   getGeneratorBulkCost,
   getGeneratorCost,
   getGlobalMultiplier,
@@ -101,6 +107,58 @@ describe('clique e tick', () => {
     expect(afterHour.lifetimeEssence).toBeCloseTo(producing.essencePerSecond * 3600, 6);
     expect(afterHour.totalEssence).toBeCloseTo(producing.essencePerSecond * 3600, 6);
   });
+
+  it('clique acompanha a produção e o Pulso acumula com cliques rápidos', () => {
+    const base = recalcDerived(
+      makeState({
+        generators: { ...INITIAL_STATE.generators, rain: 10 },
+        achievements: { ...INITIAL_STATE.achievements, first_touch: true },
+      }),
+    );
+    expect(base.essencePerSecond).toBeCloseTo(1 * 1.01, 6);
+    expect(getClickValue(base)).toBeCloseTo(1 + CLICK_EPS_SHARE * base.essencePerSecond, 6);
+    expect(base.essencePerClick).toBeCloseTo(getClickValue(base), 6);
+
+    const first = generateEssence(base);
+    expect(first.essence - base.essence).toBeCloseTo(getClickValue(base), 6);
+    expect(first.clickCombo).toBe(1);
+    expect(first.clickComboTime).toBeCloseTo(CLICK_COMBO_WINDOW, 6);
+    expect(getClickGain(first)).toBeCloseTo(getClickValue(first) * 1.2, 6);
+
+    // segundo clique na sequência usa Pulso x1.2
+    const second = generateEssence(first);
+    expect(second.essence - first.essence).toBeCloseTo(getClickValue(first) * 1.2, 6);
+    expect(second.clickCombo).toBe(2);
+
+    // cliques suficientes saturam o Pulso em x2 e o mantêm lá
+    let maxed = second;
+    for (let i = 0; i < 6; i++) maxed = generateEssence(maxed);
+    expect(maxed.clickCombo).toBe(CLICK_COMBO_MAX);
+    expect(getClickComboMultiplier(maxed)).toBeCloseTo(2, 6);
+    const beforeMax = maxed;
+    const afterMax = generateEssence(maxed);
+    expect(afterMax.essence - beforeMax.essence).toBeCloseTo(getClickValue(beforeMax) * 2, 6);
+    expect(afterMax.clickCombo).toBe(CLICK_COMBO_MAX);
+
+    // esfriou parcialmente: ainda vale; passou da janela: zera
+    const partial = tick(maxed, 0.4);
+    expect(partial.clickCombo).toBe(CLICK_COMBO_MAX);
+    expect(partial.clickComboTime).toBeCloseTo(CLICK_COMBO_WINDOW - 0.4, 6);
+    const cooled = tick(maxed, CLICK_COMBO_WINDOW + 0.01);
+    expect(cooled.clickCombo).toBe(0);
+    expect(cooled.clickComboTime).toBe(0);
+  });
+
+  it('Toque de Vida dobra o valor do clique', () => {
+    const plain = recalcDerived(makeState({ generators: { ...INITIAL_STATE.generators, rain: 5 } }));
+    const touched = recalcDerived(
+      makeState({
+        generators: { ...INITIAL_STATE.generators, rain: 5 },
+        upgrades: { ...INITIAL_STATE.upgrades, touch: true },
+      }),
+    );
+    expect(getClickValue(touched)).toBeCloseTo(getClickValue(plain) * 2, 6);
+  });
 });
 
 describe('custos e compras', () => {
@@ -152,7 +210,7 @@ describe('multiplicadores e estágios', () => {
     expect(getTotalEssencePerSecond(state)).toBeCloseTo(0.2, 6);
 
     const all = devUnlockUpgrades(state);
-    expect(all.essencePerClick).toBe(2);
+    expect(getClickValue(all)).toBeCloseTo(2 * (1 + CLICK_EPS_SHARE * all.essencePerSecond), 6);
     expect(all.essencePerSecond).toBeCloseTo(0.1 * 2 * 2 * 2 * getGlobalMultiplier(all), 6); // nuvem x2, canção x2, bônus de conquistas
     expect(Object.values(all.upgrades).every(Boolean)).toBe(true);
   });
@@ -307,19 +365,22 @@ describe('conquistas', () => {
 });
 
 describe('prestígio (renascer)', () => {
-  it('ganho de sementes = floor(sqrt(total / 2000))', () => {
+  it('ganho de sementes = floor(sqrt(total / 500)) a partir de 5.000', () => {
     expect(getPrestigeGain(0)).toBe(0);
     expect(getPrestigeGain(1999)).toBe(0);
-    expect(getPrestigeGain(2000)).toBe(1);
-    expect(getPrestigeGain(8000)).toBe(2);
-    expect(getPrestigeGain(50_000)).toBe(5);
-    expect(getPrestigeGain(1_800_000)).toBe(30);
+    expect(getPrestigeGain(4999)).toBe(0);
+    expect(getPrestigeGain(5000)).toBe(3); // sqrt(10) = 3.16
+    expect(getPrestigeGain(20_000)).toBe(6); // sqrt(40) = 6.32
+    expect(getPrestigeGain(18_000)).toBe(6); // sqrt(36) = 6
+    expect(getPrestigeGain(1_800_000)).toBe(60); // sqrt(3600) = 60
   });
 
-  it('não pode renascer sem essência suficiente', () => {
-    const state = makeState({ totalEssence: 1999 });
-    expect(canPrestige(state)).toBe(false);
-    expect(prestige(state)).toBe(state);
+  it('não pode renascer sem essência suficiente (mínimo 5.000)', () => {
+    for (const total of [0, 1999, 2000, 4999]) {
+      const state = makeState({ totalEssence: total });
+      expect(canPrestige(state)).toBe(false);
+      expect(prestige(state)).toBe(state);
+    }
   });
 
   it('renascer zera a run, mantém conquistas e dá sementes', () => {
@@ -334,27 +395,31 @@ describe('prestígio (renascer)', () => {
         totalClicks: 77,
         lightSeeds: 1,
         prestigeCount: 0,
+        clickCombo: 3,
+        clickComboTime: 1,
       }),
     );
     expect(canPrestige(before)).toBe(true);
 
     const after = prestige(before);
-    const gain = getPrestigeGain(18_000); // 3
-    expect(gain).toBe(3);
+    const gain = getPrestigeGain(18_000); // 6
+    expect(gain).toBe(6);
     expect(after.essence).toBe(0);
     expect(after.totalEssence).toBe(0);
     expect(after.generators).toEqual({ rain: 0, seed: 0, tree: 0, bird: 0, village: 0 });
     expect(after.upgrades).toEqual({ touch: false, cloud: false, fertilizer: false, song: false });
-    expect(after.lightSeeds).toBe(4);
+    expect(after.lightSeeds).toBe(7);
     expect(after.prestigeCount).toBe(1);
+    expect(after.clickCombo).toBe(0);
+    expect(after.clickComboTime).toBe(0);
     expect(after.lifetimeEssence).toBe(50_000);
     expect(after.totalClicks).toBe(77);
     expect(after.achievements.first_touch).toBe(true);
     expect(after.achievements.prestige_first).toBe(true);
     expect(after.essencePerSecond).toBe(0);
-    // +20% (4 sementes) * bônus das conquistas
+    // +35% (7 sementes) * bônus das conquistas
     expect(getGlobalMultiplier(after)).toBeCloseTo(
-      1.2 * (1 + 0.01 * countUnlockedAchievements(after.achievements)),
+      1.35 * (1 + 0.01 * countUnlockedAchievements(after.achievements)),
       6,
     );
     expect(after.achievements.prestige_first).toBe(true);

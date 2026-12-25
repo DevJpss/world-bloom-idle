@@ -97,7 +97,19 @@ export const UPGRADES: UpgradeDef[] = [
 
 export const ACHIEVEMENT_BONUS = 0.01;
 export const PRESTIGE_SEED_BONUS = 0.05;
-export const PRESTIGE_BASE = 2000;
+/** base da curva de prestígio: ganho = floor(sqrt(totalEssence / 500)) */
+export const PRESTIGE_BASE = 500;
+/** só dá para renascer a partir de Mundo Vivo (5.000): o primeiro Renascer rende 3 sementes */
+export const PRESTIGE_MIN_TOTAL = 5000;
+
+// ---- Clique híbrido (clicker + idle) ----
+// O clique acompanha a produção (8% da produção/s por toque, x2 com Toque de Vida)
+// e cliques rápidos acumulam Pulso (até +100% no valor do clique, sem tocar na produção passiva).
+
+export const CLICK_EPS_SHARE = 0.08;
+export const CLICK_COMBO_STEP = 0.2;
+export const CLICK_COMBO_MAX = 5;
+export const CLICK_COMBO_WINDOW = 1.3;
 
 const totalGeneratorsOwned = (state: GameState): number =>
   GENERATORS.reduce((sum, def) => sum + (state.generators[def.id] ?? 0), 0);
@@ -235,6 +247,8 @@ export const INITIAL_STATE: GameState = {
   totalClicks: 0,
   lightSeeds: 0,
   prestigeCount: 0,
+  clickCombo: 0,
+  clickComboTime: 0,
   generators: {
     rain: 0,
     seed: 0,
@@ -255,10 +269,24 @@ export function getGeneratorCost(def: GeneratorDef, owned: number): number {
   return Math.ceil(def.baseCost * Math.pow(def.costMultiplier, owned));
 }
 
-export function getClickValue(state: Pick<GameState, 'upgrades'>): number {
-  let value = 1;
+/** Valor base de um clique: 1 + 8% da produção/s (x2 com Toque de Vida). */
+export function getClickValue(state: Pick<GameState, 'upgrades' | 'essencePerSecond'>): number {
+  let value = 1 + CLICK_EPS_SHARE * Math.max(0, state.essencePerSecond);
   if (state.upgrades.touch) value *= 2;
   return value;
+}
+
+/** Multiplicador do Pulso: cada clique rápido na sequência soma +20%, até x2. */
+export function getClickComboMultiplier(
+  state: Pick<GameState, 'clickCombo' | 'clickComboTime'>,
+): number {
+  const stacks = state.clickComboTime > 0 ? Math.max(0, Math.min(CLICK_COMBO_MAX, state.clickCombo)) : 0;
+  return 1 + CLICK_COMBO_STEP * stacks;
+}
+
+/** Quanto o próximo clique realmente rende agora (base × Pulso atual). */
+export function getClickGain(state: GameState): number {
+  return getClickValue(state) * getClickComboMultiplier(state);
 }
 
 export function countUnlockedAchievements(achievements: Record<AchievementId, boolean>): number {
@@ -327,10 +355,12 @@ export function getTotalEssencePerSecond(
 }
 
 export function recalcDerived(state: GameState): GameState {
+  // Produção primeiro: o valor do clique acompanha a produção/s atual.
+  const essencePerSecond = getTotalEssencePerSecond(state);
   return {
     ...state,
-    essencePerClick: getClickValue(state),
-    essencePerSecond: getTotalEssencePerSecond(state),
+    essencePerSecond,
+    essencePerClick: getClickValue({ upgrades: state.upgrades, essencePerSecond }),
   };
 }
 
@@ -422,7 +452,8 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
 }
 
 export function generateEssence(state: GameState): GameState {
-  const amount = state.essencePerClick;
+  const stackBefore = state.clickComboTime > 0 ? Math.min(CLICK_COMBO_MAX, state.clickCombo) : 0;
+  const amount = getClickValue(state) * (1 + CLICK_COMBO_STEP * stackBefore);
   const next: GameState = {
     ...state,
     essence: state.essence + amount,
@@ -430,18 +461,31 @@ export function generateEssence(state: GameState): GameState {
     lifetimeEssence: state.lifetimeEssence + amount,
     totalClicks: state.totalClicks + 1,
     hasClicked: true,
+    clickCombo: Math.min(CLICK_COMBO_MAX, stackBefore + 1),
+    clickComboTime: CLICK_COMBO_WINDOW,
   };
   return applyAchievements(next);
 }
 
 export function tick(state: GameState, deltaSeconds: number): GameState {
-  if (state.essencePerSecond <= 0 || deltaSeconds <= 0) return state;
+  // O Pulso esfria mesmo sem produção; a produção passiva só roda com delta > 0.
+  const comboActive = state.clickComboTime > 0 && deltaSeconds > 0;
+  const comboTime = comboActive ? Math.max(0, state.clickComboTime - deltaSeconds) : state.clickComboTime;
+  const combo = comboTime <= 0 ? 0 : state.clickCombo;
+  const comboChanged = comboTime !== state.clickComboTime || combo !== state.clickCombo;
+  const produces = state.essencePerSecond > 0 && deltaSeconds > 0;
+  if (!produces) {
+    if (!comboChanged) return state;
+    return { ...state, clickCombo: combo, clickComboTime: comboTime };
+  }
   const amount = state.essencePerSecond * deltaSeconds;
   const next: GameState = {
     ...state,
     essence: state.essence + amount,
     totalEssence: state.totalEssence + amount,
     lifetimeEssence: state.lifetimeEssence + amount,
+    clickCombo: combo,
+    clickComboTime: comboTime,
   };
   return applyAchievements(next);
 }
@@ -471,9 +515,10 @@ export function isGeneratorUnlocked(totalEssence: number, def: GeneratorDef): bo
 
 // ---- Prestígio: Renascer ----
 
-/** Quantas Sementes de Luz o jogador ganharia ao renascer agora. */
+/** Quantas Sementes de Luz o jogador ganharia ao renascer agora (0 antes de Mundo Vivo). */
 export function getPrestigeGain(totalEssence: number): number {
-  return Math.floor(Math.sqrt(Math.max(0, totalEssence) / PRESTIGE_BASE));
+  if (totalEssence < PRESTIGE_MIN_TOTAL) return 0;
+  return Math.floor(Math.sqrt(totalEssence / PRESTIGE_BASE));
 }
 
 export function canPrestige(state: GameState): boolean {
@@ -490,6 +535,8 @@ export function prestige(state: GameState): GameState {
     hasClicked: true,
     generators: { ...INITIAL_STATE.generators },
     upgrades: { ...INITIAL_STATE.upgrades },
+    clickCombo: 0,
+    clickComboTime: 0,
     lightSeeds: state.lightSeeds + gain,
     prestigeCount: state.prestigeCount + 1,
   };
