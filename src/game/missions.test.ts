@@ -184,6 +184,13 @@ describe('missões diárias (Missões do Dia)', () => {
     expect(c3.missionLastCompleteDay).toBe(DAY);
     expect(c3.missionsClaimedTotal).toBe(3);
     expect(c3.missions.every((m) => m.claimed)).toBe(true);
+
+    // Flor das Missões (relíquia): +1 semente por nível em CADA missão resgatada (o bônus das 3 não muda)
+    const seedUpgrades = { ...base.seedUpgrades, mission_bloom: 2 };
+    const bloom1 = claimDailyMission({ ...base, seedUpgrades }, 'clicks', DAY);
+    expect(bloom1.lightSeeds).toBe(base.lightSeeds + MISSION_REWARDS.clicks + 2);
+    expect(bloom1.totalLightSeeds).toBe(base.totalLightSeeds + MISSION_REWARDS.clicks + 2);
+    expect(c3.missions.every((m) => m.claimed)).toBe(true);
     expect(claimDailyMission(c3, 'events', DAY)).toBe(c3);
   });
 

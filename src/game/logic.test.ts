@@ -1574,7 +1574,7 @@ describe('contratos cósmicos, Mordomo Estelar e Toque automático', () => {
 });
 
 describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múltiplos', () => {
-  it('SEED_UPGRADES: 5 relíquias permanentes, custos caros e crescentes, máximo sem custo', () => {
+  it('SEED_UPGRADES: 11 relíquias permanentes, custos caros e crescentes, máximo sem custo', () => {
     expect(SEED_UPGRADES.map((d) => d.id)).toEqual([
       'steward_extra',
       'titan_touch',
@@ -1586,6 +1586,7 @@ describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múlti
       'event_dominion',
       'pulse_fountain',
       'contract_star',
+      'mission_bloom',
     ]);
     expect(new Set(SEED_UPGRADES.map((d) => d.id)).size).toBe(SEED_UPGRADES.length);
     for (const def of SEED_UPGRADES) {
@@ -1600,7 +1601,7 @@ describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múlti
     }
     // maximizar tudo é alvo de muito longo prazo: 61.200 sementes
     const totalMax = SEED_UPGRADES.reduce((sum, def) => sum + def.costs.reduce((a, b) => a + b, 0), 0);
-    expect(totalMax).toBe(172_450);
+    expect(totalMax).toBe(181_650);
     // níveis são tolerantes a lixo e limitados ao máximo
     expect(getSeedUpgradeLevel(undefined, 'steward_extra')).toBe(0);
     expect(getSeedUpgradeLevel({ steward_extra: 99 }, 'steward_extra')).toBe(5);
@@ -1853,6 +1854,7 @@ describe('Era Infinito (8), relíquias novas e eventos novos', () => {
     expect(formatSeedUpgradeEffect(def('event_dominion'), 4)).toBe('+100% de força dos eventos');
     expect(formatSeedUpgradeEffect(def('pulse_fountain'), 4)).toBe('+8 pilhas máximas de Pulso');
     expect(formatSeedUpgradeEffect(def('contract_star'), 4)).toBe('+4 Semente(s) por Contrato');
+    expect(formatSeedUpgradeEffect(def('mission_bloom'), 3)).toBe('+3 Semente(s) por missão diária');
   });
 
   it('eventos novos: sorteio por era, aurora (buff), cometa (sementes), supernova (jackpot) e eventFlags', () => {

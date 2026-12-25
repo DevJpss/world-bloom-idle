@@ -126,7 +126,8 @@ export type SeedUpgradeId =
   | 'echo_eternal'
   | 'event_dominion'
   | 'pulse_fountain'
-  | 'contract_star';
+  | 'contract_star'
+  | 'mission_bloom';
 
 export type SeedUpgradeDef = {
   id: SeedUpgradeId;

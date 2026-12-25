@@ -1,4 +1,4 @@
-import { formatDuration, formatNumber, getWorldStage, STAGE_THRESHOLDS } from './logic';
+import { formatDuration, formatNumber, getSeedUpgradeBonus, getWorldStage, STAGE_THRESHOLDS } from './logic';
 import type { GameState, MissionMetric, MissionState } from './types';
 
 /**
@@ -219,7 +219,8 @@ export function claimDailyMission(state: GameState, id: MissionMetric, dayKey: s
   const mission = current.missions[index];
   if (mission.claimed || !isMissionComplete(current, mission)) return state;
 
-  let reward = MISSION_REWARDS[mission.id];
+  // recompensa da missão + bônus da relíquia "Flor das Missões" (+1 semente por nível em cada missão resgatada)
+  let reward = MISSION_REWARDS[mission.id] + Math.round(getSeedUpgradeBonus(current.seedUpgrades, 'mission_bloom'));
   const missions = current.missions.map((m, i) => (i === index ? { ...m, claimed: true } : m));
   const allDone = missions.every((m) => m.claimed);
   let missionStreak = current.missionStreak;

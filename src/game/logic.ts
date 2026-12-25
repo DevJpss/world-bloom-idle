@@ -845,6 +845,14 @@ export const SEED_UPGRADES: SeedUpgradeDef[] = [
     costs: [600, 1_800, 5_000, 12_000],
     effectPerLevel: 1,
   },
+  {
+    id: 'mission_bloom',
+    name: 'Flor das Missões',
+    description: 'Cada missão diária resgatada paga +1 Semente de Luz por nível (o bônus das 3 do dia não muda).',
+    maxLevel: 3,
+    costs: [800, 2_400, 6_000],
+    effectPerLevel: 1,
+  },
 ];
 
 export function emptySeedUpgrades(): Record<SeedUpgradeId, number> {
@@ -859,6 +867,7 @@ export function emptySeedUpgrades(): Record<SeedUpgradeId, number> {
     event_dominion: 0,
     pulse_fountain: 0,
     contract_star: 0,
+    mission_bloom: 0,
   };
 }
 
@@ -960,6 +969,8 @@ export function formatSeedUpgradeEffect(def: SeedUpgradeDef, level: number): str
       return `+${Math.round(lv * def.effectPerLevel)} pilhas máximas de Pulso`;
     case 'contract_star':
       return `+${Math.round(lv * def.effectPerLevel)} Semente(s) por Contrato`;
+    case 'mission_bloom':
+      return `+${Math.round(lv * def.effectPerLevel)} Semente(s) por missão diária`;
   }
 }
 

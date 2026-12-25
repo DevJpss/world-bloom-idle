@@ -1158,6 +1158,15 @@ function App() {
       streak: next.missionStreak,
       claimedTotal: next.missionsClaimedTotal,
     });
+    if (next.missionLastCompleteDay !== prev.missionLastCompleteDay) {
+      // completou as 3 missões do dia: bônus + sequência (flash na cena)
+      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
+      setEventFlash({
+        id: ++eventFlashId.current,
+        text: `Missões do dia completas! +${next.lightSeeds - prev.lightSeeds} Sementes de Luz · sequência de ${next.missionStreak} ${next.missionStreak === 1 ? 'dia' : 'dias'}`,
+      });
+      eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3600);
+    }
     playSfx('upgrade');
   };
 

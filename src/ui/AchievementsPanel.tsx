@@ -46,6 +46,11 @@ const GROUP_ICONS: Record<AchievementGroupId, IconName> = {
   missions: 'calendar',
 };
 
+/** Normaliza texto para busca: minúsculas e sem acentos (buscar “arvore” acha “Árvore Anciã”). */
+function normalizeSearch(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
 type Group = {
   id: AchievementGroupId;
   title: string;
@@ -63,8 +68,12 @@ export const AchievementsPanel = memo(function AchievementsPanel({
   newIds,
 }: AchievementsPanelProps) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'todo' | 'done' | 'new'>('all');
   const unlocked = countUnlockedAchievements(achievements);
   const newSet = useMemo(() => new Set(newIds ?? []), [newIds]);
+  const q = normalizeSearch(query);
+  const filtering = filter !== 'all' || q.length > 0;
 
   const groups = useMemo<Group[]>(() => {
     const byGroup = new Map<AchievementGroupId, typeof ACHIEVEMENTS>();
@@ -80,6 +89,24 @@ export const AchievementsPanel = memo(function AchievementsPanel({
     }));
   }, []);
 
+  const visibleGroups = useMemo(() => {
+    if (!filtering) return groups.map((group) => ({ group, items: group.items }));
+    const out: { group: Group; items: typeof ACHIEVEMENTS }[] = [];
+    for (const group of groups) {
+      const groupMatches = q.length > 0 && normalizeSearch(group.title).includes(q);
+      const items = group.items.filter((def) => {
+        if (filter === 'todo' && achievements[def.id]) return false;
+        if (filter === 'done' && !achievements[def.id]) return false;
+        if (filter === 'new' && !(achievements[def.id] && newSet.has(def.id))) return false;
+        if (q.length === 0 || groupMatches) return true;
+        return normalizeSearch(def.name).includes(q) || normalizeSearch(def.description).includes(q);
+      });
+      if (items.length > 0) out.push({ group, items });
+    }
+    return out;
+  }, [groups, filtering, filter, q, achievements, newSet]);
+  const visibleCount = visibleGroups.reduce((sum, entry) => sum + entry.items.length, 0);
+
   const toggle = (id: AchievementGroupId) => setOpen((prev) => ({ ...prev, [id]: !prev[id] }));
 
   return (
@@ -87,12 +114,50 @@ export const AchievementsPanel = memo(function AchievementsPanel({
       <p className="ach-summary">
         Bônus atual: <strong>+{unlocked}% de produção</strong> • {unlocked}/{ACHIEVEMENTS.length} desbloqueadas
       </p>
+      <div className="ach-tools">
+        <input
+          type="search"
+          className="ach-search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar conquista por nome, descrição ou grupo…"
+          aria-label="Buscar conquistas"
+        />
+        <div className="ach-filters" role="group" aria-label="Filtrar conquistas">
+          {(
+            [
+              ['all', 'Todas'],
+              ['todo', 'Em andamento'],
+              ['done', 'Concluídas'],
+              ['new', 'Novas'],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`ach-chip${filter === id ? ' is-active' : ''}`}
+              onClick={() => setFilter(id)}
+              aria-pressed={filter === id}
+            >
+              {label}
+              {id === 'new' && newSet.size > 0 ? ` (${newSet.size})` : ''}
+            </button>
+          ))}
+        </div>
+      </div>
+      {filtering && (
+        <p className="ach-filter-note" role="status">
+          Mostrando <strong>{visibleCount}</strong> de {ACHIEVEMENTS.length} conquistas
+          {filter === 'todo' ? ' em andamento' : filter === 'done' ? ' concluídas' : filter === 'new' ? ' novas' : ''}
+          {q.length > 0 ? ` para “${query.trim()}”` : ''}.
+        </p>
+      )}
       <div className="ach-groups">
-        {groups.map((group) => {
+        {visibleGroups.map(({ group, items }) => {
           const got = group.items.reduce((count, a) => count + (achievements[a.id] ? 1 : 0), 0);
           const next = group.items.find((a) => !achievements[a.id]);
           const complete = !next;
-          const isOpen = !!open[group.id];
+          const isOpen = filtering ? (open[group.id] ?? true) : !!open[group.id];
           const freshCount = group.items.reduce(
             (count, a) => count + (achievements[a.id] && newSet.has(a.id) ? 1 : 0),
             0,
@@ -129,9 +194,13 @@ export const AchievementsPanel = memo(function AchievementsPanel({
                     </span>
                   </span>
                   <span className="ach-group-next">
-                    {next ? (
+                    {filtering ? (
                       <>
-                        Próxima: <b>{next.name}</b> — {next.description}
+                        Mostrando <b>{items.length}</b> de {group.items.length} conquistas
+                      </>
+                    ) : next ? (
+                      <>
+                        Próxima: <b>{next.name}</b> - {next.description}
                       </>
                     ) : (
                       'Grupo completo'
@@ -153,7 +222,7 @@ export const AchievementsPanel = memo(function AchievementsPanel({
               </button>
               {isOpen && (
                 <div className="ach-group-list">
-                  {group.items.map((def) => {
+                  {items.map((def) => {
                     const ok = !!achievements[def.id];
                     const isNew = ok && newSet.has(def.id);
                     return (
@@ -187,6 +256,19 @@ export const AchievementsPanel = memo(function AchievementsPanel({
           );
         })}
       </div>
+      {visibleGroups.length === 0 && (
+        <p className="ach-empty">
+          Nenhuma conquista encontrada
+          {filter === 'todo'
+            ? ' em andamento'
+            : filter === 'done'
+              ? ' concluída'
+              : filter === 'new'
+                ? ' nova'
+                : ''}
+          {q.length > 0 ? ` para “${query.trim()}”` : ''}. Tente outro termo ou limpe o filtro.
+        </p>
+      )}
     </>
   );
 });

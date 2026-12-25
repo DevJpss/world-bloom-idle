@@ -7100,3 +7100,97 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
 }
 .prestige-auto.is-on .p-switch { background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%); border-color: rgba(255, 255, 255, 0.6); }
 .prestige-auto.is-on .p-switch i { translate: 16px 0; background: #0b3b30; }
+
+/* ============================================================
+   v9 — Busca/filtros no painel de conquistas + backup em arquivo + Flor das Missões
+   ============================================================ */
+.ach-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 2px 2px;
+}
+.ach-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(150, 200, 255, 0.28);
+  background: rgba(8, 10, 38, 0.55);
+  color: #f2f5ff;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.ach-search::placeholder { color: #8f9bd8; }
+.ach-search:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; border-color: rgba(111, 240, 192, 0.5); }
+.ach-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ach-chip {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(150, 200, 255, 0.24);
+  background: rgba(10, 16, 52, 0.45);
+  color: #b8c2f2;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.ach-chip:hover { border-color: rgba(160, 220, 255, 0.55); color: #ffffff; }
+.ach-chip.is-active {
+  color: var(--mint-ink);
+  background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%);
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 2px 0 rgba(10, 80, 60, 0.5);
+}
+.ach-chip:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.ach-filter-note {
+  margin: 0 2px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 1.35;
+  color: #a9b6e8;
+}
+.ach-filter-note strong { color: #ffe08a; font-weight: 800; }
+.ach-empty {
+  margin: 4px 2px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(150, 200, 255, 0.28);
+  background: rgba(8, 10, 38, 0.35);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #a9b6e8;
+  text-align: center;
+}
+
+.backup-head-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.backup-btn-ghost {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(160, 210, 255, 0.4);
+  background: rgba(10, 16, 52, 0.5);
+  color: #d7e6ff;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+.backup-btn-ghost:hover { border-color: rgba(160, 220, 255, 0.75); background: rgba(40, 60, 140, 0.55); color: #ffffff; }
+.backup-btn-ghost:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.backup-file { display: none; }
+@media (max-width: 560px) {
+  .backup-section-head { align-items: flex-start; }
+  .backup-head-actions { justify-content: flex-start; }
+}
