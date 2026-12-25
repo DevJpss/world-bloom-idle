@@ -19,6 +19,7 @@ type DevPanelProps = {
   onSimulate: (seconds: number) => void;
   onAddSeeds: (count: number) => void;
   onTriggerEvent: (type: SpaceEventKind) => void;
+  onSpawnWish: () => void;
   onJumpSky: (phase: number) => void;
   onReset: () => void;
 };
@@ -54,6 +55,7 @@ export function DevPanel({
   onSimulate,
   onAddSeeds,
   onTriggerEvent,
+  onSpawnWish,
   onJumpSky,
   onReset,
 }: DevPanelProps) {
@@ -158,6 +160,15 @@ export function DevPanel({
                   {ev.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Orbe de Desejo (precisa de produção)</span>
+            <div className="dev-row">
+              <button type="button" className="dev-btn" onClick={onSpawnWish}>
+                Forçar orbe
+              </button>
             </div>
           </div>
 

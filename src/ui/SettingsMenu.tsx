@@ -7,6 +7,9 @@ type SettingsMenuProps = {
   onToggleAbbreviate: () => void;
   muted: boolean;
   onToggleMuted: () => void;
+  /** volume geral dos efeitos sonoros (0 a 1) */
+  volume: number;
+  onVolumeChange: (value: number) => void;
   shareStats: boolean;
   onToggleShareStats: () => void;
 };
@@ -16,6 +19,8 @@ export function SettingsMenu({
   onToggleAbbreviate,
   muted,
   onToggleMuted,
+  volume,
+  onVolumeChange,
   shareStats,
   onToggleShareStats,
 }: SettingsMenuProps) {
@@ -106,6 +111,24 @@ export function SettingsMenu({
               <i />
             </span>
           </button>
+
+          <label className={`settings-row settings-volume${muted ? ' is-disabled' : ''}`}>
+            <span className="settings-text">
+              <strong>Volume dos sons</strong>
+              <span>{muted ? 'Sons desligados' : `${Math.round(volume * 100)}% do volume`}</span>
+            </span>
+            <input
+              type="range"
+              className="volume-slider"
+              min={0}
+              max={100}
+              step={5}
+              value={Math.round(volume * 100)}
+              disabled={muted}
+              onChange={(e) => onVolumeChange(Number(e.target.value) / 100)}
+              aria-label="Volume dos sons"
+            />
+          </label>
 
           <button
             type="button"

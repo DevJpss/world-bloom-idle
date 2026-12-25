@@ -34,6 +34,7 @@ type PersistentState = Pick<
   | 'runTimeSeconds'
   | 'eventsSeen'
   | 'eventFlags'
+  | 'wishesCaught'
   | 'lightSeeds'
   | 'totalLightSeeds'
   | 'seedUpgrades'
@@ -203,6 +204,7 @@ function parseState(raw: unknown): GameState | null {
     runTimeSeconds: toNonNegativeNumber(saved.runTimeSeconds),
     eventsSeen: Math.floor(toNonNegativeNumber(saved.eventsSeen)),
     eventFlags: sanitizeEventFlags(saved.eventFlags),
+    wishesCaught: Math.floor(toNonNegativeNumber(saved.wishesCaught)),
     lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
     // bônus passivo: total histórico de sementes nunca fica abaixo do saldo; save antigo = saldo
     totalLightSeeds: Math.max(
@@ -359,6 +361,7 @@ function toPersistedState(state: GameState): PersistentState {
     runTimeSeconds: state.runTimeSeconds,
     eventsSeen: state.eventsSeen,
     eventFlags: state.eventFlags,
+    wishesCaught: state.wishesCaught,
     lightSeeds: state.lightSeeds,
     totalLightSeeds: state.totalLightSeeds,
     seedUpgrades: state.seedUpgrades,

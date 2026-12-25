@@ -23,6 +23,7 @@ const SEED_ICONS: Record<SeedUpgradeId, IconName> = {
   pulse_fountain: 'sparkle',
   contract_star: 'scroll',
   mission_bloom: 'flower',
+  wish_luck: 'sparkle',
 };
 
 type SeedShopModalProps = {

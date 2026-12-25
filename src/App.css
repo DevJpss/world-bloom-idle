@@ -7052,56 +7052,6 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
 .backup-btn-primary:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
 
 /* ============================================================
-   v8 — Renascer automático (switch no modal de Renascer)
-   ============================================================ */
-.prestige-auto {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 11px;
-  border-radius: 14px;
-  border: 1.5px solid rgba(160, 200, 255, 0.24);
-  background: rgba(8, 10, 38, 0.42);
-  color: var(--text);
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
-}
-.prestige-auto:hover:not(:disabled) { border-color: rgba(160, 220, 255, 0.5); }
-.prestige-auto:disabled { opacity: 0.68; cursor: not-allowed; }
-.prestige-auto:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
-.prestige-auto.is-on { border-color: rgba(111, 240, 192, 0.6); background: rgba(24, 90, 82, 0.32); }
-.prestige-auto-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.prestige-auto-text strong { font-family: var(--font-body); font-size: 12px; font-weight: 800; color: #ffffff; }
-.prestige-auto-text small { font-family: var(--font-body); font-size: 10.5px; line-height: 1.35; color: #a9b6e8; }
-.prestige-auto.is-on .prestige-auto-text small { color: #9af8d6; }
-.p-switch {
-  flex: 0 0 auto;
-  width: 36px;
-  height: 20px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(160, 200, 255, 0.32);
-  background: rgba(255, 255, 255, 0.1);
-  position: relative;
-  transition: background 140ms ease, border-color 140ms ease;
-}
-.p-switch i {
-  position: absolute;
-  top: 1.5px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #cdd6ff;
-  transition: translate 140ms ease, background 140ms ease;
-}
-.prestige-auto.is-on .p-switch { background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%); border-color: rgba(255, 255, 255, 0.6); }
-.prestige-auto.is-on .p-switch i { translate: 16px 0; background: #0b3b30; }
-
-/* ============================================================
    v9 — Busca/filtros no painel de conquistas + backup em arquivo + Flor das Missões
    ============================================================ */
 .ach-tools {
@@ -7193,4 +7143,264 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
 @media (max-width: 560px) {
   .backup-section-head { align-items: flex-start; }
   .backup-head-actions { justify-content: flex-start; }
+}
+
+/* ============================================================
+   v10 — Orbes de Desejo, celebração do Renascer, volume e acabamento
+   ============================================================ */
+
+/* ---- Orbe de Desejo: botão dourado flutuante na cena ---- */
+.wish-orb {
+  position: absolute;
+  z-index: 9;
+  width: 78px;
+  height: 78px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  animation:
+    wishPopIn 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both,
+    wishBob 2.3s ease-in-out 420ms infinite;
+}
+.wish-orb:focus-visible { outline: none; }
+.wish-orb:focus-visible .wish-core { outline: 3px solid #fff6d8; outline-offset: 5px; }
+.wish-orb:disabled { cursor: default; }
+.wish-halo {
+  position: absolute;
+  inset: -20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 228, 140, 0.62) 0%, rgba(255, 190, 90, 0.24) 44%, transparent 70%);
+  animation: wishHalo 1.7s ease-in-out infinite;
+  pointer-events: none;
+}
+.wish-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 244, 204, 0.82);
+  animation: spin 7s linear infinite;
+  pointer-events: none;
+}
+.wish-ring::before,
+.wish-ring::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: #fff8dc;
+  box-shadow: 0 0 10px 2px rgba(255, 222, 132, 0.95);
+}
+.wish-ring::before { top: -5.5px; }
+.wish-ring::after { bottom: -5.5px; }
+.wish-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fffbe6 0%, #ffe38f 42%, #ffb347 78%, #f08a2e 100%);
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.62),
+    0 0 28px rgba(255, 200, 90, 0.85),
+    inset 0 -5px 10px rgba(190, 90, 20, 0.35);
+  color: #7a3d00;
+}
+.wish-core svg { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.65)); }
+.wish-orb:hover .wish-core { animation: wishPulse 620ms ease-in-out infinite; }
+.wish-orb:active .wish-core { transform: scale(0.92); }
+.wish-orb.is-collected { pointer-events: none; animation: none; }
+.wish-orb.is-collected .wish-halo,
+.wish-orb.is-collected .wish-ring { animation: none; opacity: 0; transition: opacity 180ms ease; }
+.wish-orb.is-collected .wish-core { animation: wishCoreOut 650ms ease-out forwards; }
+.wish-pop {
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  transform: translate(-50%, -100%);
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff7d6 0%, #ffd36e 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  color: #3a2000;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(20, 10, 0, 0.45), 0 0 18px rgba(255, 210, 110, 0.6);
+  pointer-events: none;
+  animation: wishPopRise 650ms ease-out forwards;
+}
+@keyframes wishPopIn {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes wishBob {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -9px; }
+}
+@keyframes wishHalo {
+  0%, 100% { opacity: 0.75; transform: scale(0.94); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+@keyframes wishPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+@keyframes wishCoreOut {
+  0% { transform: scale(1); opacity: 1; }
+  35% { transform: scale(1.25); opacity: 1; box-shadow: 0 0 0 6px rgba(255, 250, 220, 0.8), 0 0 42px rgba(255, 214, 120, 1); }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes wishPopRise {
+  0% { opacity: 0; transform: translate(-50%, -70%) scale(0.8); }
+  18% { opacity: 1; transform: translate(-50%, -100%) scale(1.06); }
+  70% { opacity: 1; transform: translate(-50%, -125%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(1); }
+}
+/* Frenesi de Luz (Orbe de Desejo): pílula de buff dourada */
+.buff-badge.buff-wish {
+  border-color: rgba(255, 226, 140, 0.88);
+  box-shadow: 0 6px 18px rgba(2, 4, 20, 0.42), 0 0 22px rgba(255, 206, 100, 0.38);
+}
+.buff-badge.buff-wish strong { color: #ffe08a; }
+
+/* ---- Celebração do Renascer: anéis + "O mundo renasceu!" ---- */
+.prestige-celebrate {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  z-index: 11;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  max-width: min(88%, 460px);
+  padding: 24px 36px 18px;
+  text-align: center;
+  border-radius: 28px;
+  background:
+    radial-gradient(90% 90% at 50% 0%, rgba(255, 206, 110, 0.3) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(34, 28, 96, 0.9) 0%, rgba(14, 14, 52, 0.92) 100%);
+  border: 1.5px solid rgba(255, 226, 150, 0.62);
+  box-shadow:
+    0 0 0 6px rgba(255, 210, 110, 0.12),
+    0 24px 60px rgba(2, 4, 20, 0.62),
+    0 0 64px rgba(255, 200, 90, 0.34);
+  pointer-events: none;
+  animation: pcFade 2800ms ease forwards;
+}
+.pc-ring {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 228, 150, 0.92);
+  opacity: 0;
+  animation: pcRing 2100ms ease-out infinite;
+}
+.pc-ring.r2 { animation-delay: 350ms; border-color: rgba(160, 236, 255, 0.85); }
+.pc-ring.r3 { animation-delay: 700ms; border-color: rgba(255, 152, 202, 0.82); }
+.pc-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fffbe6 0%, #ffe08a 42%, #ffb347 78%, #f08a2e 100%);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.45), 0 0 34px rgba(255, 200, 90, 0.9);
+  color: #5a2d00;
+  animation: pcCore 900ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.pc-title {
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.2vh, 32px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: #ffffff;
+  text-shadow: 0 2px 0 rgba(70, 40, 0, 0.45), 0 0 22px rgba(255, 210, 110, 0.6);
+  animation: pcRise 600ms 120ms ease-out both;
+}
+.pc-seeds {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff1c2 0%, #ffd36e 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  color: #3a2000;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  box-shadow: 0 4px 12px rgba(40, 20, 0, 0.35);
+  animation: pcRise 600ms 220ms ease-out both;
+}
+.pc-sub {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #e6dcff;
+  animation: pcRise 600ms 320ms ease-out both;
+}
+@keyframes pcFade {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes pcCore {
+  0% { transform: scale(0.2) rotate(-40deg); opacity: 0; }
+  60% { transform: scale(1.12) rotate(6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes pcRise {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes pcRing {
+  0% { opacity: 0.85; transform: scale(0.9); }
+  100% { opacity: 0; transform: scale(3.2); }
+}
+
+/* ---- Configurações: volume dos sons ---- */
+.settings-volume { cursor: default; }
+.settings-volume:hover { background: rgba(255, 255, 255, 0.07); border-color: rgba(170, 215, 255, 0.18); }
+.settings-volume.is-disabled { opacity: 0.55; }
+.volume-slider {
+  flex: 0 0 88px;
+  width: 88px;
+  margin: 0;
+  accent-color: var(--mint);
+  cursor: pointer;
+}
+.volume-slider:disabled { cursor: default; }
+.volume-slider:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
+
+/* ---- reduced motion: orbe e celebração continuam legíveis, sem animação ---- */
+@media (prefers-reduced-motion: reduce) {
+  .wish-orb, .wish-halo, .wish-ring, .wish-pop, .wish-orb.is-collected .wish-core { animation: none !important; }
+  .wish-orb:disabled { opacity: 0.55; }
+  .prestige-celebrate { animation: none !important; }
+  .pc-ring { animation: none !important; opacity: 0; }
+  .pc-ring.r1 { opacity: 0.6; transform: scale(1.35); }
+  .pc-core, .pc-title, .pc-seeds, .pc-sub { animation: none !important; }
 }

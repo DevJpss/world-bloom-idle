@@ -21,6 +21,12 @@ export type GeneratorId =
 
 export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse' | 'aurora' | 'comet' | 'supernova';
 
+/** Recompensas dos Orbes de Desejo (orbe dourado clicável que aparece de tempos em tempos). */
+export type WishKind = 'windfall' | 'frenzy' | 'seeds';
+
+/** Origem do buff de produção ativo: um evento espacial ou o Frenesi de um Orbe de Desejo. */
+export type BuffKind = SpaceEventKind | 'wish';
+
 export type GeneratorDef = {
   id: GeneratorId;
   name: string;
@@ -127,7 +133,8 @@ export type SeedUpgradeId =
   | 'event_dominion'
   | 'pulse_fountain'
   | 'contract_star'
-  | 'mission_bloom';
+  | 'mission_bloom'
+  | 'wish_luck';
 
 export type SeedUpgradeDef = {
   id: SeedUpgradeId;
@@ -180,6 +187,7 @@ export type AchievementGroupId =
   | 'builder'
   | 'time'
   | 'missions'
+  | 'wishes'
   | `gen_${GeneratorId}`;
 
 export type AchievementId = string;
@@ -226,8 +234,10 @@ export type GameState = {
   eventsSeen: number;
   /** contagem vitalícia por tipo de evento cósmico (meteoro, chuva, eclipse, aurora, cometa, supernova) */
   eventFlags: Record<SpaceEventKind, number>;
-  /** buff mecânico de evento cósmico ativo (transitório, não vai para o save) */
-  buffKind: SpaceEventKind | null;
+  /** total de Orbes de Desejo coletados (vitalício; nunca zera no Renascer) */
+  wishesCaught: number;
+  /** buff mecânico ativo (transitório, não vai para o save) */
+  buffKind: BuffKind | null;
   buffMult: number;
   buffTime: number;
   /** moeda de prestígio (saldo): cada semente já ganha dá +2% de produção permanente; o custo das sementes dobra a cada Renascer */

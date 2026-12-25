@@ -44,6 +44,7 @@ const GROUP_ICONS: Record<AchievementGroupId, IconName> = {
   builder: 'hut',
   time: 'save',
   missions: 'calendar',
+  wishes: 'sparkle',
 };
 
 /** Normaliza texto para busca: minúsculas e sem acentos (buscar “arvore” acha “Árvore Anciã”). */

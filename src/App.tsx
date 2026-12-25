@@ -54,7 +54,6 @@ import {
   getWorldStage,
   INITIAL_STATE,
   isAutoClickUnlocked,
-  isAutoPrestigeUnlocked,
   isContractsUnlocked,
   isGeneratorUnlocked,
   isStewardUnlocked,
@@ -63,7 +62,6 @@ import {
   prestige,
   runAutoClickCycle,
   SEED_UPGRADES,
-  shouldAutoPrestige,
   SHOOTING_STAR_BONUS_SECONDS,
   SPACE_EVENT_FIRST_DELAY_MS,
   SUPERNOVA_BONUS_SECONDS,
@@ -138,6 +136,7 @@ import type {
   MissionMetric,
   TrailId,
   UpgradeId,
+  WishKind,
 } from './game/types';
 import {
   canClaimMission,
@@ -145,6 +144,13 @@ import {
   ensureDailyMissions,
   missionDayKey,
 } from './game/missions';
+import {
+  collectWish,
+  getNextWishDelay,
+  pickWishKind,
+  WISH_FIRST_DELAY_MS,
+  WISH_LIFETIME_MS,
+} from './game/wishes';
 import { Icon, type IconName } from './ui/icons';
 import { SaveBackupModal } from './ui/SaveBackupModal';
 import { AchievementsPanel } from './ui/AchievementsPanel';
@@ -169,28 +175,54 @@ import {
   hasBoat,
   hasBridge,
 } from './ui/planetProgression';
-import { playSfx, setSfxMuted } from './ui/sfx';
+import { playSfx, setSfxMuted, setSfxVolume } from './ui/sfx';
 import { WardrobeModal } from './ui/WardrobeModal';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
 const MUTED_KEY = 'world-bloom-idle:muted';
 const SETTINGS_KEY = 'world-bloom-idle:settings';
 const STEWARD_KEY = 'world-bloom-idle:steward:v1';
+const VOLUME_KEY = 'world-bloom-idle:volume';
+const BUY_MODE_KEY = 'world-bloom-idle:buy-mode:v1';
 /** Resolução do relógio do Toque automático (permite 1,5s, 1,0s e futuros upgrades mais rápidos). */
 const AUTO_CLICK_TICK_MS = 100;
+/** O HUD é repintado no máximo a cada 100ms; o estado lógico (stateRef) anda em todo frame do rAF. */
+const TICK_FLUSH_MS = 100;
 
-/** O Mordomo Estelar cuida apenas do Toque automático; compras automáticas foram removidas. */
-type StewardPrefs = { autoClick: boolean; autoPrestige: boolean };
+/** O Mordomo Estelar cuida apenas do Toque automático; compras automáticas e Renascer automático não existem. */
+type StewardPrefs = { autoClick: boolean };
 
 function loadSteward(): StewardPrefs {
   try {
     const raw = localStorage.getItem(STEWARD_KEY);
-    if (!raw) return { autoClick: false, autoPrestige: false };
-    // saves antigos podem ter generators/upgrades: são ignorados (e somem na próxima gravação)
-    const data = JSON.parse(raw) as Partial<StewardPrefs>;
-    return { autoClick: data.autoClick === true, autoPrestige: data.autoPrestige === true };
+    if (!raw) return { autoClick: false };
+    // saves antigos podem ter generators/upgrades/autoPrestige: são ignorados (e somem na próxima gravação)
+    const data = JSON.parse(raw) as Partial<StewardPrefs> & { autoPrestige?: unknown };
+    return { autoClick: data.autoClick === true };
   } catch {
-    return { autoClick: false, autoPrestige: false };
+    return { autoClick: false };
+  }
+}
+
+/** Volume geral dos efeitos sonoros (0 a 1; padrão 100% quando nunca foi salvo). */
+function loadVolume(): number {
+  try {
+    const stored = localStorage.getItem(VOLUME_KEY);
+    if (stored == null || stored.trim() === '') return 1; // Number(null) seria 0: sem chave = 100%
+    const raw = Number(stored);
+    return Number.isFinite(raw) ? Math.min(1, Math.max(0, raw)) : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** Quantidade de compra preferida (x1, x10 ou Máx), lembrada entre sessões. */
+function loadBuyMode(): BuyAmount {
+  try {
+    const raw = localStorage.getItem(BUY_MODE_KEY);
+    return raw === '10' ? 10 : raw === 'max' ? 'max' : 1;
+  } catch {
+    return 1;
   }
 }
 
@@ -258,6 +290,9 @@ const BURST_COLORS = ['#ffe066', '#7be08f', '#bfe9ff', '#ffb3d9', '#ffffff'];
 type EssenceOrb = { id: number; x: number; y: number; tx: number; ty: number; dur: number };
 
 type SpaceEvent = { type: SpaceEventKind; id: number; dir: 'left' | 'right' };
+
+type WishOrb = { id: number; kind: WishKind; x: number; y: number; collected: { pop: string } | null };
+type PrestigeCelebration = { key: number; seeds: number; count: number };
 
 type MeteorSpec = { sx: number; sy: number; ex: number; ey: number; dur: number; delay: number };
 
@@ -506,7 +541,7 @@ function App() {
   const [floaters, setFloaters] = useState<FloatingText[]>([]);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [shopTab, setShopTab] = useState<ShopTab>('generators');
-  const [buyMode, setBuyMode] = useState<BuyAmount>(1);
+  const [buyMode, setBuyMode] = useState<BuyAmount>(loadBuyMode);
   const [orbs, setOrbs] = useState<EssenceOrb[]>([]);
   const [happy, setHappy] = useState(false);
   const [stageUp, setStageUp] = useState<{ level: number; key: number } | null>(null);
@@ -522,6 +557,9 @@ function App() {
   const [prestigeOpen, setPrestigeOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [spaceEvent, setSpaceEvent] = useState<SpaceEvent | null>(null);
+  const [wishOrb, setWishOrb] = useState<WishOrb | null>(null);
+  const [prestigeCelebration, setPrestigeCelebration] = useState<PrestigeCelebration | null>(null);
+  const [volume, setVolume] = useState(loadVolume);
   // guarda-roupa do planeta (cosmético escolhido fica no localStorage) + Mordomo Estelar + contratos
   const [cosmetic, setCosmetic] = useState<CosmeticId>(loadCosmetic);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
@@ -559,10 +597,21 @@ function App() {
   const goalRef = useRef({ id: bootTelemetry.goal.id, ready: bootTelemetry.goal.ready });
   const prevContractsRef = useRef(boot.state.contractsDone);
   const contractFlashTimer = useRef<number | null>(null);
+  const wishIdRef = useRef(0);
+  const wishExpireTimer = useRef<number | null>(null);
+  const wishNextTimer = useRef<number | null>(null);
+  const prestigeCelebrateTimer = useRef<number | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  /** Mostra uma mensagem no flash da cena (.event-flash), reiniciando o timer anterior. */
+  const flashScene = (text: string, ms = 3200) => {
+    if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
+    setEventFlash({ id: ++eventFlashId.current, text });
+    eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), ms);
+  };
 
   // era atual do mundo (derivada do totalEssence da run; usada por efeitos, HUD e loja)
   const stage = getWorldStage(state.totalEssence);
@@ -688,11 +737,14 @@ function App() {
   }, []);
 
   // Loop de produção automática.
-  // O delta aceita até o teto offline (8h): quando a aba fica escondida o rAF para,
-  // e no primeiro frame ao voltar o tempo escondido é creditado de uma vez (mesmo
-  // teto do ganho offline, para não estourar se a aba ficar dias parada).
+  // O estado lógico (stateRef) anda a cada frame do rAF, mas o React (HUD, loja...) só é
+  // repintado a cada TICK_FLUSH_MS (~10fps): antes cada frame disparava um re-render de 60fps
+  // em toda a árvore, gastando CPU sem ganho visível. O delta aceita até o teto offline (8h):
+  // quando a aba fica escondida o rAF para, e no primeiro frame ao voltar o tempo escondido é
+  // creditado de uma vez (mesmo teto do ganho offline, para não estourar se ficar dias parada).
   useEffect(() => {
     let frame = 0;
+    let lastFlush = 0;
     const loop = (time: number) => {
       if (lastTime.current != null) {
         // teto offline dinâmico (8h base; Cálice da Lua/trilha/Sonho Profundo ampliam)
@@ -705,11 +757,12 @@ function App() {
           ),
         );
         if (delta > 0) {
-          setState((prev) => {
-            const next = tick(prev, delta);
-            stateRef.current = next;
-            return next;
-          });
+          stateRef.current = tick(stateRef.current, delta);
+          // delta > 1s = aba voltou de segundo plano: pinta na hora (sem esperar o flush)
+          if (time - lastFlush >= TICK_FLUSH_MS || delta > 1) {
+            lastFlush = time;
+            setState(stateRef.current);
+          }
         }
       }
       lastTime.current = time;
@@ -789,6 +842,25 @@ function App() {
       // storage indisponível: ignora
     }
   }, [abbreviate]);
+
+  // Volume dos efeitos sonoros: aplica no sintetizador e persiste a preferência
+  useEffect(() => {
+    setSfxVolume(volume);
+    try {
+      localStorage.setItem(VOLUME_KEY, String(volume));
+    } catch {
+      // storage indisponível: ignora
+    }
+  }, [volume]);
+
+  // Quantidade de compra preferida (x1 / x10 / Máx) sobrevive a recargas
+  useEffect(() => {
+    try {
+      localStorage.setItem(BUY_MODE_KEY, String(buyMode));
+    } catch {
+      // storage indisponível: ignora
+    }
+  }, [buyMode]);
 
   // Essência visual: orbes saem dos elementos comprados e voam até o HUD.
   // Quanto maior a produção por segundo, mais rápido saem e mais rápido chegam.
@@ -1019,8 +1091,12 @@ function App() {
     setSpaceEvent(null);
     setEventFlash(null);
     setContractFlash(null);
+    setWishOrb(null);
+    setPrestigeCelebration(null);
     if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
     if (contractFlashTimer.current != null) window.clearTimeout(contractFlashTimer.current);
+    if (wishExpireTimer.current != null) window.clearTimeout(wishExpireTimer.current);
+    if (prestigeCelebrateTimer.current != null) window.clearTimeout(prestigeCelebrateTimer.current);
     prevAchievementsRef.current = next.achievements;
     prevContractsRef.current = next.contractsDone;
     prevStageRef.current = getWorldStage(next.totalEssence).level;
@@ -1160,12 +1236,10 @@ function App() {
     });
     if (next.missionLastCompleteDay !== prev.missionLastCompleteDay) {
       // completou as 3 missões do dia: bônus + sequência (flash na cena)
-      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
-      setEventFlash({
-        id: ++eventFlashId.current,
-        text: `Missões do dia completas! +${next.lightSeeds - prev.lightSeeds} Sementes de Luz · sequência de ${next.missionStreak} ${next.missionStreak === 1 ? 'dia' : 'dias'}`,
-      });
-      eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3600);
+      flashScene(
+        `Missões do dia completas! +${next.lightSeeds - prev.lightSeeds} Sementes de Luz · sequência de ${next.missionStreak} ${next.missionStreak === 1 ? 'dia' : 'dias'}`,
+        3600,
+      );
     }
     playSfx('upgrade');
   };
@@ -1181,8 +1255,8 @@ function App() {
     setMissionsOpen(true);
   };
 
-  /** Executa o Renascer (manual ou automático): zera a run, soma sementes, toca o som e registra telemetria. */
-  const performPrestige = (auto = false) => {
+  /** Executa o Renascer: zera a run, soma sementes, celebra na cena, toca o som e registra telemetria. */
+  const performPrestige = () => {
     const prev = stateRef.current;
     const next = prestige(prev);
     if (next === prev) return;
@@ -1195,34 +1269,99 @@ function App() {
       totalBefore: Math.round(prev.totalEssence),
       runTimeSeconds: Math.round(prev.runTimeSeconds),
       playTimeSeconds: Math.round(prev.playTimeSeconds),
-      auto,
     });
     setPrestigeOpen(false);
     setFloaters([]);
     setBursts([]);
+    // um orbe ativo não sobrevive ao Renascer (a run é outra; o próximo orbe vem no ritmo normal)
+    setWishOrb(null);
+    if (wishExpireTimer.current != null) {
+      window.clearTimeout(wishExpireTimer.current);
+      wishExpireTimer.current = null;
+    }
     setHappy(true);
     if (happyTimer.current != null) window.clearTimeout(happyTimer.current);
     happyTimer.current = window.setTimeout(() => setHappy(false), 700);
+    // celebração na cena: anéis dourados + "O mundo renasceu!" com as sementes ganhas
+    const gainedSeeds = next.lightSeeds - prev.lightSeeds;
+    setPrestigeCelebration({ key: Date.now(), seeds: gainedSeeds, count: next.prestigeCount });
+    if (prestigeCelebrateTimer.current != null) window.clearTimeout(prestigeCelebrateTimer.current);
+    prestigeCelebrateTimer.current = window.setTimeout(() => setPrestigeCelebration(null), 2800);
     playSfx('prestige');
   };
 
-  const handlePrestige = () => performPrestige(false);
+  const handlePrestige = () => performPrestige();
 
-  // Renascer automático (preferência opcional, desbloqueia com 3 Renasceres): verifica a cada 1,5s
-  // se a run já passou de 100× o requisito; o ref evita o closure antigo dentro do intervalo.
-  const performPrestigeRef = useRef<(auto?: boolean) => void>(() => {});
+
+  /**
+   * Cria um Orbe de Desejo na cena (tipo forçado ou sorteado). Devolve false sem produção ou com
+   * a aba escondida — nesses casos o agendador tenta de novo em 15s, sem gastar o orbe.
+   */
+  const spawnWish = (forced?: WishKind): boolean => {
+    if (document.visibilityState === 'hidden') return false;
+    if (stateRef.current.essencePerSecond <= 0) return false;
+    const id = ++wishIdRef.current;
+    const kind = forced ?? pickWishKind(Math.random());
+    // posição em % da cena: longe do topo (avisos/ranking) e das bordas
+    const x = Math.round((12 + Math.random() * 76) * 10) / 10;
+    const y = Math.round((27 + Math.random() * 48) * 10) / 10;
+    if (wishExpireTimer.current != null) window.clearTimeout(wishExpireTimer.current);
+    setWishOrb({ id, kind, x, y, collected: null });
+    playSfx('orb');
+    const expire = () => {
+      // aba escondida: o orbe espera o jogador voltar em vez de escapar sem ninguém ver
+      if (document.visibilityState === 'hidden') {
+        wishExpireTimer.current = window.setTimeout(expire, 2000);
+        return;
+      }
+      setWishOrb((cur) => (cur && cur.id === id && !cur.collected ? null : cur));
+    };
+    wishExpireTimer.current = window.setTimeout(expire, WISH_LIFETIME_MS);
+    return true;
+  };
+
+  /** Coleta o orbe ativo: aplica o desejo, registra telemetria, mostra o "+valor" no local e o flash. */
+  const handleCollectWish = () => {
+    const orb = wishOrb;
+    if (!orb || orb.collected) return;
+    const res = collectWish(stateRef.current, orb.kind);
+    stateRef.current = res.state;
+    setState(res.state);
+    track('wish_collect', {
+      kind: res.kind,
+      amount: Math.round(res.amount * 100) / 100,
+      wish: res.wishesCaught,
+      totalEssence: Math.round(res.state.totalEssence),
+    });
+    if (wishExpireTimer.current != null) {
+      window.clearTimeout(wishExpireTimer.current);
+      wishExpireTimer.current = null;
+    }
+    setWishOrb({ ...orb, collected: { pop: res.pop } });
+    window.setTimeout(() => setWishOrb((cur) => (cur && cur.id === orb.id ? null : cur)), 650);
+    flashScene(res.text, 3400);
+    playSfx('wish');
+  };
+
+  // Orbes de Desejo: o primeiro por volta de 70s, depois a cada 95–185s. Sem produção (ou com a
+  // aba escondida) tenta de novo em 15s, para não gastar o orbe de quem nem começou a produzir.
   useEffect(() => {
-    performPrestigeRef.current = performPrestige;
-  });
-  useEffect(() => {
-    if (!steward.autoPrestige) return;
-    const id = window.setInterval(() => {
-      const prev = stateRef.current;
-      if (!isAutoPrestigeUnlocked(prev.prestigeCount) || !shouldAutoPrestige(prev)) return;
-      performPrestigeRef.current(true);
-    }, 1500);
-    return () => window.clearInterval(id);
-  }, [steward.autoPrestige]);
+    let cancelled = false;
+    const schedule = (delay: number) => {
+      wishNextTimer.current = window.setTimeout(() => {
+        if (cancelled) return;
+        const spawned = spawnWish();
+        schedule(spawned ? getNextWishDelay(Math.random()) : 15_000);
+      }, delay);
+    };
+    schedule(WISH_FIRST_DELAY_MS);
+    return () => {
+      cancelled = true;
+      if (wishNextTimer.current != null) window.clearTimeout(wishNextTimer.current);
+    };
+    // o agendador lê o estado mais recente por stateRef; roda uma vez ao montar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleJumpSky = (phase: number) => {
     setSkyOffset((prev) => {
@@ -1259,8 +1398,12 @@ function App() {
     setSpaceEvent(null);
     setEventFlash(null);
     setContractFlash(null);
+    setWishOrb(null);
+    setPrestigeCelebration(null);
     if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
     if (contractFlashTimer.current != null) window.clearTimeout(contractFlashTimer.current);
+    if (wishExpireTimer.current != null) window.clearTimeout(wishExpireTimer.current);
+    if (prestigeCelebrateTimer.current != null) window.clearTimeout(prestigeCelebrateTimer.current);
     prevAchievementsRef.current = fresh.achievements;
     prevContractsRef.current = fresh.contractsDone;
     setNoveltySeen(emptyNoveltySeen());
@@ -1355,30 +1498,15 @@ function App() {
     });
     if (kind === 'shooting') {
       const bonus = prev.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS;
-      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
-      setEventFlash({
-        id: ++eventFlashId.current,
-        text: `Desejo realizado: +${formatNumber(bonus)} essência`,
-      });
-      eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3200);
+      flashScene(`Desejo realizado: +${formatNumber(bonus)} essência`);
     }
     if (kind === 'comet') {
       const seeds = Math.max(0, next.lightSeeds - prev.lightSeeds);
-      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
-      setEventFlash({
-        id: ++eventFlashId.current,
-        text: `Cometa de sementes: +${seeds} ${seeds === 1 ? 'Semente de Luz' : 'Sementes de Luz'}`,
-      });
-      eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3200);
+      flashScene(`Cometa de sementes: +${seeds} ${seeds === 1 ? 'Semente de Luz' : 'Sementes de Luz'}`);
     }
     if (kind === 'supernova') {
       const bonus = prev.essencePerSecond * SUPERNOVA_BONUS_SECONDS;
-      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
-      setEventFlash({
-        id: ++eventFlashId.current,
-        text: `Supernova: +${formatNumber(bonus)} de essência`,
-      });
-      eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3200);
+      flashScene(`Supernova: +${formatNumber(bonus)} de essência`);
     }
 
     eventTimers.current.forEach((t) => window.clearTimeout(t));
@@ -1621,6 +1749,8 @@ function App() {
             onToggleAbbreviate={() => setAbbreviate((v) => !v)}
             muted={muted}
             onToggleMuted={() => setMuted((m) => !m)}
+            volume={volume}
+            onVolumeChange={setVolume}
             shareStats={shareStats}
             onToggleShareStats={() => {
               const next = !shareStats;
@@ -1993,6 +2123,48 @@ function App() {
               )}
             </div>
           </div>
+
+          {wishOrb && (
+            <button
+              type="button"
+              key={wishOrb.id}
+              className={`wish-orb${wishOrb.collected ? ' is-collected' : ''}`}
+              style={{ left: `${wishOrb.x}%`, top: `${wishOrb.y}%` }}
+              onClick={handleCollectWish}
+              disabled={wishOrb.collected != null}
+              aria-label="Orbe de Desejo — clique para realizar um desejo!"
+              title="Orbe de Desejo: clique rápido! Pode dar essência, Frenesi de produção ou Sementes de Luz."
+            >
+              <span className="wish-halo" aria-hidden="true" />
+              <span className="wish-ring" aria-hidden="true" />
+              <span className="wish-core" aria-hidden="true">
+                <Icon name="sparkle" size={22} />
+              </span>
+              {wishOrb.collected && (
+                <span className="wish-pop" aria-hidden="true">
+                  {wishOrb.collected.pop}
+                </span>
+              )}
+            </button>
+          )}
+
+          {prestigeCelebration && (
+            <div className="prestige-celebrate" key={prestigeCelebration.key} role="status" aria-live="polite">
+              <span className="pc-ring r1" aria-hidden="true" />
+              <span className="pc-ring r2" aria-hidden="true" />
+              <span className="pc-ring r3" aria-hidden="true" />
+              <span className="pc-core" aria-hidden="true">
+                <Icon name="moon" size={30} />
+              </span>
+              <strong className="pc-title">O mundo renasceu!</strong>
+              <span className="pc-seeds">
+                +{prestigeCelebration.seeds} {prestigeCelebration.seeds === 1 ? 'Semente de Luz' : 'Sementes de Luz'}
+              </span>
+              <span className="pc-sub">
+                {prestigeCelebration.count}º Renascer · produção permanente renovada
+              </span>
+            </div>
+          )}
 
           <PlanetInterior
             stageLevel={stage.level}
@@ -2542,9 +2714,6 @@ function App() {
           totalSeeds={lifetimeSeeds}
           prestigeCount={state.prestigeCount}
           requirement={prestigeRequirement}
-          autoPrestigeUnlocked={isAutoPrestigeUnlocked(state.prestigeCount)}
-          autoPrestige={steward.autoPrestige}
-          onToggleAutoPrestige={() => toggleSteward('autoPrestige')}
           onConfirm={handlePrestige}
           onClose={() => setPrestigeOpen(false)}
         />
@@ -2609,6 +2778,9 @@ function App() {
           onSimulate={(seconds) => setState((prev) => devSimulate(prev, seconds))}
           onAddSeeds={(count) => setState((prev) => devAddSeeds(prev, count))}
           onTriggerEvent={(type) => triggerSpaceEvent(type)}
+          onSpawnWish={() => {
+            spawnWish();
+          }}
           onJumpSky={handleJumpSky}
           onReset={handleReset}
         />

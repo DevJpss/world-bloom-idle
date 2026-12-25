@@ -318,6 +318,7 @@ describe('save/load', () => {
         runTimeSeconds: 0,
         eventsSeen: 0,
         eventFlags: { ...INITIAL_STATE.eventFlags },
+        wishesCaught: 0,
         lightSeeds: 0,
         totalLightSeeds: 0,
         seedUpgrades: { ...INITIAL_STATE.seedUpgrades },
@@ -642,6 +643,27 @@ describe('save/load', () => {
     expect(old.state.missionStreak).toBe(0);
     expect(old.state.missionLastCompleteDay).toBe('');
     expect(old.state.missionsClaimedTotal).toBe(0);
+  });
+
+  it('persiste wishesCaught (Orbes de Desejo); save antigo ganha 0 e lixo vira 0', () => {
+    saveGame(makeState({ wishesCaught: 37 }), 1000);
+    const loaded = loadGame(1000 + 1000);
+    expect(loaded.state.wishesCaught).toBe(37);
+
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: 100,
+        state: { essence: 5, totalEssence: 10, generators: { rain: 1 }, wishesCaught: -9 },
+      }),
+    );
+    expect(loadGame(200).state.wishesCaught).toBe(0);
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({ version: 1, savedAt: 100, state: { essence: 5, totalEssence: 10, generators: { rain: 1 } } }),
+    );
+    expect(loadGame(200).state.wishesCaught).toBe(0);
   });
 });
 

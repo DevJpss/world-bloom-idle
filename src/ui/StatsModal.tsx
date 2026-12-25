@@ -168,6 +168,9 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
             <Row label="Eventos por tipo" hint="Meteoros, chuvas de estrelas, eclipses, auroras, cometas e supernovas presenciados">
               {eventsByType}
             </Row>
+            <Row label="Orbes de Desejo coletados" hint="Orbes dourados que aparecem na cena: dão essência, Frenesi de produção ou Sementes de Luz">
+              {Math.floor(state.wishesCaught ?? 0).toLocaleString('pt-BR')}
+            </Row>
           </section>
 
           <section className="stats-card">

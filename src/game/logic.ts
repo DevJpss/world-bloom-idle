@@ -2,6 +2,7 @@ import type {
   AchievementDef,
   AchievementGroupId,
   AchievementId,
+  BuffKind,
   ContractMetric,
   ContractView,
   GameState,
@@ -853,6 +854,15 @@ export const SEED_UPGRADES: SeedUpgradeDef[] = [
     costs: [800, 2_400, 6_000],
     effectPerLevel: 1,
   },
+  {
+    id: 'wish_luck',
+    name: 'Desejo Eterno',
+    description:
+      'Orbes de Desejo ficam +25% mais fortes por nível: mais essência no desejo, Frenesi maior e mais sementes.',
+    maxLevel: 4,
+    costs: [500, 1_500, 4_000, 9_000],
+    effectPerLevel: 0.25,
+  },
 ];
 
 export function emptySeedUpgrades(): Record<SeedUpgradeId, number> {
@@ -868,6 +878,7 @@ export function emptySeedUpgrades(): Record<SeedUpgradeId, number> {
     pulse_fountain: 0,
     contract_star: 0,
     mission_bloom: 0,
+    wish_luck: 0,
   };
 }
 
@@ -971,6 +982,8 @@ export function formatSeedUpgradeEffect(def: SeedUpgradeDef, level: number): str
       return `+${Math.round(lv * def.effectPerLevel)} Semente(s) por Contrato`;
     case 'mission_bloom':
       return `+${Math.round(lv * def.effectPerLevel)} Semente(s) por missão diária`;
+    case 'wish_luck':
+      return `Força dos Orbes de Desejo +${Math.round(lv * def.effectPerLevel * 100)}%`;
   }
 }
 
@@ -1597,6 +1610,7 @@ export const ACHIEVEMENT_GROUP_ORDER: AchievementGroupId[] = [
   'builder',
   'time',
   'missions',
+  'wishes',
 ];
 
 export const ACHIEVEMENT_GROUP_TITLES: Record<AchievementGroupId, string> = {
@@ -1629,6 +1643,7 @@ export const ACHIEVEMENT_GROUP_TITLES: Record<AchievementGroupId, string> = {
   builder: 'Construção',
   time: 'Jornada',
   missions: 'Missões Diárias',
+  wishes: 'Orbes de Desejo',
 };
 
 const ROMAN = [
@@ -1974,6 +1989,30 @@ const NEW_CORE_ACHIEVEMENTS: Omit<AchievementDef, 'group'>[] = [
     description: 'Complete as 3 missões diárias por 30 dias seguidos.',
     check: (s) => s.missionStreak >= 30,
   },
+  {
+    id: 'first_wish',
+    name: 'Desejo realizado',
+    description: 'Colete seu primeiro Orbe de Desejo.',
+    check: (s) => (s.wishesCaught ?? 0) >= 1,
+  },
+  {
+    id: 'wishes_10',
+    name: 'Caçador de desejos',
+    description: 'Colete 10 Orbes de Desejo.',
+    check: (s) => (s.wishesCaught ?? 0) >= 10,
+  },
+  {
+    id: 'wishes_50',
+    name: 'Estrela da sorte',
+    description: 'Colete 50 Orbes de Desejo.',
+    check: (s) => (s.wishesCaught ?? 0) >= 50,
+  },
+  {
+    id: 'wishes_100',
+    name: 'Lenda dos desejos',
+    description: 'Colete 100 Orbes de Desejo.',
+    check: (s) => (s.wishesCaught ?? 0) >= 100,
+  },
 ];
 
 const NEW_CORE_GROUPS: Record<string, AchievementGroupId> = {
@@ -2002,6 +2041,10 @@ const NEW_CORE_GROUPS: Record<string, AchievementGroupId> = {
   missions_streak_3: 'missions',
   missions_streak_7: 'missions',
   missions_streak_30: 'missions',
+  first_wish: 'wishes',
+  wishes_10: 'wishes',
+  wishes_50: 'wishes',
+  wishes_100: 'wishes',
 };
 
 const CORE_TYPED: AchievementDef[] = [
@@ -2047,6 +2090,7 @@ export const INITIAL_STATE: GameState = {
   runTimeSeconds: 0,
   eventsSeen: 0,
   eventFlags: { meteor: 0, shooting: 0, eclipse: 0, aurora: 0, comet: 0, supernova: 0 },
+  wishesCaught: 0,
   buffKind: null,
   buffMult: 1,
   buffTime: 0,
@@ -2475,10 +2519,11 @@ export function getProductionBreakdown(state: GameState): ProductionShare[] {
   });
 }
 
-export function getActiveBuffLabel(kind: SpaceEventKind | null): string {
+export function getActiveBuffLabel(kind: BuffKind | null): string {
   if (kind === 'eclipse') return 'Alinhamento cósmico';
   if (kind === 'meteor') return 'Poeira estelar';
   if (kind === 'aurora') return 'Aurora cósmica';
+  if (kind === 'wish') return 'Frenesi de Luz';
   return 'Desejo realizado';
 }
 
@@ -3023,27 +3068,6 @@ export function getPrestigeRequirement(
   const cost = PRESTIGE_BASE * getPrestigeCostMultiplier(prestigeCount);
   const harvest = getPrestigeHarvestMultiplier(seedUpgrades);
   return Math.max(PRESTIGE_MIN_TOTAL, Math.ceil(cost * Math.pow(10, 1 / (PRESTIGE_SEED_RATE * harvest)) - 1e-9));
-}
-
-// ---- Renascer automático (opcional; desbloqueia com 3 Renasceres e é ligado nas preferências) ----
-export const AUTO_PRESTIGE_UNLOCK_COUNT = 3;
-/** O Renascer automático dispara quando a run passa de 100× o requisito (~11 sementes garantidas, × Colheita de Luz). */
-export const AUTO_PRESTIGE_REQUIREMENT_MULT = 100;
-
-export function isAutoPrestigeUnlocked(prestigeCount: number): boolean {
-  const count = Math.max(0, Math.floor(Number.isFinite(prestigeCount) ? prestigeCount : 0));
-  return count >= AUTO_PRESTIGE_UNLOCK_COUNT;
-}
-
-/** true quando o Renascer automático deve disparar (desbloqueado e total da run ≥ 100× o requisito). */
-export function shouldAutoPrestige(
-  state: Pick<GameState, 'totalEssence' | 'prestigeCount' | 'seedUpgrades'>,
-): boolean {
-  if (!isAutoPrestigeUnlocked(state.prestigeCount)) return false;
-  if (!Number.isFinite(state.totalEssence)) return false;
-  const requirement = getPrestigeRequirement(state.prestigeCount, state.seedUpgrades);
-  if (state.totalEssence < requirement) return false;
-  return state.totalEssence >= clampGameNumber(requirement * AUTO_PRESTIGE_REQUIREMENT_MULT);
 }
 
 /**

@@ -5,8 +5,6 @@ import {
   ACHIEVEMENT_GROUP_TITLES,
   applyAchievements,
   applySpaceEvent,
-  AUTO_PRESTIGE_REQUIREMENT_MULT,
-  AUTO_PRESTIGE_UNLOCK_COUNT,
   AUTO_CLICK_MIN_INTERVAL_MS,
   AURORA_BUFF_MULT,
   AURORA_BUFF_SECONDS,
@@ -87,7 +85,6 @@ import {
   getWorldStage,
   INITIAL_STATE,
   isAutoClickUnlocked,
-  isAutoPrestigeUnlocked,
   isContractsUnlocked,
   isGeneratorUnlocked,
   isStewardUnlocked,
@@ -101,7 +98,6 @@ import {
   PRESTIGE_SEED_BONUS,
   PRESTIGE_SEED_RATE,
   runAutoClickCycle,
-  shouldAutoPrestige,
   SEED_UPGRADES,
   SPACE_EVENT_FIRST_DELAY_MS,
   SPACE_EVENT_GAP_MAX_MS,
@@ -1574,7 +1570,7 @@ describe('contratos cósmicos, Mordomo Estelar e Toque automático', () => {
 });
 
 describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múltiplos', () => {
-  it('SEED_UPGRADES: 11 relíquias permanentes, custos caros e crescentes, máximo sem custo', () => {
+  it('SEED_UPGRADES: 12 relíquias permanentes, custos caros e crescentes, máximo sem custo', () => {
     expect(SEED_UPGRADES.map((d) => d.id)).toEqual([
       'steward_extra',
       'titan_touch',
@@ -1587,6 +1583,7 @@ describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múlti
       'pulse_fountain',
       'contract_star',
       'mission_bloom',
+      'wish_luck',
     ]);
     expect(new Set(SEED_UPGRADES.map((d) => d.id)).size).toBe(SEED_UPGRADES.length);
     for (const def of SEED_UPGRADES) {
@@ -1599,9 +1596,9 @@ describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múlti
       expect(getSeedUpgradeCost(def, 0)).toBe(def.costs[0]);
       expect(getSeedUpgradeCost(def, def.maxLevel)).toBeNull();
     }
-    // maximizar tudo é alvo de muito longo prazo: 61.200 sementes
+    // maximizar tudo é alvo de muito longo prazo: 196.650 sementes
     const totalMax = SEED_UPGRADES.reduce((sum, def) => sum + def.costs.reduce((a, b) => a + b, 0), 0);
-    expect(totalMax).toBe(181_650);
+    expect(totalMax).toBe(196_650);
     // níveis são tolerantes a lixo e limitados ao máximo
     expect(getSeedUpgradeLevel(undefined, 'steward_extra')).toBe(0);
     expect(getSeedUpgradeLevel({ steward_extra: 99 }, 'steward_extra')).toBe(5);
@@ -1684,6 +1681,9 @@ describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múlti
     expect(formatSeedUpgradeEffect(def('light_harvest'), 3)).toBe('+30% de Sementes de Luz ao Renascer');
     expect(formatSeedUpgradeEffect(def('deep_dream'), 3)).toBe('+12h no limite offline (total 20h)');
     expect(formatSeedUpgradeEffect(def('deep_dream'), 0)).toBe('+0h no limite offline (total 8h)');
+    expect(formatSeedUpgradeEffect(def('mission_bloom'), 3)).toBe('+3 Semente(s) por missão diária');
+    expect(formatSeedUpgradeEffect(def('wish_luck'), 0)).toBe('Força dos Orbes de Desejo +0%');
+    expect(formatSeedUpgradeEffect(def('wish_luck'), 4)).toBe('Força dos Orbes de Desejo +100%');
   });
 
   it('Renascer preserva as relíquias e o total de sementes; o ganho já usa a Colheita de Luz', () => {
@@ -1916,37 +1916,3 @@ describe('Era Infinito (8), relíquias novas e eventos novos', () => {
   });
 });
 
-
-describe('Renascer automático (opcional)', () => {
-  it('desbloqueia com 3 Renasceres e dispara quando a run passa de 100× o requisito', () => {
-    expect(AUTO_PRESTIGE_UNLOCK_COUNT).toBe(3);
-    expect(AUTO_PRESTIGE_REQUIREMENT_MULT).toBe(100);
-    expect(isAutoPrestigeUnlocked(2)).toBe(false);
-    expect(isAutoPrestigeUnlocked(3)).toBe(true);
-    expect(isAutoPrestigeUnlocked(Number.NaN)).toBe(false);
-
-    const req3 = getPrestigeRequirement(3);
-    // bloqueado antes de 3 Renasceres, mesmo com essência de sobra
-    expect(shouldAutoPrestige(makeState({ prestigeCount: 2, totalEssence: req3 * 1e6 }))).toBe(false);
-    // logo abaixo do gatilho não dispara; no gatilho, sim
-    expect(shouldAutoPrestige(makeState({ prestigeCount: 3, totalEssence: req3 * AUTO_PRESTIGE_REQUIREMENT_MULT - 1 }))).toBe(false);
-    const ready = makeState({ prestigeCount: 3, totalEssence: req3 * AUTO_PRESTIGE_REQUIREMENT_MULT });
-    expect(shouldAutoPrestige(ready)).toBe(true);
-    // no gatilho o ganho garantido é de pelo menos 11 sementes
-    expect(getPrestigeGain(ready.totalEssence, 3)).toBeGreaterThanOrEqual(11);
-    expect(shouldAutoPrestige(makeState({ prestigeCount: 3, totalEssence: Number.MAX_VALUE }))).toBe(true);
-
-    // com Colheita de Luz o requisito cai e o ganho sobe; o gatilho continua valendo
-    const harvest = { ...emptySeedUpgrades(), light_harvest: 5 };
-    const reqH = getPrestigeRequirement(3, harvest);
-    expect(reqH).toBeLessThan(req3);
-    const readyH = makeState({ prestigeCount: 3, totalEssence: reqH * AUTO_PRESTIGE_REQUIREMENT_MULT, seedUpgrades: harvest });
-    expect(shouldAutoPrestige(readyH)).toBe(true);
-    expect(getPrestigeGain(readyH.totalEssence, 3, harvest)).toBeGreaterThanOrEqual(16);
-    // Renascer manual e automático usam a mesma função prestige() e preservam relíquias/sequência
-    const after = prestige(ready);
-    expect(after.prestigeCount).toBe(4);
-    expect(after.lightSeeds).toBe(getPrestigeGain(ready.totalEssence, 3));
-    expect(after.missionsDay).toBe(ready.missionsDay);
-  });
-});

@@ -199,8 +199,18 @@ const milestoneDefs = [
   { key: '1ª Forja Estelar', test: (e) => e.name === 'buy_generator' && e.id === 'forge' },
   { key: '1º Manto Solar', test: (e) => e.name === 'buy_generator' && e.id === 'dyson' },
   { key: '1ª Singularidade', test: (e) => e.name === 'buy_generator' && e.id === 'singularity' },
+  { key: 'estágio 8 · Mundo Infinito', test: (e) => e.name === 'stage_up' && e.level === 8 },
+  { key: '1º Núcleo de Quasar', test: (e) => e.name === 'buy_generator' && e.id === 'quasar' },
+  { key: '1º Berçário Estelar', test: (e) => e.name === 'buy_generator' && e.id === 'nebula' },
+  { key: '1ª Semente do Infinito', test: (e) => e.name === 'buy_generator' && e.id === 'infinity' },
+  { key: '1ª Aurora cósmica', test: (e) => e.name === 'space_event' && e.kind === 'aurora' },
+  { key: '1º Cometa de sementes', test: (e) => e.name === 'space_event' && e.kind === 'comet' },
+  { key: '1ª Supernova', test: (e) => e.name === 'space_event' && e.kind === 'supernova' },
   { key: '1º nível de trilha', test: (e) => e.name === 'buy_trail' },
   { key: '1º contrato cósmico', test: (e) => e.name === 'contract_done' },
+  { key: '1ª relíquia de luz', test: (e) => e.name === 'buy_seed_upgrade' },
+  { key: '1ª missão diária resgatada', test: (e) => e.name === 'mission_claim' },
+  { key: '1º Orbe de Desejo', test: (e) => e.name === 'wish_collect' },
   { key: '1º Renascer', test: (e) => e.name === 'prestige' },
   // "platina": evento `achievement` leva o total de conquistas desbloqueadas no momento
   { key: `todas as conquistas (${totalAchievements})`, test: (e) => e.name === 'achievement' && e.total >= totalAchievements },
@@ -270,6 +280,13 @@ for (const session of sessionList) {
     spaceCounts[kind] = (spaceCounts[kind] ?? 0) + 1;
   }
 }
+const wishCounts = {};
+for (const session of sessionList) {
+  for (const e of session.eventsByName.get('wish_collect') ?? []) {
+    const kind = String(e.kind ?? '?');
+    wishCounts[kind] = (wishCounts[kind] ?? 0) + 1;
+  }
+}
 const offlineReturns = sessionList.flatMap((s) => (s.eventsByName.get('offline_return') ?? []).map((e) => ({ ...e, sessionId: s.sessionId })));
 const resets = sessionList.reduce((n, s) => n + (s.eventsByName.get('save_reset')?.length ?? 0), 0);
 const heartbeats = sessionList.reduce((n, s) => n + (s.eventsByName.get('heartbeat')?.length ?? 0), 0);
@@ -331,6 +348,7 @@ const summary = {
     medianMs: u.medianMs,
   })),
   spaceEvents: spaceCounts,
+  wishOrbs: wishCounts,
   offlineReturns: {
     count: offlineReturns.length,
     medianSeconds: median(offlineReturns.map((e) => e.seconds ?? 0)),
@@ -388,6 +406,11 @@ console.log('\nEVENTOS ESPACIAIS (disparados)');
 const spaceEntries = Object.entries(spaceCounts);
 if (spaceEntries.length === 0) console.log('  nenhum ainda');
 for (const [kind, count] of spaceEntries) console.log(`  ${kind.padEnd(10)} ${count}`);
+
+console.log('\nORBES DE DESEJO (coletados)');
+const wishEntries = Object.entries(wishCounts);
+if (wishEntries.length === 0) console.log('  nenhum ainda');
+for (const [kind, count] of wishEntries) console.log(`  ${kind.padEnd(10)} ${count}`);
 
 console.log('\nRETORNOS OFFLINE');
 console.log(`  ${offlineReturns.length} retornos com ganho offline  ·  mediana ${fmtDur((summary.offlineReturns.medianSeconds ?? 0) * 1000)} fora  ·  ${summary.offlineReturns.capped} atingiram o teto`);
