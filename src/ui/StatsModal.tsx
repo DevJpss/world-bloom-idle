@@ -106,6 +106,10 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
     0,
   );
   const seedRelicMax = SEED_UPGRADES.reduce((sum, def) => sum + def.maxLevel, 0);
+  const flags = state.eventFlags ?? { meteor: 0, shooting: 0, eclipse: 0, aurora: 0, comet: 0, supernova: 0 };
+  const eventsByType = `Meteoros ${flags.meteor} · Chuvas ${flags.shooting} · Eclipses ${flags.eclipse} · Auroras ${flags.aurora} · Cometas ${flags.comet} · Supernovas ${flags.supernova}`;
+  const missions = state.missions ?? [];
+  const missionsClaimedToday = missions.filter((m) => m.claimed).length;
   const totalGenerators = GENERATORS.reduce((sum, g) => sum + (state.generators[g.id] ?? 0), 0);
   const ownedGenerators = GENERATORS.filter((g) => (state.generators[g.id] ?? 0) > 0);
 
@@ -161,6 +165,9 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
             <Row label="Tempo total de jogo">{formatDuration(state.playTimeSeconds)}</Row>
             <Row label="Cliques no mundo">{Math.floor(state.totalClicks).toLocaleString('pt-BR')}</Row>
             <Row label="Eventos cósmicos vistos">{Math.floor(state.eventsSeen).toLocaleString('pt-BR')}</Row>
+            <Row label="Eventos por tipo" hint="Meteoros, chuvas de estrelas, eclipses, auroras, cometas e supernovas presenciados">
+              {eventsByType}
+            </Row>
           </section>
 
           <section className="stats-card">
@@ -177,6 +184,9 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
             </Row>
             <Row label="Relíquias de Luz" hint="Melhorias permanentes compradas com Sementes de Luz">
               {seedRelicLevels}/{seedRelicMax} níveis
+            </Row>
+            <Row label="Missões do dia" hint="Missões diárias resgatadas hoje e sequência de dias completos">
+              {missions.length > 0 ? `${missionsClaimedToday}/${missions.length} resgatadas · sequência ${state.missionStreak} ${state.missionStreak === 1 ? 'dia' : 'dias'}` : 'sem missões hoje'}
             </Row>
             <Row label="Renascer (prestígio)">
               {state.prestigeCount} {state.prestigeCount === 1 ? 'vez' : 'vezes'}

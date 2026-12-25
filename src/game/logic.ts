@@ -3014,6 +3014,27 @@ export function getPrestigeRequirement(
   return Math.max(PRESTIGE_MIN_TOTAL, Math.ceil(cost * Math.pow(10, 1 / (PRESTIGE_SEED_RATE * harvest)) - 1e-9));
 }
 
+// ---- Renascer automático (opcional; desbloqueia com 3 Renasceres e é ligado nas preferências) ----
+export const AUTO_PRESTIGE_UNLOCK_COUNT = 3;
+/** O Renascer automático dispara quando a run passa de 100× o requisito (~11 sementes garantidas, × Colheita de Luz). */
+export const AUTO_PRESTIGE_REQUIREMENT_MULT = 100;
+
+export function isAutoPrestigeUnlocked(prestigeCount: number): boolean {
+  const count = Math.max(0, Math.floor(Number.isFinite(prestigeCount) ? prestigeCount : 0));
+  return count >= AUTO_PRESTIGE_UNLOCK_COUNT;
+}
+
+/** true quando o Renascer automático deve disparar (desbloqueado e total da run ≥ 100× o requisito). */
+export function shouldAutoPrestige(
+  state: Pick<GameState, 'totalEssence' | 'prestigeCount' | 'seedUpgrades'>,
+): boolean {
+  if (!isAutoPrestigeUnlocked(state.prestigeCount)) return false;
+  if (!Number.isFinite(state.totalEssence)) return false;
+  const requirement = getPrestigeRequirement(state.prestigeCount, state.seedUpgrades);
+  if (state.totalEssence < requirement) return false;
+  return state.totalEssence >= clampGameNumber(requirement * AUTO_PRESTIGE_REQUIREMENT_MULT);
+}
+
 /**
  * Quantas Sementes de Luz o jogador ganharia ao renascer agora (curva logarítmica para o jogo longo):
  * a partir de 5.000 na run, `floor(PRESTIGE_SEED_RATE × log10(total / (500 × 2^prestigeCount)) × harvest)`.

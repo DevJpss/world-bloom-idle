@@ -347,39 +347,44 @@ export function loadGame(now: number = Date.now()): LoadResult {
   }
 }
 
+/** Campos persistidos do estado (o mesmo formato vai para o localStorage e para o backup em texto). */
+function toPersistedState(state: GameState): PersistentState {
+  return {
+    essence: state.essence,
+    totalEssence: state.totalEssence,
+    lifetimeEssence: state.lifetimeEssence,
+    hasClicked: state.hasClicked,
+    totalClicks: state.totalClicks,
+    playTimeSeconds: state.playTimeSeconds,
+    runTimeSeconds: state.runTimeSeconds,
+    eventsSeen: state.eventsSeen,
+    eventFlags: state.eventFlags,
+    lightSeeds: state.lightSeeds,
+    totalLightSeeds: state.totalLightSeeds,
+    seedUpgrades: state.seedUpgrades,
+    prestigeCount: state.prestigeCount,
+    generators: state.generators,
+    upgrades: state.upgrades,
+    trails: state.trails,
+    achievements: state.achievements,
+    contractsDone: state.contractsDone,
+    missionsDay: state.missionsDay,
+    missions: state.missions,
+    missionStreak: state.missionStreak,
+    missionLastCompleteDay: state.missionLastCompleteDay,
+    missionsClaimedTotal: state.missionsClaimedTotal,
+  };
+}
+
 export function saveGame(state: GameState, now: number = Date.now()): void {
   try {
     const raw = JSON.stringify({
       version: SAVE_VERSION,
       savedAt: now,
-      state: {
-        essence: state.essence,
-        totalEssence: state.totalEssence,
-        lifetimeEssence: state.lifetimeEssence,
-        hasClicked: state.hasClicked,
-        totalClicks: state.totalClicks,
-        playTimeSeconds: state.playTimeSeconds,
-        runTimeSeconds: state.runTimeSeconds,
-        eventsSeen: state.eventsSeen,
-        eventFlags: state.eventFlags,
-        lightSeeds: state.lightSeeds,
-        totalLightSeeds: state.totalLightSeeds,
-        seedUpgrades: state.seedUpgrades,
-        prestigeCount: state.prestigeCount,
-        generators: state.generators,
-        upgrades: state.upgrades,
-        trails: state.trails,
-        achievements: state.achievements,
-        contractsDone: state.contractsDone,
-        missionsDay: state.missionsDay,
-        missions: state.missions,
-        missionStreak: state.missionStreak,
-        missionLastCompleteDay: state.missionLastCompleteDay,
-        missionsClaimedTotal: state.missionsClaimedTotal,
-      } satisfies PersistentState,
+      state: toPersistedState(state),
     } satisfies SaveData);
 
-    // Antes de sobrescrever, guarda o save principal atual como backup — mas só se ele
+    // Antes de sobrescrever, guarda o save principal atual como backup - mas só se ele
     // ainda for válido (um principal corrompido nunca deve apagar o último backup bom).
     const previous = readStorage(SAVE_KEY);
     if (previous != null && parseSave(previous).kind === 'ok') {
@@ -389,6 +394,110 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
   } catch {
     // storage cheio/bloqueado: não interrompe o jogo
   }
+}
+
+// ---- Backup do save em texto (exportar/importar entre navegadores/dispositivos) ----
+
+/** Prefixo do código de backup (o resto é base64 de um JSON UTF-8). */
+export const SAVE_BACKUP_PREFIX = 'WORLDBLOOM1:';
+export const SAVE_BACKUP_FORMAT = 'world-bloom-idle-save';
+export const SAVE_BACKUP_MAX_LENGTH = 400_000;
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(text: string): Uint8Array | null {
+  try {
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+export type ImportSaveResult =
+  | { ok: true; state: GameState; savedAt: number }
+  | { ok: false; error: string };
+
+/**
+ * Gera o código de backup do progresso atual: "WORLDBLOOM1:" + base64(JSON UTF-8) com o
+ * mesmo formato persistido do save (inclui relíquias, missões, eventFlags, conquistas etc.).
+ */
+export function exportSaveCode(state: GameState, now: number = Date.now()): string {
+  const payload = {
+    format: SAVE_BACKUP_FORMAT,
+    formatVersion: 1,
+    savedAt: now,
+    state: toPersistedState(state),
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  return SAVE_BACKUP_PREFIX + bytesToBase64(bytes);
+}
+
+/**
+ * Lê um backup exportado (código "WORLDBLOOM1:..." ou JSON equivalente), valida e devolve o
+ * estado sanitizado (clamps/sanitize do save normal + conquistas resolvidas). NUNCA lança:
+ * qualquer problema vira { ok: false, error } com mensagem em português para a UI.
+ */
+export function importSaveCode(raw: string, now: number = Date.now()): ImportSaveResult {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  if (!text) return { ok: false, error: 'Cole o código de um backup para importar.' };
+  if (text.length > SAVE_BACKUP_MAX_LENGTH) {
+    return { ok: false, error: 'Código grande demais para ser um backup do World Bloom.' };
+  }
+  let jsonText = text;
+  if (text.startsWith(SAVE_BACKUP_PREFIX)) {
+    const b64 = text.slice(SAVE_BACKUP_PREFIX.length).replace(/\s+/g, '');
+    const bytes = base64ToBytes(b64);
+    if (!bytes) return { ok: false, error: 'Código de backup inválido (base64 corrompido).' };
+    try {
+      jsonText = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      return { ok: false, error: 'Código de backup inválido (texto corrompido).' };
+    }
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(jsonText);
+  } catch {
+    return { ok: false, error: 'Não foi possível ler o backup: não parece um código ou JSON válido.' };
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, error: 'Backup inválido.' };
+  }
+  const p = payload as Record<string, unknown>;
+  let rawState: unknown;
+  let savedAt = now;
+  if (p.format === SAVE_BACKUP_FORMAT) {
+    if (typeof p.formatVersion === 'number' && p.formatVersion > 1) {
+      return { ok: false, error: 'Este backup foi criado por uma versão mais nova do jogo.' };
+    }
+    rawState = p.state;
+    savedAt = toNonNegativeNumber(p.savedAt, now);
+  } else if ('state' in p && ('version' in p || 'savedAt' in p)) {
+    rawState = p.state; // JSON no mesmo formato do save
+    savedAt = toNonNegativeNumber(p.savedAt, now);
+  } else if (p.generators || p.essence !== undefined) {
+    rawState = p; // estado cru (sem envelope)
+  } else {
+    return { ok: false, error: 'Backup inválido: não encontrei os dados do save.' };
+  }
+  if (!rawState || typeof rawState !== 'object' || Array.isArray(rawState)) {
+    return { ok: false, error: 'Backup inválido: os dados do save estão faltando.' };
+  }
+  const state = parseState(rawState);
+  if (!state) return { ok: false, error: 'Backup inválido: não foi possível carregar o progresso.' };
+  // restaura o estado exatamente como foi exportado (sanitizado + derivados recalculados);
+  // conquistas/contratos que ficaram prontos são resolvidos pelo applyAchievements do jogo no próximo tick
+  return { ok: true, state, savedAt };
 }
 
 export function clearSave(): void {

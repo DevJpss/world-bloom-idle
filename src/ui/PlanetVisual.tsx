@@ -141,6 +141,47 @@ function PlanetCosmetic({ id }: { id: CosmeticId }) {
           <rect x="174" y="78" width="14" height="26" rx="6" fill="#ffd36e" stroke="#8a5a14" strokeWidth="2.4" />
         </g>
       )}
+      {id === 'bow' && (
+        <g transform="translate(74 4) rotate(-14)">
+          <path d="M0 2 C -18 -14 -34 -4 -30 8 C -26 19 -10 13 0 6 Z" fill="#ff9fcb" stroke="#241a4a" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M0 2 C 18 -14 34 -4 30 8 C 26 19 10 13 0 6 Z" fill="#ff9fcb" stroke="#241a4a" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M-22 0 C -16 2 -10 3 -4 4 M22 0 C 16 2 10 3 4 4" fill="none" stroke="#ffd9ec" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="0" cy="4" r="7" fill="#ffd36e" stroke="#241a4a" strokeWidth="2.6" />
+          <path d="M0 0.4 l1.2 2.4 2.6.4 -1.9 1.9.5 2.6L0 6.5l-2.4 1.2.5-2.6L-3.8 3.2l2.6-.4Z" fill="#ffffff" />
+        </g>
+      )}
+      {id === 'flowercrown' && (
+        <g>
+          <path d="M58 12 C 78 -10 122 -10 142 12" fill="none" stroke="#2f8a55" strokeWidth="5" strokeLinecap="round" />
+          <ellipse cx="72" cy="4" rx="8" ry="3.4" fill="#7bdc93" stroke="#241a4a" strokeWidth="2" transform="rotate(-34 72 4)" />
+          <ellipse cx="128" cy="4" rx="8" ry="3.4" fill="#7bdc93" stroke="#241a4a" strokeWidth="2" transform="rotate(34 128 4)" />
+          {[
+            { x: 60, y: 12, fill: '#ff9fcb' },
+            { x: 80, y: 0, fill: '#ffe08a' },
+            { x: 100, y: -5, fill: '#b9a6ff' },
+            { x: 120, y: 0, fill: '#ff9fcb' },
+            { x: 140, y: 12, fill: '#ffe08a' },
+          ].map((f, i) => (
+            <g key={i} transform={`translate(${f.x} ${f.y})`}>
+              <circle cx="-5.4" cy="0" r="4.4" fill={f.fill} stroke="#241a4a" strokeWidth="2" />
+              <circle cx="5.4" cy="0" r="4.4" fill={f.fill} stroke="#241a4a" strokeWidth="2" />
+              <circle cx="0" cy="-5.2" r="4.4" fill={f.fill} stroke="#241a4a" strokeWidth="2" />
+              <circle cx="0" cy="5.2" r="4.4" fill={f.fill} stroke="#241a4a" strokeWidth="2" />
+              <circle cx="0" cy="0" r="3.6" fill="#ffd36e" stroke="#241a4a" strokeWidth="1.8" />
+            </g>
+          ))}
+        </g>
+      )}
+      {id === 'scarf' && (
+        <g>
+          <path d="M28 148 C 54 178 146 178 172 148 L 170 166 C 144 194 56 194 30 166 Z" fill="#ff7a6b" stroke="#241a4a" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M122 176 L 134 212 L 160 204 L 148 170 Z" fill="#ff9a7a" stroke="#241a4a" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M128 192 l16 -4 M131 200 l16 -4 M134 208 l14 -4" fill="none" stroke="#ffd36e" strokeWidth="3" strokeLinecap="round" />
+          <path d="M40 158 C 62 178 138 178 162 158" fill="none" stroke="#ffd36e" strokeWidth="2.8" strokeDasharray="5 7" strokeLinecap="round" />
+          <circle cx="36" cy="168" r="9" fill="#ffd36e" stroke="#241a4a" strokeWidth="2.6" />
+          <circle cx="36" cy="168" r="3.6" fill="#fff6cf" />
+        </g>
+      )}
     </svg>
   );
 }

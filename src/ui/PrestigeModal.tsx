@@ -1,5 +1,11 @@
 import { useEffect } from 'react';
-import { formatNumber, getPrestigeCostMultiplier, PRESTIGE_SEED_BONUS } from '../game/logic';
+import {
+  AUTO_PRESTIGE_REQUIREMENT_MULT,
+  AUTO_PRESTIGE_UNLOCK_COUNT,
+  formatNumber,
+  getPrestigeCostMultiplier,
+  PRESTIGE_SEED_BONUS,
+} from '../game/logic';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
 
@@ -12,6 +18,10 @@ type PrestigeModalProps = {
   prestigeCount: number;
   /** total na run exigido para o próximo Renascer render pelo menos 1 semente */
   requirement: number;
+  /** Renascer automático: desbloqueia com 3 Renasceres e é uma preferência (padrão desligado) */
+  autoPrestigeUnlocked: boolean;
+  autoPrestige: boolean;
+  onToggleAutoPrestige: () => void;
   onConfirm: () => void;
   onClose: () => void;
 };
@@ -26,6 +36,9 @@ export function PrestigeModal({
   totalSeeds,
   prestigeCount,
   requirement,
+  autoPrestigeUnlocked,
+  autoPrestige,
+  onToggleAutoPrestige,
   onConfirm,
   onClose,
 }: PrestigeModalProps) {
@@ -83,6 +96,30 @@ export function PrestigeModal({
           <strong>{newBalance}</strong> {newBalance === 1 ? 'semente' : 'sementes'} para gastar na{' '}
           <strong>Loja das Sementes</strong> (toque no contador de sementes no topo).
         </p>
+        <button
+          type="button"
+          className={`prestige-auto${autoPrestige ? ' is-on' : ''}`}
+          onClick={onToggleAutoPrestige}
+          disabled={!autoPrestigeUnlocked}
+          aria-pressed={autoPrestige}
+          title={
+            autoPrestigeUnlocked
+              ? 'Liga/desliga o Renascer automático (preferência salva neste navegador)'
+              : `Desbloqueia após ${AUTO_PRESTIGE_UNLOCK_COUNT} Renasceres`
+          }
+        >
+          <span className="prestige-auto-text">
+            <strong>Renascer automático</strong>
+            <small>
+              {autoPrestigeUnlocked
+                ? autoPrestige
+                  ? `Ligado: o mundo renasce sozinho quando a run passa de ${AUTO_PRESTIGE_REQUIREMENT_MULT}× o requisito (~11 sementes garantidas, × Colheita de Luz).`
+                  : 'Desligado: você escolhe a hora de Renascer.'
+                : `Desbloqueia após ${AUTO_PRESTIGE_UNLOCK_COUNT} Renasceres (${Math.min(prestigeCount, AUTO_PRESTIGE_UNLOCK_COUNT)}/${AUTO_PRESTIGE_UNLOCK_COUNT}).`}
+            </small>
+          </span>
+          <span className="p-switch" aria-hidden="true"><i /></span>
+        </button>
         <p className="prestige-note">
           {cycle}º Renascer: o custo das sementes está <strong>×{formatNumber(costMultiplier)}</strong> e
           dobra a cada Renascer.

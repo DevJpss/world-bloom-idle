@@ -54,6 +54,7 @@ import {
   getWorldStage,
   INITIAL_STATE,
   isAutoClickUnlocked,
+  isAutoPrestigeUnlocked,
   isContractsUnlocked,
   isGeneratorUnlocked,
   isStewardUnlocked,
@@ -62,6 +63,7 @@ import {
   prestige,
   runAutoClickCycle,
   SEED_UPGRADES,
+  shouldAutoPrestige,
   SHOOTING_STAR_BONUS_SECONDS,
   SPACE_EVENT_FIRST_DELAY_MS,
   SUPERNOVA_BONUS_SECONDS,
@@ -94,6 +96,8 @@ import {
   AUTOSAVE_INTERVAL_MS,
   clearSave,
   loadGame,
+  exportSaveCode,
+  importSaveCode,
   saveGame,
   type LoadResult,
   type OfflineReport,
@@ -142,6 +146,7 @@ import {
   missionDayKey,
 } from './game/missions';
 import { Icon, type IconName } from './ui/icons';
+import { SaveBackupModal } from './ui/SaveBackupModal';
 import { AchievementsPanel } from './ui/AchievementsPanel';
 import { MissionsModal } from './ui/MissionsModal';
 import { DevPanel } from './ui/DevPanel';
@@ -175,17 +180,17 @@ const STEWARD_KEY = 'world-bloom-idle:steward:v1';
 const AUTO_CLICK_TICK_MS = 100;
 
 /** O Mordomo Estelar cuida apenas do Toque automático; compras automáticas foram removidas. */
-type StewardPrefs = { autoClick: boolean };
+type StewardPrefs = { autoClick: boolean; autoPrestige: boolean };
 
 function loadSteward(): StewardPrefs {
   try {
     const raw = localStorage.getItem(STEWARD_KEY);
-    if (!raw) return { autoClick: false };
+    if (!raw) return { autoClick: false, autoPrestige: false };
     // saves antigos podem ter generators/upgrades: são ignorados (e somem na próxima gravação)
     const data = JSON.parse(raw) as Partial<StewardPrefs>;
-    return { autoClick: data.autoClick === true };
+    return { autoClick: data.autoClick === true, autoPrestige: data.autoPrestige === true };
   } catch {
-    return { autoClick: false };
+    return { autoClick: false, autoPrestige: false };
   }
 }
 
@@ -522,6 +527,8 @@ function App() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [seedShopOpen, setSeedShopOpen] = useState(false);
   const [missionsOpen, setMissionsOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [backupCode, setBackupCode] = useState('');
   const [steward, setSteward] = useState<StewardPrefs>(loadSteward);
   const [contractFlash, setContractFlash] = useState<{ id: number; text: string } | null>(null);
   // "novidades" das abas: noveltySeen = o que já foi visto (persistido); noveltyHighlight = o que
@@ -979,6 +986,56 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steward, stage.level]);
 
+  /** Abre o modal de backup já com o código gerado a partir do estado mais recente em memória. */
+  const openBackup = () => {
+    setBackupCode(exportSaveCode(stateRef.current));
+    setBackupOpen(true);
+  };
+
+  /**
+   * Importa um backup em texto: substitui o estado atual, fecha modais/efeitos pendentes, grava
+   * na hora (principal + backup automático) e zera os destaques de novidades. Devolve null em
+   * sucesso ou a mensagem de erro para o modal mostrar.
+   */
+  const handleImportBackup = (raw: string): string | null => {
+    const result = importSaveCode(raw);
+    if (!result.ok) return result.error;
+    const next = result.state;
+    const prev = stateRef.current;
+    stateRef.current = next;
+    setState(next);
+    setOffline(null);
+    setSaveBlocked(false);
+    setSaveNotice(null);
+    setPrestigeOpen(false);
+    setStatsOpen(false);
+    setSeedShopOpen(false);
+    setMissionsOpen(false);
+    setBackupOpen(false);
+    setFloaters([]);
+    setBursts([]);
+    setOrbs([]);
+    setAchToasts([]);
+    setSpaceEvent(null);
+    setEventFlash(null);
+    setContractFlash(null);
+    if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
+    if (contractFlashTimer.current != null) window.clearTimeout(contractFlashTimer.current);
+    prevAchievementsRef.current = next.achievements;
+    prevContractsRef.current = next.contractsDone;
+    prevStageRef.current = getWorldStage(next.totalEssence).level;
+    setNoveltyHighlight(emptyNoveltySeen());
+    saveGame(next);
+    track('save_import', {
+      totalEssence: Math.round(next.totalEssence),
+      lifetimeEssence: Math.round(next.lifetimeEssence),
+      prestigeCount: next.prestigeCount,
+      fromLevel: getWorldStage(prev.totalEssence).level,
+      toLevel: prevStageRef.current,
+    });
+    return null;
+  };
+
   const handleGenerate = (e: React.MouseEvent<HTMLButtonElement>) => {
     // Usa o estado mais recente de forma síncrona: cliques muito rápidos no mesmo
     // frame precisam acumular o Pulso sem perder cliques.
@@ -1115,7 +1172,8 @@ function App() {
     setMissionsOpen(true);
   };
 
-  const handlePrestige = () => {
+  /** Executa o Renascer (manual ou automático): zera a run, soma sementes, toca o som e registra telemetria. */
+  const performPrestige = (auto = false) => {
     const prev = stateRef.current;
     const next = prestige(prev);
     if (next === prev) return;
@@ -1128,6 +1186,7 @@ function App() {
       totalBefore: Math.round(prev.totalEssence),
       runTimeSeconds: Math.round(prev.runTimeSeconds),
       playTimeSeconds: Math.round(prev.playTimeSeconds),
+      auto,
     });
     setPrestigeOpen(false);
     setFloaters([]);
@@ -1137,6 +1196,24 @@ function App() {
     happyTimer.current = window.setTimeout(() => setHappy(false), 700);
     playSfx('prestige');
   };
+
+  const handlePrestige = () => performPrestige(false);
+
+  // Renascer automático (preferência opcional, desbloqueia com 3 Renasceres): verifica a cada 1,5s
+  // se a run já passou de 100× o requisito; o ref evita o closure antigo dentro do intervalo.
+  const performPrestigeRef = useRef<(auto?: boolean) => void>(() => {});
+  useEffect(() => {
+    performPrestigeRef.current = performPrestige;
+  });
+  useEffect(() => {
+    if (!steward.autoPrestige) return;
+    const id = window.setInterval(() => {
+      const prev = stateRef.current;
+      if (!isAutoPrestigeUnlocked(prev.prestigeCount) || !shouldAutoPrestige(prev)) return;
+      performPrestigeRef.current(true);
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [steward.autoPrestige]);
 
   const handleJumpSky = (phase: number) => {
     setSkyOffset((prev) => {
@@ -2398,7 +2475,17 @@ function App() {
                 <Icon name="save" size={13} /> salvo automaticamente
               </span>
             </div>
-            <button className="reset-btn" onClick={handleReset}>Apagar progresso</button>
+            <div className="foot-actions">
+              <button
+                type="button"
+                className="reset-btn backup-btn"
+                onClick={openBackup}
+                title="Exportar ou importar um backup do progresso em texto"
+              >
+                Backup
+              </button>
+              <button className="reset-btn" onClick={handleReset}>Apagar progresso</button>
+            </div>
           </footer>
         </aside>
       </main>
@@ -2446,6 +2533,9 @@ function App() {
           totalSeeds={lifetimeSeeds}
           prestigeCount={state.prestigeCount}
           requirement={prestigeRequirement}
+          autoPrestigeUnlocked={isAutoPrestigeUnlocked(state.prestigeCount)}
+          autoPrestige={steward.autoPrestige}
+          onToggleAutoPrestige={() => toggleSteward('autoPrestige')}
           onConfirm={handlePrestige}
           onClose={() => setPrestigeOpen(false)}
         />
@@ -2478,6 +2568,15 @@ function App() {
           effective={equippedCosmetic}
           onSelect={handleSelectCosmetic}
           onClose={() => setWardrobeOpen(false)}
+        />
+      )}
+
+      {backupOpen && (
+        <SaveBackupModal
+          exportCode={backupCode}
+          onImport={handleImportBackup}
+          onImported={() => setBackupOpen(false)}
+          onClose={() => setBackupOpen(false)}
         />
       )}
 

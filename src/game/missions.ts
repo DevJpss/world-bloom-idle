@@ -183,7 +183,7 @@ export function getMissionTitle(metric: MissionMetric): string {
 export function getMissionDetail(mission: MissionState): string {
   switch (mission.id) {
     case 'clicks':
-      return `Faça ${formatNumber(mission.target)} cliques no planeta.`;
+      return `Faça ${formatNumber(mission.target)} ${mission.target === 1 ? 'clique' : 'cliques'} no planeta.`;
     case 'essence':
       return `Gere ${formatNumber(mission.target)} de essência.`;
     case 'events':
@@ -191,7 +191,7 @@ export function getMissionDetail(mission: MissionState): string {
     case 'playTime':
       return `Jogue por ${formatDuration(mission.target)}.`;
     case 'contracts':
-      return `Conclua ${mission.target} Contratos Cósmicos.`;
+      return `Conclua ${mission.target} ${mission.target === 1 ? 'Contrato Cósmico' : 'Contratos Cósmicos'}.`;
     case 'prestige':
       return `Renasça ${mission.target} ${mission.target === 1 ? 'vez' : 'vezes'}.`;
   }

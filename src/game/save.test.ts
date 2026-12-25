@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearSave,
+  exportSaveCode,
+  importSaveCode,
   loadGame,
   migrateSaveData,
   OFFLINE_CAP_SECONDS,
+  SAVE_BACKUP_MAX_LENGTH,
+  SAVE_BACKUP_PREFIX,
   saveGame,
   SAVE_BACKUP_KEY,
   SAVE_KEY,
@@ -638,5 +642,126 @@ describe('save/load', () => {
     expect(old.state.missionStreak).toBe(0);
     expect(old.state.missionLastCompleteDay).toBe('');
     expect(old.state.missionsClaimedTotal).toBe(0);
+  });
+});
+
+
+describe('backup do save em texto (exportar/importar)', () => {
+  it('exportSaveCode/importSaveCode: ida e volta preserva geradores, upgrades, relíquias, missões, eventFlags e sementes', () => {
+    const state = applyAchievements(
+      recalcDerived(
+        makeState({
+          essence: 1234.5,
+          totalEssence: 2e36,
+          lifetimeEssence: 5e36,
+          hasClicked: true,
+          totalClicks: 4321,
+          playTimeSeconds: 9876,
+          runTimeSeconds: 1234,
+          eventsSeen: 77,
+          eventFlags: { meteor: 11, shooting: 8, eclipse: 5, aurora: 3, comet: 2, supernova: 1 },
+          lightSeeds: 120,
+          totalLightSeeds: 400,
+          prestigeCount: 4,
+          generators: { ...INITIAL_STATE.generators, rain: 42, quasar: 3, infinity: 1 },
+          upgrades: { ...INITIAL_STATE.upgrades, touch: true, quasar_jet: true, eternal_bloom: true, steward_harmony: true },
+          trails: { ...INITIAL_STATE.trails, gen_rain: 4, gen_quasar: 2, comboMax: 3 },
+          seedUpgrades: { ...INITIAL_STATE.seedUpgrades, steward_mastery: 2, contract_star: 1, titan_touch: 3 },
+          contractsDone: 9,
+          missionsDay: '2026-12-25',
+          missions: [
+            { id: 'clicks', target: 480, baseline: 100, claimed: false },
+            { id: 'events', target: 3, baseline: 70, claimed: true },
+            { id: 'essence', target: 1e23, baseline: 0, claimed: false },
+          ],
+          missionStreak: 2,
+          missionLastCompleteDay: '2026-12-24',
+          missionsClaimedTotal: 6,
+        }),
+      ),
+    );
+    const code = exportSaveCode(state, 5000);
+    expect(code.startsWith(SAVE_BACKUP_PREFIX)).toBe(true);
+    expect(code.length).toBeLessThan(SAVE_BACKUP_MAX_LENGTH);
+
+    const imported = importSaveCode('  ' + code + '\n', 9000);
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+    expect(imported.savedAt).toBe(5000);
+    const s = imported.state;
+    // o estado exportado já passou por applyAchievements (pode ter resolvido contratos): o backup
+    // precisa devolver EXATAMENTE os valores do estado exportado
+    expect(s.essence).toBeCloseTo(state.essence, 6);
+    expect(s.totalEssence).toBe(state.totalEssence);
+    expect(s.lifetimeEssence).toBe(state.lifetimeEssence);
+    expect(s.totalClicks).toBe(4321);
+    expect(s.eventsSeen).toBe(77);
+    expect(s.eventFlags).toEqual({ meteor: 11, shooting: 8, eclipse: 5, aurora: 3, comet: 2, supernova: 1 });
+    expect(s.lightSeeds).toBe(state.lightSeeds);
+    expect(s.totalLightSeeds).toBe(state.totalLightSeeds);
+    expect(s.prestigeCount).toBe(4);
+    expect(s.generators.quasar).toBe(3);
+    expect(s.generators.infinity).toBe(1);
+    expect(s.upgrades.eternal_bloom).toBe(true);
+    expect(s.upgrades.steward_harmony).toBe(true);
+    expect(s.upgrades.touch).toBe(true);
+    expect(s.trails.gen_quasar).toBe(2);
+    expect(s.trails.comboMax).toBe(3);
+    expect(s.seedUpgrades.steward_mastery).toBe(2);
+    expect(s.seedUpgrades.contract_star).toBe(1);
+    expect(s.seedUpgrades.titan_touch).toBe(3);
+    expect(s.contractsDone).toBe(state.contractsDone);
+    expect(s.missionsDay).toBe('2026-12-25');
+    expect(s.missions).toEqual(state.missions);
+    expect(s.missionStreak).toBe(2);
+    expect(s.missionLastCompleteDay).toBe('2026-12-24');
+    expect(s.missionsClaimedTotal).toBe(6);
+    // bônus passivo e produção recalculados batem com os do estado original
+    expect(s.essencePerSecond).toBeCloseTo(state.essencePerSecond, 6);
+    expect(s.essencePerClick).toBeCloseTo(state.essencePerClick, 6);
+  });
+
+  it('aceita JSON do save/estado cru, sanitiza (teto de número, lixo) e recusa textos inválidos', () => {
+    // JSON no formato do save
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ version: 1, savedAt: 7000, state: { essence: 55, totalEssence: 100, generators: { rain: 2 } } }));
+    const rawSave = localStorage.getItem(SAVE_KEY)!;
+    const fromRaw = importSaveCode(rawSave);
+    expect(fromRaw.ok).toBe(true);
+    if (fromRaw.ok) {
+      expect(fromRaw.savedAt).toBe(7000);
+      expect(fromRaw.state.essence).toBe(55);
+      expect(fromRaw.state.generators.rain).toBe(2);
+    }
+    // estado cru (sem envelope), com número absurdo que precisa ser clampado e lixo em campos
+    const bare = importSaveCode(JSON.stringify({ essence: 1e305, totalEssence: 100, generators: { rain: 2 }, upgrades: { touch: 'sim', cloud: true }, eventFlags: { meteor: 4, aurora: -2 } }));
+    expect(bare.ok).toBe(true);
+    if (bare.ok) {
+      expect(bare.state.essence).toBe(1e300);
+      expect(bare.state.upgrades.touch).toBe(false);
+      expect(bare.state.upgrades.cloud).toBe(true);
+      expect(bare.state.eventFlags.meteor).toBe(4);
+      expect(bare.state.eventFlags.aurora).toBe(0);
+    }
+    // lixo e casos inválidos sempre viram { ok: false, error } sem lançar
+    const bad = [
+      '',
+      '   ',
+      'não é um backup',
+      SAVE_BACKUP_PREFIX + '%%%',
+      SAVE_BACKUP_PREFIX + 'e30=',
+      '{"foo":1}',
+      '{"format":"world-bloom-idle-save","formatVersion":1,"state":null}',
+      'x'.repeat(SAVE_BACKUP_MAX_LENGTH + 1),
+    ];
+    for (const text of bad) {
+      const r = importSaveCode(text);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.length).toBeGreaterThan(5);
+    }
+    // backup de formato mais novo é recusado com mensagem própria
+    const future = SAVE_BACKUP_PREFIX + btoa(JSON.stringify({ format: 'world-bloom-idle-save', formatVersion: 99, state: {} }));
+    const fr = importSaveCode(future);
+    expect(fr.ok).toBe(false);
+    if (!fr.ok) expect(fr.error).toContain('versão mais nova');
   });
 });

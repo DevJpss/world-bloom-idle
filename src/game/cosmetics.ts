@@ -8,7 +8,7 @@ import type { GameState } from './types';
  * Desbloqueios usam progresso vitalício (não somem no Renascer).
  */
 
-export type CosmeticId = 'none' | 'hat' | 'flower' | 'shades' | 'crown' | 'halo' | 'helmet';
+export type CosmeticId = 'none' | 'hat' | 'flower' | 'bow' | 'shades' | 'crown' | 'halo' | 'helmet' | 'scarf' | 'flowercrown';
 
 export type CosmeticDef = {
   id: CosmeticId;
@@ -44,6 +44,13 @@ export const COSMETICS: CosmeticDef[] = [
     isUnlocked: (s) => s.lifetimeEssence >= STAGE_THRESHOLDS[3],
   },
   {
+    id: 'bow',
+    name: 'Laço Cósmico',
+    description: 'Um laço rosado com estrela dourada no topo do mundo.',
+    requirement: 'Ganhe 100 mil de essência vitalícia',
+    isUnlocked: (s) => s.lifetimeEssence >= 100_000,
+  },
+  {
     id: 'shades',
     name: 'Óculos de Sol',
     description: 'Estilo cósmico para encarar o sol de frente.',
@@ -70,6 +77,20 @@ export const COSMETICS: CosmeticDef[] = [
     description: 'Um capacete de astronauta com viseira brilhante.',
     requirement: 'Alcance o Mundo Singular (1 septilhão gerado)',
     isUnlocked: (s) => s.lifetimeEssence >= STAGE_THRESHOLDS[7],
+  },
+  {
+    id: 'flowercrown',
+    name: 'Coroa de Flores',
+    description: 'Uma coroa de flores cósmicas que só floresce no Mundo Infinito.',
+    requirement: 'Alcance o Mundo Infinito (1 undecilhão gerado)',
+    isUnlocked: (s) => s.lifetimeEssence >= STAGE_THRESHOLDS[8],
+  },
+  {
+    id: 'scarf',
+    name: 'Cachecol Estelar',
+    description: 'Um cachecol quentinho para quem já renasceu o mundo 5 vezes.',
+    requirement: 'Renasça o mundo 5 vezes',
+    isUnlocked: (s) => s.prestigeCount >= 5,
   },
 ];
 

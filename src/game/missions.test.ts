@@ -140,6 +140,10 @@ describe('missões diárias (Missões do Dia)', () => {
     expect(getMissionTitle('clicks')).toBe('Toques no mundo');
     expect(getMissionDetail(mission('events', 3))).toBe('Presencie 3 eventos cósmicos.');
     expect(getMissionDetail(mission('prestige', 1))).toBe('Renasça 1 vez.');
+    expect(getMissionDetail(mission('clicks', 1))).toBe('Faça 1 clique no planeta.');
+    expect(getMissionDetail(mission('clicks', 120))).toBe('Faça 120 cliques no planeta.');
+    expect(getMissionDetail(mission('contracts', 1))).toBe('Conclua 1 Contrato Cósmico.');
+    expect(getMissionDetail(mission('contracts', 3))).toBe('Conclua 3 Contratos Cósmicos.');
     expect(formatMissionProgress(mission('prestige', 2), 1)).toBe('1 / 2');
     expect(formatMissionProgress(mission('playTime', 600), 300)).toBe('5m 0s / 10m 0s');
   });
