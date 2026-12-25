@@ -30,13 +30,16 @@ src/
     types.ts          # tipos do estado e das definições
     logic.ts          # geradores, upgrades, custos, tick, estágios, ferramentas dev
     save.ts           # localStorage, save/load, progresso offline (100% até 8h)
-    *.test.ts         # testes (28)
+    *.test.ts         # testes (36)
   ui/
     icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
     PlanetVisual.tsx  # cena SVG do planeta (memoizada)
+    PlanetInterior.tsx# janela de close-up do mundo na base da cena (magma → vila)
+    sfx.ts            # efeitos sonoros procedurais (Web Audio, sem arquivos)
+    PrestigeModal.tsx # modal de "Renascer o mundo" (prestígio)
     DevPanel.tsx      # painel de ferramentas de teste (F2)
-  App.tsx             # HUD, cena, loja, orbes de essência, save automático
+  App.tsx             # HUD, cena, loja, eventos espaciais, orbes de essência, save automático
   App.css             # estilos (tela cheia, sem scroll de página)
   index.css           # fonte Fredoka + reset
 ```
@@ -44,20 +47,24 @@ src/
 ## Regras atuais
 
 - **Clique**: gera `essencePerClick` (base 1; upgrade Toque de Vida x2).
-- **Geradores** (produção por segundo por unidade):
-  | id | nome | custo base | produção base |
-  |----|------|-----------|---------------|
-  | rain | Gota de Chuva | 10 | 0.1/s |
-  | seed | Semente Mágica | 50 | 0.5/s |
-  | tree | Árvore Anciã | 250 | 2/s |
-  | bird | Ninho de Pássaros | 1200 | 8/s |
+- **Geradores** (produção por segundo por unidade; liberados pela era do mundo):
+  | id | nome | custo base | produção base | desbloqueia em |
+  |----|------|-----------|---------------|----------------|
+  | rain | Gota de Chuva | 10 | 0.1/s | Em formação (0) |
+  | seed | Semente Mágica | 50 | 0.5/s | Esfriando (1) |
+  | tree | Árvore Anciã | 250 | 2/s | Brotando (2) |
+  | bird | Ninho de Pássaros | 1200 | 8/s | Florescendo (3) |
 - **Custo**: `ceil(baseCost * 1.15^owned)`. Compra em lote (`x1`, `x10`, `Máx`) soma os custos individuais.
 - **Marcos de gerador**: a cada 25 / 50 / 100 / 200 / 400... unidades (dobra o limiar) o multiplicador daquele gerador **dobra** (x2, x4, x8...). O card mostra o multiplicador atual e quanto falta pro próximo marco.
 - **Transição de estágio**: ao subir de estágio toca um aviso “O mundo evoluiu” e uma onda de vida (anéis + clarão) atravessa o planeta.
 - **Upgrades** (compra única): `touch` (clique x2, 100), `cloud` (chuva x2, 250), `fertilizer` (sementes x2, 750), `song` (produção global x2, 2000).
-- **Estágios do mundo** (por `totalEssence`): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000).
+- **Eras do mundo** (por `totalEssence` da run): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000) → 5 Civilização (25000). Cada era muda o planeta e libera geradores/visuais.
+- **Conquistas** (17): desbloqueiam por cliques, compras, marcos, essência vitalícia e prestígio. Cada uma dá **+1% de produção** permanente (`ACHIEVEMENT_BONUS`).
+- **Prestígio (Renascer)**: disponível a partir de `totalEssence ≥ 2000`. Ganho de Sementes de Luz = `floor(sqrt(totalEssence / 2000))`; cada semente dá **+5% de produção** permanente. Zera essência da run, geradores, upgrades e era; mantém conquistas, sementes, cliques e essência vitalícia.
+- **Visualização interna**: janela de close-up na base da cena mostra a superfície de perto conforme a era e o que você comprou (magma → rocha/chuva → plantas → vila com fogueira e peixes).
+- **Eventos espaciais** ocasionais (meteoro, chuva de estrelas, eclipse): o planeta reage olhando para o evento com boca surpresa (“o”).
 - **Offline**: 100% da produção por até 8h; aviso de boas-vindas com o ganho.
-- **Save**: automático a cada 5s, ao esconder a aba e ao sair. Chave `world-bloom-idle:save:v1`.
+- **Save**: automático a cada 5s, ao esconder a aba e ao sair. Chave `world-bloom-idle:save:v1`. Preferência de som em `world-bloom-idle:muted`.
 
 ## Ferramentas de desenvolvimento
 
@@ -65,11 +72,13 @@ src/
   - Essência: +100 / +1K / +10K / +100K
   - Geradores: +1 ou +10 de cada
   - Upgrades: liberar todos
-  - Estágio do mundo: pular para qualquer um dos 5
+  - Estágio do mundo: pular para qualquer uma das 6 eras
+  - Prestígio: +1 ou +5 sementes de luz
+  - Eventos espaciais: Meteoro, Chuva de estrelas, Eclipse
   - Tempo: +1 min / +1 h de produção
   - Apagar progresso
 - O painel aparece em `npm run dev`; em build de produção, use `?dev=1` na URL.
-- As ações são funções puras em `src/game/logic.ts` (`devAddEssence`, `devAddGenerators`, `devUnlockUpgrades`, `devJumpStage`, `devSimulate`).
+- As ações são funções puras em `src/game/logic.ts` (`devAddEssence`, `devAddGenerators`, `devUnlockUpgrades`, `devJumpStage`, `devSimulate`, `devAddSeeds`).
 
 ## Direção de arte
 
@@ -81,7 +90,7 @@ src/
 
 ## Próximos alvos
 
-- Micro-vida: borboletas/abelhas nas flores, peixinhos no oceano
-- Conquistas e prestígio (reset com bônus permanente)
-- Som/feedback de compra
-- Mais geradores/upgrades e balanceamento (curvas de marco por gerador)
+- Civilização como sistema: novos geradores/upgrades (moradias, templos, fogueiras) que constroem a vila na janela interna
+- Mais eventos espaciais (cometa, aurora, chuva de meteoros que cai no planeta) e reações mais variadas
+- Balanceamento das eras e curvas de marco por gerador
+- Novas conquistas por era e por civilização

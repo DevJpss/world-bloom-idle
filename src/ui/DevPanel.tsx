@@ -6,12 +6,16 @@ import { Icon } from './icons';
  * a menos que a URL tenha ?dev=1). Atalho: F2.
  */
 
+export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse';
+
 type DevPanelProps = {
   onAddEssence: (amount: number) => void;
   onAddGenerators: (count: number) => void;
   onUnlockUpgrades: () => void;
   onJumpStage: (level: number) => void;
   onSimulate: (seconds: number) => void;
+  onAddSeeds: (count: number) => void;
+  onTriggerEvent: (type: SpaceEventKind) => void;
   onReset: () => void;
 };
 
@@ -22,7 +26,13 @@ const ESSENCE_CHOICES = [
   { label: '+100K', value: 100000 },
 ];
 
-const STAGE_NAMES = ['Formação', 'Esfriando', 'Brotando', 'Florescendo', 'Mundo Vivo'];
+const STAGE_NAMES = ['Formação', 'Esfriando', 'Brotando', 'Florescendo', 'Mundo Vivo', 'Civilização'];
+
+const EVENTS: { type: SpaceEventKind; label: string }[] = [
+  { type: 'meteor', label: 'Meteoro' },
+  { type: 'shooting', label: 'Chuva de estrelas' },
+  { type: 'eclipse', label: 'Eclipse' },
+];
 
 export function DevPanel({
   onAddEssence,
@@ -30,6 +40,8 @@ export function DevPanel({
   onUnlockUpgrades,
   onJumpStage,
   onSimulate,
+  onAddSeeds,
+  onTriggerEvent,
   onReset,
 }: DevPanelProps) {
   const [open, setOpen] = useState(false);
@@ -103,6 +115,34 @@ export function DevPanel({
               {STAGE_NAMES.map((name, level) => (
                 <button key={name} type="button" className="dev-btn" onClick={() => onJumpStage(level)}>
                   {name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Prestígio</span>
+            <div className="dev-row">
+              <button type="button" className="dev-btn" onClick={() => onAddSeeds(1)}>
+                +1 semente
+              </button>
+              <button type="button" className="dev-btn" onClick={() => onAddSeeds(5)}>
+                +5 sementes
+              </button>
+            </div>
+          </div>
+
+          <div className="dev-group">
+            <span className="dev-label">Eventos espaciais</span>
+            <div className="dev-row">
+              {EVENTS.map((ev) => (
+                <button
+                  key={ev.type}
+                  type="button"
+                  className="dev-btn"
+                  onClick={() => onTriggerEvent(ev.type)}
+                >
+                  {ev.label}
                 </button>
               ))}
             </div>

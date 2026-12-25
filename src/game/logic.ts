@@ -1,4 +1,12 @@
-import type { GameState, GeneratorDef, GeneratorId, UpgradeDef, UpgradeId } from './types';
+import type {
+  AchievementDef,
+  AchievementId,
+  GameState,
+  GeneratorDef,
+  GeneratorId,
+  UpgradeDef,
+  UpgradeId,
+} from './types';
 
 export const GENERATORS: GeneratorDef[] = [
   {
@@ -8,6 +16,7 @@ export const GENERATORS: GeneratorDef[] = [
     baseCost: 10,
     costMultiplier: 1.15,
     baseProduction: 0.1,
+    minStage: 0,
   },
   {
     id: 'seed',
@@ -16,6 +25,7 @@ export const GENERATORS: GeneratorDef[] = [
     baseCost: 50,
     costMultiplier: 1.15,
     baseProduction: 0.5,
+    minStage: 1,
   },
   {
     id: 'tree',
@@ -24,6 +34,7 @@ export const GENERATORS: GeneratorDef[] = [
     baseCost: 250,
     costMultiplier: 1.15,
     baseProduction: 2,
+    minStage: 2,
   },
   {
     id: 'bird',
@@ -32,6 +43,7 @@ export const GENERATORS: GeneratorDef[] = [
     baseCost: 1200,
     costMultiplier: 1.15,
     baseProduction: 8,
+    minStage: 3,
   },
 ];
 
@@ -72,12 +84,142 @@ export const UPGRADES: UpgradeDef[] = [
   },
 ];
 
+// ---- Conquistas (cada uma dá +1% de produção permanente) ----
+
+export const ACHIEVEMENT_BONUS = 0.01;
+export const PRESTIGE_SEED_BONUS = 0.05;
+export const PRESTIGE_BASE = 2000;
+
+const totalGeneratorsOwned = (state: GameState): number =>
+  GENERATORS.reduce((sum, def) => sum + (state.generators[def.id] ?? 0), 0);
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  {
+    id: 'first_touch',
+    name: 'Primeiro toque',
+    description: 'Clique no mundo pela primeira vez.',
+    check: (s) => s.totalClicks >= 1,
+  },
+  {
+    id: 'clicker_50',
+    name: 'Mãos de jardineiro',
+    description: 'Gere essência com 50 cliques.',
+    check: (s) => s.totalClicks >= 50,
+  },
+  {
+    id: 'first_rain',
+    name: 'Primeira chuva',
+    description: 'Compre uma Gota de Chuva.',
+    check: (s) => (s.generators.rain ?? 0) >= 1,
+  },
+  {
+    id: 'garden',
+    name: 'Jardim começando',
+    description: 'Tenha 10 geradores no total.',
+    check: (s) => totalGeneratorsOwned(s) >= 10,
+  },
+  {
+    id: 'tree_friend',
+    name: 'Amigo das árvores',
+    description: 'Tenha 10 Árvores Anciãs.',
+    check: (s) => (s.generators.tree ?? 0) >= 10,
+  },
+  {
+    id: 'first_upgrade',
+    name: 'Primeiro milagre',
+    description: 'Compre um upgrade.',
+    check: (s) => UPGRADES.some((u) => s.upgrades[u.id]),
+  },
+  {
+    id: 'all_upgrades',
+    name: 'Mundo em harmonia',
+    description: 'Compre todos os upgrades.',
+    check: (s) => UPGRADES.every((u) => s.upgrades[u.id]),
+  },
+  {
+    id: 'milestone',
+    name: 'Marco alcançado',
+    description: 'Atinja 25 unidades de um gerador.',
+    check: (s) => GENERATORS.some((g) => (s.generators[g.id] ?? 0) >= MILESTONE_BASE),
+  },
+  {
+    id: 'essence_1k',
+    name: 'Mil de essência',
+    description: 'Gere 1K de essência no total.',
+    check: (s) => s.lifetimeEssence >= 1000,
+  },
+  {
+    id: 'essence_10k',
+    name: 'Dez mil de essência',
+    description: 'Gere 10K de essência no total.',
+    check: (s) => s.lifetimeEssence >= 10_000,
+  },
+  {
+    id: 'essence_100k',
+    name: 'Cem mil de essência',
+    description: 'Gere 100K de essência no total.',
+    check: (s) => s.lifetimeEssence >= 100_000,
+  },
+  {
+    id: 'stage_bloom',
+    name: 'Florescendo',
+    description: 'Alcance o estágio Florescendo.',
+    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[3],
+  },
+  {
+    id: 'living_world',
+    name: 'Mundo Vivo',
+    description: 'Alcance o estágio Mundo Vivo.',
+    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[4],
+  },
+  {
+    id: 'civilization',
+    name: 'Civilização',
+    description: 'Alcance o estágio Civilização.',
+    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[5],
+  },
+  {
+    id: 'birdsong',
+    name: 'Canto dos pássaros',
+    description: 'Tenha 10 Ninho de Pássaros.',
+    check: (s) => (s.generators.bird ?? 0) >= 10,
+  },
+  {
+    id: 'prestige_first',
+    name: 'Renascer',
+    description: 'Renasça o mundo uma vez.',
+    check: (s) => s.prestigeCount >= 1,
+  },
+  {
+    id: 'prestige_3',
+    name: 'Ciclo eterno',
+    description: 'Renasça o mundo 3 vezes.',
+    check: (s) => s.prestigeCount >= 3,
+  },
+];
+
+export const ACHIEVEMENT_IDS = ACHIEVEMENTS.map((a) => a.id);
+
+function emptyAchievements(): Record<AchievementId, boolean> {
+  return ACHIEVEMENTS.reduce(
+    (acc, def) => {
+      acc[def.id] = false;
+      return acc;
+    },
+    {} as Record<AchievementId, boolean>,
+  );
+}
+
 export const INITIAL_STATE: GameState = {
   essence: 0,
   totalEssence: 0,
+  lifetimeEssence: 0,
   essencePerClick: 1,
   essencePerSecond: 0,
   hasClicked: false,
+  totalClicks: 0,
+  lightSeeds: 0,
+  prestigeCount: 0,
   generators: {
     rain: 0,
     seed: 0,
@@ -90,6 +232,7 @@ export const INITIAL_STATE: GameState = {
     fertilizer: false,
     song: false,
   },
+  achievements: emptyAchievements(),
 };
 
 export function getGeneratorCost(def: GeneratorDef, owned: number): number {
@@ -100,6 +243,21 @@ export function getClickValue(state: Pick<GameState, 'upgrades'>): number {
   let value = 1;
   if (state.upgrades.touch) value *= 2;
   return value;
+}
+
+export function countUnlockedAchievements(achievements: Record<AchievementId, boolean>): number {
+  let count = 0;
+  for (const id of ACHIEVEMENT_IDS) {
+    if (achievements[id]) count++;
+  }
+  return count;
+}
+
+/** Multiplicador global: bônus das conquistas (+1% cada) x sementes de luz (+5% cada) */
+export function getGlobalMultiplier(state: Pick<GameState, 'achievements' | 'lightSeeds'>): number {
+  const ach = 1 + ACHIEVEMENT_BONUS * countUnlockedAchievements(state.achievements);
+  const seeds = 1 + PRESTIGE_SEED_BONUS * state.lightSeeds;
+  return ach * seeds;
 }
 
 export function getGeneratorMultiplier(
@@ -141,13 +299,15 @@ export function getNextMilestone(owned: number): { threshold: number; multiplier
   return null;
 }
 
-export function getTotalEssencePerSecond(state: Pick<GameState, 'generators' | 'upgrades'>): number {
+export function getTotalEssencePerSecond(
+  state: Pick<GameState, 'generators' | 'upgrades' | 'achievements' | 'lightSeeds'>,
+): number {
   let total = 0;
   for (const def of GENERATORS) {
     const owned = state.generators[def.id] ?? 0;
     total += def.baseProduction * owned * getGeneratorMultiplier(state, def.id, owned);
   }
-  return total;
+  return total * getGlobalMultiplier(state);
 }
 
 export function recalcDerived(state: GameState): GameState {
@@ -156,6 +316,19 @@ export function recalcDerived(state: GameState): GameState {
     essencePerClick: getClickValue(state),
     essencePerSecond: getTotalEssencePerSecond(state),
   };
+}
+
+/** Desbloqueia conquistas cujas condições já foram satisfeitas (recalcula derivados se mudar). */
+export function applyAchievements(state: GameState): GameState {
+  let nextAchievements: Record<AchievementId, boolean> | null = null;
+  for (const def of ACHIEVEMENTS) {
+    if (!state.achievements[def.id] && def.check(state)) {
+      if (!nextAchievements) nextAchievements = { ...state.achievements };
+      nextAchievements[def.id] = true;
+    }
+  }
+  if (!nextAchievements) return state;
+  return recalcDerived({ ...state, achievements: nextAchievements });
 }
 
 export function canBuyGenerator(state: GameState, def: GeneratorDef): boolean {
@@ -190,6 +363,7 @@ export function getMaxAffordable(
 export function buyGenerator(state: GameState, id: GeneratorId, mode: BuyAmount = 1): GameState {
   const def = GENERATORS.find((g) => g.id === id);
   if (!def) return state;
+  if (getWorldStage(state.totalEssence).level < def.minStage) return state;
   const owned = state.generators[id] ?? 0;
 
   let count: number;
@@ -213,7 +387,7 @@ export function buyGenerator(state: GameState, id: GeneratorId, mode: BuyAmount 
       [id]: owned + count,
     },
   };
-  return recalcDerived(next);
+  return applyAchievements(recalcDerived(next));
 }
 
 export function canBuyUpgrade(state: GameState, def: UpgradeDef): boolean {
@@ -228,43 +402,90 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
     essence: state.essence - def.cost,
     upgrades: { ...state.upgrades, [id]: true },
   };
-  return recalcDerived(next);
+  return applyAchievements(recalcDerived(next));
 }
 
 export function generateEssence(state: GameState): GameState {
   const amount = state.essencePerClick;
-  return {
+  const next: GameState = {
     ...state,
     essence: state.essence + amount,
     totalEssence: state.totalEssence + amount,
+    lifetimeEssence: state.lifetimeEssence + amount,
+    totalClicks: state.totalClicks + 1,
     hasClicked: true,
   };
+  return applyAchievements(next);
 }
 
 export function tick(state: GameState, deltaSeconds: number): GameState {
   if (state.essencePerSecond <= 0 || deltaSeconds <= 0) return state;
   const amount = state.essencePerSecond * deltaSeconds;
-  return {
+  const next: GameState = {
     ...state,
     essence: state.essence + amount,
     totalEssence: state.totalEssence + amount,
+    lifetimeEssence: state.lifetimeEssence + amount,
   };
+  return applyAchievements(next);
 }
 
-export const STAGE_THRESHOLDS = [0, 30, 200, 1000, 5000] as const;
+// ---- Estágios ----
+
+export const STAGE_THRESHOLDS = [0, 30, 200, 1000, 5000, 25000] as const;
+export const STAGE_NAMES = [
+  'Em formação',
+  'Esfriando',
+  'Brotando',
+  'Florescendo',
+  'Mundo Vivo',
+  'Civilização',
+] as const;
 
 export function getWorldStage(totalEssence: number): { name: string; level: number } {
-  if (totalEssence >= 5000) return { name: 'Mundo Vivo', level: 4 };
-  if (totalEssence >= 1000) return { name: 'Florescendo', level: 3 };
-  if (totalEssence >= 200) return { name: 'Brotando', level: 2 };
-  if (totalEssence >= 30) return { name: 'Esfriando', level: 1 };
-  return { name: 'Em formação', level: 0 };
+  if (totalEssence >= STAGE_THRESHOLDS[5]) return { name: STAGE_NAMES[5], level: 5 };
+  if (totalEssence >= STAGE_THRESHOLDS[4]) return { name: STAGE_NAMES[4], level: 4 };
+  if (totalEssence >= STAGE_THRESHOLDS[3]) return { name: STAGE_NAMES[3], level: 3 };
+  if (totalEssence >= STAGE_THRESHOLDS[2]) return { name: STAGE_NAMES[2], level: 2 };
+  if (totalEssence >= STAGE_THRESHOLDS[1]) return { name: STAGE_NAMES[1], level: 1 };
+  return { name: STAGE_NAMES[0], level: 0 };
+}
+
+export function isGeneratorUnlocked(totalEssence: number, def: GeneratorDef): boolean {
+  return getWorldStage(totalEssence).level >= def.minStage;
+}
+
+// ---- Prestígio: Renascer ----
+
+/** Quantas Sementes de Luz o jogador ganharia ao renascer agora. */
+export function getPrestigeGain(totalEssence: number): number {
+  return Math.floor(Math.sqrt(Math.max(0, totalEssence) / PRESTIGE_BASE));
+}
+
+export function canPrestige(state: GameState): boolean {
+  return getPrestigeGain(state.totalEssence) >= 1;
+}
+
+export function prestige(state: GameState): GameState {
+  const gain = getPrestigeGain(state.totalEssence);
+  if (gain < 1) return state;
+  const next: GameState = {
+    ...state,
+    essence: 0,
+    totalEssence: 0,
+    hasClicked: true,
+    generators: { ...INITIAL_STATE.generators },
+    upgrades: { ...INITIAL_STATE.upgrades },
+    lightSeeds: state.lightSeeds + gain,
+    prestigeCount: state.prestigeCount + 1,
+  };
+  return applyAchievements(recalcDerived(next));
 }
 
 // ---- Ferramentas de desenvolvimento (painel de teste no jogo) ----
 
 export function devAddEssence(state: GameState, amount: number): GameState {
-  return { ...state, essence: state.essence + amount };
+  return applyAchievements({ ...state, essence: state.essence + amount });
 }
 
 export function devAddGenerators(state: GameState, count: number): GameState {
@@ -272,27 +493,32 @@ export function devAddGenerators(state: GameState, count: number): GameState {
   for (const def of GENERATORS) {
     generators[def.id] = Math.max(0, (generators[def.id] ?? 0) + count);
   }
-  return recalcDerived({ ...state, generators });
+  return applyAchievements(recalcDerived({ ...state, generators }));
 }
 
 export function devUnlockUpgrades(state: GameState): GameState {
   const upgrades = { ...state.upgrades };
   for (const def of UPGRADES) upgrades[def.id] = true;
-  return recalcDerived({ ...state, upgrades });
+  return applyAchievements(recalcDerived({ ...state, upgrades }));
+}
+
+export function devAddSeeds(state: GameState, count: number): GameState {
+  return applyAchievements(recalcDerived({ ...state, lightSeeds: Math.max(0, state.lightSeeds + count) }));
 }
 
 export function devJumpStage(state: GameState, level: number): GameState {
   const clamped = Math.max(0, Math.min(STAGE_THRESHOLDS.length - 1, level));
-  return { ...state, totalEssence: STAGE_THRESHOLDS[clamped] };
+  return applyAchievements({ ...state, totalEssence: STAGE_THRESHOLDS[clamped] });
 }
 
 export function devSimulate(state: GameState, seconds: number): GameState {
   const gain = state.essencePerSecond * seconds;
-  return {
+  return applyAchievements({
     ...state,
     essence: state.essence + gain,
     totalEssence: state.totalEssence + gain,
-  };
+    lifetimeEssence: state.lifetimeEssence + gain,
+  });
 }
 
 export function formatNumber(value: number): string {

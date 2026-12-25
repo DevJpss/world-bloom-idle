@@ -20,8 +20,12 @@ mate o processo da porta 5173 e suba o dev server de novo.
   - `ui/icons.tsx`: registro `ICONS` (viewBox 48x48, contorno `#3a3056`, stroke 3, fills chapados). `Icon` = HTML; `Sprite` = aninhado em SVG; `FlyingBird` = pássaro com asa animada. Não usar emojis.
   - `ui/planetLayout.ts`: ilhas (blobs), encaixes de plantas (coordenadas SVG 0..200 dentro das ilhas, escala por perspectiva) e rotas de pássaros.
   - `ui/PlanetVisual.tsx`: cena SVG do planeta, **memoizada** (não deve re-renderizar com o tick de essência).
-  - `ui/DevPanel.tsx`: painel de teste (F2 ou `?dev=1`), sempre em `import.meta.env.DEV`.
-- Mapeamento id→ícone fica na UI (`GENERATOR_ICONS`, `UPGRADE_ICONS`); a lógica não conhece ícones.
+  - `ui/DevPanel.tsx`: painel de teste (F2 ou `?dev=1`), sempre em `import.meta.env.DEV`. Inclui estágios, prestígio e gatilhos de eventos espaciais.
+  - `ui/PlanetInterior.tsx`: janela de close-up na base da cena (magma → plantas → vila), memoizada.
+  - `ui/sfx.ts`: sons procedurais (Web Audio; sem arquivos). Mudo em `world-bloom-idle:muted`.
+  - `ui/PrestigeModal.tsx`: modal de “Renascer” (prestígio).
+- Mapeamento id→ícone fica na UI (`GENERATOR_ICONS`, `UPGRADE_ICONS`, `ACHIEVEMENT_ICONS`); a lógica não conhece ícones.
+- Progressão: 6 eras (`STAGE_THRESHOLDS`), geradores com `minStage`, conquistas (+1% cada), prestígio (`lightSeeds`, +5% cada; `getPrestigeGain = floor(sqrt(total/2000))`). Eventos espaciais e reações do planeta são UI (classes `look-*` em `.planet`).
 
 ## UI/visual
 

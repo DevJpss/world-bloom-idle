@@ -1,5 +1,5 @@
-import { INITIAL_STATE, recalcDerived } from './logic';
-import type { GameState, GeneratorId, UpgradeId } from './types';
+import { ACHIEVEMENT_IDS, applyAchievements, INITIAL_STATE, recalcDerived } from './logic';
+import type { AchievementId, GameState, GeneratorId, UpgradeId } from './types';
 
 export const SAVE_KEY = 'world-bloom-idle:save:v1';
 export const SAVE_VERSION = 1;
@@ -8,7 +8,19 @@ export const OFFLINE_EFFICIENCY = 1; // 100% da produção enquanto o jogo está
 export const OFFLINE_CAP_SECONDS = 8 * 60 * 60; // limite de 8 horas de ganho offline
 export const MIN_OFFLINE_SECONDS = 5; // evita aviso em refreshes rápidos
 
-type PersistentState = Pick<GameState, 'essence' | 'totalEssence' | 'hasClicked' | 'generators' | 'upgrades'>;
+type PersistentState = Pick<
+  GameState,
+  | 'essence'
+  | 'totalEssence'
+  | 'lifetimeEssence'
+  | 'hasClicked'
+  | 'totalClicks'
+  | 'lightSeeds'
+  | 'prestigeCount'
+  | 'generators'
+  | 'upgrades'
+  | 'achievements'
+>;
 
 type SaveData = {
   version: number;
@@ -50,6 +62,15 @@ function sanitizeUpgrades(raw: unknown): GameState['upgrades'] {
   return result;
 }
 
+function sanitizeAchievements(raw: unknown): GameState['achievements'] {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const result = { ...INITIAL_STATE.achievements };
+  for (const id of ACHIEVEMENT_IDS as AchievementId[]) {
+    result[id] = source[id] === true;
+  }
+  return result;
+}
+
 export function loadGame(now: number = Date.now()): LoadResult {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -60,14 +81,20 @@ export function loadGame(now: number = Date.now()): LoadResult {
     if (!saved || typeof saved !== 'object') return { state: INITIAL_STATE, offline: null };
 
     const totalEssence = toNonNegativeNumber(saved.totalEssence);
+    const lifetimeEssence = Math.max(toNonNegativeNumber(saved.lifetimeEssence), totalEssence);
     const state: GameState = recalcDerived({
       ...INITIAL_STATE,
       essence: toNonNegativeNumber(saved.essence),
       totalEssence,
+      lifetimeEssence,
       // saves antigos (sem o campo) já têm progresso, então não repetem o tutorial
       hasClicked: saved.hasClicked === true || totalEssence > 0,
+      totalClicks: Math.floor(toNonNegativeNumber(saved.totalClicks)),
+      lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
+      prestigeCount: Math.floor(toNonNegativeNumber(saved.prestigeCount)),
       generators: sanitizeGenerators(saved.generators),
       upgrades: sanitizeUpgrades(saved.upgrades),
+      achievements: sanitizeAchievements(saved.achievements),
     });
 
     let offline: OfflineReport | null = null;
@@ -84,10 +111,11 @@ export function loadGame(now: number = Date.now()): LoadResult {
         };
         state.essence += gained;
         state.totalEssence += gained;
+        state.lifetimeEssence += gained;
       }
     }
 
-    return { state, offline };
+    return { state: applyAchievements(state), offline };
   } catch {
     // save corrompido ou storage indisponível: começa do zero sem quebrar o jogo
     return { state: INITIAL_STATE, offline: null };
@@ -102,9 +130,14 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
       state: {
         essence: state.essence,
         totalEssence: state.totalEssence,
+        lifetimeEssence: state.lifetimeEssence,
         hasClicked: state.hasClicked,
+        totalClicks: state.totalClicks,
+        lightSeeds: state.lightSeeds,
+        prestigeCount: state.prestigeCount,
         generators: state.generators,
         upgrades: state.upgrades,
+        achievements: state.achievements,
       },
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));

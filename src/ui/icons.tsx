@@ -232,6 +232,56 @@ const ICONS = {
       />
     </>
   ),
+  trophy: (
+    <>
+      <path
+        d="M16 7h16v10c0 6.5-3.4 11-8 11s-8-4.5-8-11V7Z"
+        fill="#ffd45c"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M16 11H9c0 6 2.2 9.5 7.2 9.5M32 11h7c0 6-2.2 9.5-7.2 9.5"
+        fill="none"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      <path d="M24 28v7" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+      <rect x="15" y="35" width="18" height="7" rx="3.5" fill="#a9744f" stroke={INK} strokeWidth="3" />
+    </>
+  ),
+  sound: (
+    <>
+      <path
+        d="M8 19v10h7l9 7V12l-9 7H8Z"
+        fill="#6fd0ff"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M29 18c3 3 3 9 0 12M34 13c5 5 5 17 0 22"
+        fill="none"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  mute: (
+    <>
+      <path
+        d="M8 19v10h7l9 7V12l-9 7H8Z"
+        fill="#c9d1de"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M30 18l11 12M41 18 30 30" fill="none" stroke="#e06a6a" strokeWidth="3.6" strokeLinecap="round" />
+    </>
+  ),
   sliders: (
     <>
       <path d="M8 14h32M8 24h32M8 34h32" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />

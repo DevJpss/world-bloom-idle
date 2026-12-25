@@ -183,6 +183,23 @@ export const PlanetVisual = memo(function PlanetVisual({
           <PlantGroup slots={SPROUT_SLOTS} count={sproutCount} icon="sprout" baseSize={11} kind="sprout" />
           <PlantGroup slots={FLOWER_SLOTS} count={flowerCount} icon="flower" baseSize={11} kind="flower" />
 
+          {/* vila da era Civilização: casinhas e luzinhas vistas de longe */}
+          {stageLevel >= 5 && (
+            <g className="village-globe">
+              <g transform="translate(60 136)">
+                <path d="M-4.6 0V-3.4L0-7l4.6 3.6V0Z" fill="#f2d9b0" stroke="#3a3056" strokeWidth="1.1" strokeLinejoin="round" />
+                <path d="M-5.8 -3.2 0 -7.8l5.8 4.6-1.1.6L0 -6l-4.7 3.4Z" fill="#d96b4f" stroke="#3a3056" strokeWidth="1" strokeLinejoin="round" />
+                <rect x="-1" y="-2.6" width="2" height="2.6" fill="#8a5a3c" />
+              </g>
+              <g transform="translate(65.5 133.8) scale(0.84)">
+                <path d="M-4.6 0V-3.4L0-7l4.6 3.6V0Z" fill="#f2d9b0" stroke="#3a3056" strokeWidth="1.1" strokeLinejoin="round" />
+                <path d="M-5.8 -3.2 0 -7.8l5.8 4.6-1.1.6L0 -6l-4.7 3.4Z" fill="#d96b4f" stroke="#3a3056" strokeWidth="1" strokeLinejoin="round" />
+                <rect x="-1" y="-2.6" width="2" height="2.6" fill="#8a5a3c" />
+              </g>
+              <circle className="village-light" cx="62" cy="137.6" r="1.7" />
+            </g>
+          )}
+
           {/* pássaros voando de verdade entre as ilhas */}
           {birdCount > 0 && (
             <g className="birds">

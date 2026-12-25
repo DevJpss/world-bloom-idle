@@ -1,24 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyAchievements,
   buyGenerator,
+  canPrestige,
   devAddEssence,
   devAddGenerators,
   devJumpStage,
   devSimulate,
   devUnlockUpgrades,
   formatDuration,
+  countUnlockedAchievements,
   formatNumber,
   formatRate,
   generateEssence,
   GENERATORS,
   getGeneratorBulkCost,
   getGeneratorCost,
+  getGlobalMultiplier,
   getMaxAffordable,
   getMilestoneMultiplier,
   getNextMilestone,
+  getPrestigeGain,
   getTotalEssencePerSecond,
   getWorldStage,
   INITIAL_STATE,
+  prestige,
   recalcDerived,
   tick,
   UPGRADES,
@@ -102,7 +108,8 @@ describe('custos e compras', () => {
     const next = buyGenerator(makeState({ essence: 20 }), 'rain');
     expect(next.essence).toBe(10);
     expect(next.generators.rain).toBe(1);
-    expect(next.essencePerSecond).toBeCloseTo(0.1, 6);
+    // comprar a primeira chuva também desbloqueia a conquista "Primeira chuva" (+1%)
+    expect(next.essencePerSecond).toBeCloseTo(0.1 * (1 + 0.01 * countUnlockedAchievements(next.achievements)), 6);
   });
 
   it('não compra sem essência (retorna o mesmo estado)', () => {
@@ -130,16 +137,37 @@ describe('multiplicadores e estágios', () => {
 
     const all = devUnlockUpgrades(state);
     expect(all.essencePerClick).toBe(2);
-    expect(all.essencePerSecond).toBeCloseTo(0.8, 6); // 0.1 * 2 * (nuvem 2) * (canção 2)
+    expect(all.essencePerSecond).toBeCloseTo(0.1 * 2 * 2 * 2 * getGlobalMultiplier(all), 6); // nuvem x2, canção x2, bônus de conquistas
     expect(Object.values(all.upgrades).every(Boolean)).toBe(true);
   });
 
-  it('estágios do mundo por total de essência', () => {
+  it('estágios do mundo por total de essência (6 eras)', () => {
     expect(getWorldStage(0).level).toBe(0);
     expect(getWorldStage(30)).toEqual({ name: 'Esfriando', level: 1 });
     expect(getWorldStage(200)).toEqual({ name: 'Brotando', level: 2 });
     expect(getWorldStage(1000)).toEqual({ name: 'Florescendo', level: 3 });
     expect(getWorldStage(5000)).toEqual({ name: 'Mundo Vivo', level: 4 });
+    expect(getWorldStage(25_000)).toEqual({ name: 'Civilização', level: 5 });
+  });
+
+  it('geradores são desbloqueados pela era do mundo', () => {
+    const richButYoung = makeState({ essence: 10_000, totalEssence: 0 });
+    expect(buyGenerator(richButYoung, 'seed')).toBe(richButYoung);
+    expect(buyGenerator(richButYoung, 'tree')).toBe(richButYoung);
+    expect(buyGenerator(richButYoung, 'bird')).toBe(richButYoung);
+    // gota de chuva está disponível desde o início
+    expect(buyGenerator(richButYoung, 'rain').generators.rain).toBe(1);
+
+    const cooled = makeState({ essence: 10_000, totalEssence: 30 });
+    expect(buyGenerator(cooled, 'seed').generators.seed).toBe(1);
+    expect(buyGenerator(cooled, 'tree')).toBe(cooled);
+
+    const sprouting = makeState({ essence: 10_000, totalEssence: 200 });
+    expect(buyGenerator(sprouting, 'tree').generators.tree).toBe(1);
+    expect(buyGenerator(sprouting, 'bird')).toBe(sprouting);
+
+    const blooming = makeState({ essence: 10_000, totalEssence: 1000 });
+    expect(buyGenerator(blooming, 'bird').generators.bird).toBe(1);
   });
 
   it('marcos: x2 a cada 25/50/100/200... unidades', () => {
@@ -163,8 +191,11 @@ describe('multiplicadores e estágios', () => {
     const base = makeState({ generators: { ...INITIAL_STATE.generators, rain: 25 } });
     expect(getTotalEssencePerSecond(base)).toBeCloseTo(0.1 * 25 * 2, 6);
 
-    const all = devUnlockUpgrades(base); // nuvem x2 e canção x2 também
-    expect(all.essencePerSecond).toBeCloseTo(0.1 * 25 * 2 * 2 * 2, 6);
+    const all = devUnlockUpgrades(base); // nuvem x2, canção x2 e bônus de conquistas
+    expect(all.essencePerSecond).toBeCloseTo(
+      0.1 * 25 * 2 * 2 * 2 * getGlobalMultiplier(all),
+      6,
+    );
   });
 });
 
@@ -182,7 +213,7 @@ describe('ferramentas de desenvolvimento', () => {
   });
 
   it('devJumpStage posiciona no estágio pedido', () => {
-    for (let level = 0; level <= 4; level++) {
+    for (let level = 0; level <= 5; level++) {
       const jumped = devJumpStage(makeState({ totalEssence: 9999 }), level);
       expect(getWorldStage(jumped.totalEssence).level).toBe(level);
     }
@@ -197,5 +228,115 @@ describe('ferramentas de desenvolvimento', () => {
 
   it('UPGRADES continua com 4 definições', () => {
     expect(UPGRADES).toHaveLength(4);
+  });
+});
+
+describe('conquistas', () => {
+  it('desbloqueiam por cliques, compras e marcos', () => {
+    let s = makeState();
+    s = generateEssence(s);
+    expect(s.achievements.first_touch).toBe(true);
+    expect(s.totalClicks).toBe(1);
+
+    // 50 cliques -> cliqueiro + primeiro toque
+    for (let i = 0; i < 49; i++) s = generateEssence(s);
+    expect(s.totalClicks).toBe(50);
+    expect(s.achievements.clicker_50).toBe(true);
+
+    // comprar chuva desbloqueia primeira chuva
+    s = { ...s, essence: 50 };
+    s = buyGenerator(s, 'rain');
+    expect(s.achievements.first_rain).toBe(true);
+
+    // 25 unidades -> marco
+    const withMilestone = buyGenerator(makeState({ essence: 100_000, totalEssence: 500 }), 'rain', 'max');
+    expect(withMilestone.generators.rain).toBeGreaterThanOrEqual(25);
+    expect(withMilestone.achievements.milestone).toBe(true);
+  });
+
+  it('conquistas de essência usam a essência vitalícia', () => {
+    const s = applyAchievements(makeState({ lifetimeEssence: 15_000 }));
+    expect(s.achievements.essence_1k).toBe(true);
+    expect(s.achievements.essence_10k).toBe(true);
+    expect(s.achievements.essence_100k).toBe(false);
+    expect(getGlobalMultiplier(s)).toBeCloseTo(1.02, 6);
+  });
+
+  it('cada conquista dá +1% de produção', () => {
+    const state = recalcDerived(
+      makeState({
+        generators: { ...INITIAL_STATE.generators, rain: 1 },
+        achievements: { ...INITIAL_STATE.achievements, first_touch: true, first_rain: true },
+      }),
+    );
+    expect(getGlobalMultiplier(state)).toBeCloseTo(1.02, 6);
+    expect(state.essencePerSecond).toBeCloseTo(0.1 * 1.02, 6);
+  });
+});
+
+describe('prestígio (renascer)', () => {
+  it('ganho de sementes = floor(sqrt(total / 2000))', () => {
+    expect(getPrestigeGain(0)).toBe(0);
+    expect(getPrestigeGain(1999)).toBe(0);
+    expect(getPrestigeGain(2000)).toBe(1);
+    expect(getPrestigeGain(8000)).toBe(2);
+    expect(getPrestigeGain(50_000)).toBe(5);
+    expect(getPrestigeGain(1_800_000)).toBe(30);
+  });
+
+  it('não pode renascer sem essência suficiente', () => {
+    const state = makeState({ totalEssence: 1999 });
+    expect(canPrestige(state)).toBe(false);
+    expect(prestige(state)).toBe(state);
+  });
+
+  it('renascer zera a run, mantém conquistas e dá sementes', () => {
+    const before = recalcDerived(
+      makeState({
+        essence: 12_345,
+        totalEssence: 18_000,
+        lifetimeEssence: 50_000,
+        generators: { rain: 30, seed: 5, tree: 2, bird: 1 },
+        upgrades: { touch: true, cloud: true, fertilizer: false, song: false },
+        achievements: { ...INITIAL_STATE.achievements, first_touch: true, first_rain: true, milestone: true },
+        totalClicks: 77,
+        lightSeeds: 1,
+        prestigeCount: 0,
+      }),
+    );
+    expect(canPrestige(before)).toBe(true);
+
+    const after = prestige(before);
+    const gain = getPrestigeGain(18_000); // 3
+    expect(gain).toBe(3);
+    expect(after.essence).toBe(0);
+    expect(after.totalEssence).toBe(0);
+    expect(after.generators).toEqual({ rain: 0, seed: 0, tree: 0, bird: 0 });
+    expect(after.upgrades).toEqual({ touch: false, cloud: false, fertilizer: false, song: false });
+    expect(after.lightSeeds).toBe(4);
+    expect(after.prestigeCount).toBe(1);
+    expect(after.lifetimeEssence).toBe(50_000);
+    expect(after.totalClicks).toBe(77);
+    expect(after.achievements.first_touch).toBe(true);
+    expect(after.achievements.prestige_first).toBe(true);
+    expect(after.essencePerSecond).toBe(0);
+    // +20% (4 sementes) * bônus das conquistas
+    expect(getGlobalMultiplier(after)).toBeCloseTo(
+      1.2 * (1 + 0.01 * countUnlockedAchievements(after.achievements)),
+      6,
+    );
+    expect(after.achievements.prestige_first).toBe(true);
+    expect(after.achievements.all_upgrades).toBe(false);
+    expect(after.achievements.living_world).toBe(false);
+  });
+
+  it('sementes de luz aumentam a produção global', () => {
+    const state = recalcDerived(
+      makeState({
+        generators: { ...INITIAL_STATE.generators, rain: 2 },
+        lightSeeds: 4,
+      }),
+    );
+    expect(state.essencePerSecond).toBeCloseTo(0.1 * 2 * 1.2, 6);
   });
 });
