@@ -1160,18 +1160,7 @@
 }
 
 @media (max-width: 600px) {
-  /* o contador e o menu ficam em linha própria e centralizados: um dropdown
-     ancorado à engrenagem sairia pela esquerda; vira um popup central */
   .resource-value { font-size: 28px; }
-  .settings-panel {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    right: auto;
-    transform: translate(-50%, -50%);
-    width: min(300px, calc(100vw - 24px));
-    z-index: 95;
-  }
 }
 
 @media (max-height: 560px) {
@@ -2020,6 +2009,17 @@
   .hud-side .hud-chip:not(.stage-chip):not(.seeds-chip):not(.prestige-btn) { display: none; }
   .world-button { width: clamp(132px, 22vh, 180px); }
   .prestige-btn { padding: 6px 8px; font-size: 12px; }
+  /* o contador e o menu ficam em linha própria e centralizados: um dropdown
+     ancorado à engrenagem sairia pela esquerda; vira um popup central */
+  .settings-panel {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    width: min(300px, calc(100vw - 24px));
+    z-index: 95;
+  }
 }
 
 /* telas bem estreitas (ex.: painel lateral / celular pequeno) */
@@ -2059,6 +2059,17 @@
     text-align: center;
     font-size: 13px;
   }
+}
+
+/* telas minúsculas (≤360px): abas da loja cabem sem cortar "Conquistas" */
+@media (max-width: 360px) {
+  .shop-tab {
+    font-size: 11px;
+    gap: 3px;
+    padding: 7px 2px;
+  }
+  .shop-tab > svg { width: 12px; height: 12px; }
+  .tab-badge { min-width: 18px; height: 18px; font-size: 10px; padding: 0 4px; }
 }
 
 /* acessibilidade: quem prefere menos movimento recebe o jogo sem animações longas */
