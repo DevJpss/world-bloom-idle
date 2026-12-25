@@ -61,7 +61,14 @@ export type AchievementId =
   | 'milestone'
   | 'birdsong'
   | 'prestige_first'
-  | 'prestige_3';
+  | 'prestige_3'
+  | 'essence_1m'
+  | 'essence_100m'
+  | 'essence_10b'
+  | 'light_50'
+  | 'light_250'
+  | 'prestige_5'
+  | 'prestige_10';
 
 export type AchievementDef = {
   id: AchievementId;

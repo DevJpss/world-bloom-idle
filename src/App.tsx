@@ -241,6 +241,13 @@ const ACHIEVEMENT_ICONS: Record<AchievementId, IconName> = {
   birdsong: 'bird',
   prestige_first: 'seed',
   prestige_3: 'seed',
+  essence_1m: 'leaf',
+  essence_100m: 'sparkle',
+  essence_10b: 'planet',
+  light_50: 'seed',
+  light_250: 'seed',
+  prestige_5: 'moon',
+  prestige_10: 'trophy',
 };
 
 function App() {

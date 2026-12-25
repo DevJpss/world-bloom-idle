@@ -364,6 +364,49 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: 'Renasça o mundo 3 vezes.',
     check: (s) => s.prestigeCount >= 3,
   },
+  // Conquistas de longo prazo (pós-platina): dão novos objetivos depois das 20 primeiras
+  {
+    id: 'essence_1m',
+    name: 'Um milhão de essência',
+    description: 'Gere 1M de essência no total.',
+    check: (s) => s.lifetimeEssence >= 1_000_000,
+  },
+  {
+    id: 'essence_100m',
+    name: 'Cem milhões de essência',
+    description: 'Gere 100M de essência no total.',
+    check: (s) => s.lifetimeEssence >= 100_000_000,
+  },
+  {
+    id: 'essence_10b',
+    name: 'Dez bilhões de essência',
+    description: 'Gere 10B de essência no total.',
+    check: (s) => s.lifetimeEssence >= 10_000_000_000,
+  },
+  {
+    id: 'light_50',
+    name: 'Colheita de Luz',
+    description: 'Tenha 50 Sementes de Luz.',
+    check: (s) => s.lightSeeds >= 50,
+  },
+  {
+    id: 'light_250',
+    name: 'Jardim de Estrelas',
+    description: 'Tenha 250 Sementes de Luz.',
+    check: (s) => s.lightSeeds >= 250,
+  },
+  {
+    id: 'prestige_5',
+    name: 'Ciclo sem fim',
+    description: 'Renasça o mundo 5 vezes.',
+    check: (s) => s.prestigeCount >= 5,
+  },
+  {
+    id: 'prestige_10',
+    name: 'Lenda do mundo',
+    description: 'Renasça o mundo 10 vezes.',
+    check: (s) => s.prestigeCount >= 10,
+  },
 ];
 
 export const ACHIEVEMENT_IDS = ACHIEVEMENTS.map((a) => a.id);

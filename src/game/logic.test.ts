@@ -483,6 +483,34 @@ describe('conquistas', () => {
     expect(getGlobalMultiplier(s)).toBeCloseTo(1.02, 6);
   });
 
+  it('conquistas de longo prazo (pós-platina): essência 1M/100M/10B, sementes 50/250 e Renasceres 5/10', () => {
+    expect(ACHIEVEMENTS).toHaveLength(27);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(27);
+    expect(Object.keys(INITIAL_STATE.achievements)).toHaveLength(27);
+
+    const oneM = applyAchievements(makeState({ lifetimeEssence: 1_000_000 }));
+    expect(oneM.achievements.essence_1m).toBe(true);
+    expect(oneM.achievements.essence_100m).toBe(false);
+    expect(oneM.achievements.essence_10b).toBe(false);
+
+    const hundredM = applyAchievements(makeState({ lifetimeEssence: 100_000_000 }));
+    expect(hundredM.achievements.essence_100m).toBe(true);
+    expect(hundredM.achievements.essence_10b).toBe(false);
+
+    const tenB = applyAchievements(makeState({ lifetimeEssence: 10_000_000_000 }));
+    expect(tenB.achievements.essence_10b).toBe(true);
+
+    const seeds50 = applyAchievements(makeState({ lightSeeds: 50 }));
+    expect(seeds50.achievements.light_50).toBe(true);
+    expect(seeds50.achievements.light_250).toBe(false);
+    expect(applyAchievements(makeState({ lightSeeds: 250 })).achievements.light_250).toBe(true);
+
+    const prestige5 = applyAchievements(makeState({ prestigeCount: 5 }));
+    expect(prestige5.achievements.prestige_5).toBe(true);
+    expect(prestige5.achievements.prestige_10).toBe(false);
+    expect(applyAchievements(makeState({ prestigeCount: 10 })).achievements.prestige_10).toBe(true);
+  });
+
   it('cada conquista dá +1% de produção', () => {
     const state = recalcDerived(
       makeState({
