@@ -29,14 +29,17 @@ const files = customFile
 let GENERATORS = [];
 let UPGRADES = [];
 let STAGE_NAMES = [];
+let ACHIEVEMENTS = [];
 try {
   const logic = await import(new URL('../src/game/logic.ts', import.meta.url).href);
   GENERATORS = logic.GENERATORS ?? [];
   UPGRADES = logic.UPGRADES ?? [];
   STAGE_NAMES = logic.STAGE_NAMES ?? [];
+  ACHIEVEMENTS = logic.ACHIEVEMENTS ?? [];
 } catch {
   // sem runtime de TS: cai nos ids
 }
+const totalAchievements = ACHIEVEMENTS.length || 20;
 const generatorName = (id) => GENERATORS.find((g) => g.id === id)?.name ?? id;
 const upgradeName = (id) => UPGRADES.find((u) => u.id === id)?.name ?? id;
 const upgradeCost = (id) => UPGRADES.find((u) => u.id === id)?.cost ?? null;
@@ -185,6 +188,8 @@ const milestoneDefs = [
   { key: '1ª Oficina', test: (e) => e.name === 'buy_generator' && e.id === 'workshop' },
   { key: '1º Templo', test: (e) => e.name === 'buy_generator' && e.id === 'temple' },
   { key: '1º Renascer', test: (e) => e.name === 'prestige' },
+  // "platina": evento `achievement` leva o total de conquistas desbloqueadas no momento
+  { key: `todas as conquistas (${totalAchievements})`, test: (e) => e.name === 'achievement' && e.total >= totalAchievements },
 ];
 const milestones = milestoneDefs.map((def) => {
   const times = [];
@@ -385,7 +390,7 @@ for (const p of summary.players.slice(0, MAX_ROWS)) {
   const era = f?.stageName ?? '—';
   const goal = f?.goal ? `${f.goal}${f.goalReady ? ' (pronto)' : ''}` : '—';
   const extra = f
-    ? `total ${fmtNum(f.totalEssence)} · ${f.prestigeCount} renascer(es) · ${f.upgradesCount} upgrades · ${f.clicks} cliques`
+    ? `total ${fmtNum(f.totalEssence)} · ${f.prestigeCount} renascer(es) · ${f.upgradesCount} upgrades · ${f.clicks} cliques · ${f.achievementsCount ?? '?'}/${totalAchievements} conquistas`
     : 'sem snapshot';
   console.log(`  ${p.playerId.slice(0, 12).padEnd(12)} ${String(p.sessions).padStart(2)} sess.  ${fmtDur(p.observedMs).padStart(6)}  ${era.padEnd(12)} ${extra}`);
   console.log(`               objetivo: ${goal}  ·  visto por último ${fmtDate(p.lastAt)}`);

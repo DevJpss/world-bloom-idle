@@ -448,7 +448,8 @@ function App() {
     if (unlocked.length === 0) return;
 
     const entries = unlocked.map((a) => ({ id: a.id, key: achToastKey.current++ }));
-    for (const a of unlocked) track('achievement', { id: a.id });
+    const unlockedCount = countUnlockedAchievements(state.achievements);
+    for (const a of unlocked) track('achievement', { id: a.id, total: unlockedCount });
     setAchToasts((list) => [...list, ...entries]);
     playSfx('achievement');
     const keys = new Set(entries.map((e) => e.key));
