@@ -8,7 +8,13 @@ export type GeneratorId =
   | 'temple'
   | 'observatory'
   | 'fountain'
-  | 'portal';
+  | 'portal'
+  | 'rocket'
+  | 'station'
+  | 'beacon'
+  | 'forge'
+  | 'dyson'
+  | 'singularity';
 
 export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse';
 
@@ -36,13 +42,34 @@ export type UpgradeId =
   | 'cup'
   | 'tools'
   | 'faith'
+  | 'sky_eyes'
   | 'heart'
+  | 'pulse_max'
   | 'lens'
   | 'waters'
+  | 'comet'
+  | 'pulse_flow'
+  | 'sky_echo'
   | 'cosmos'
-  | 'alignment';
+  | 'fuel'
+  | 'alignment'
+  | 'constellation'
+  | 'greenhouse'
+  | 'prism'
+  | 'bellows'
+  | 'swarm'
+  | 'awakening'
+  | 'horizon';
 
-export type UpgradeTarget = 'click' | 'generator' | 'global' | 'combo' | 'offlineCap';
+export type UpgradeTarget =
+  | 'click'
+  | 'generator'
+  | 'global'
+  | 'combo'
+  | 'offlineCap'
+  | 'comboCap'
+  | 'eventDuration'
+  | 'eventPower';
 
 export type UpgradeDef = {
   id: UpgradeId;
@@ -51,49 +78,77 @@ export type UpgradeDef = {
   cost: number;
   target: UpgradeTarget;
   generatorId?: GeneratorId;
-  /** multiplicador do efeito: produção/clique, janela do Pulso ou limite offline */
+  /** multiplicador do efeito: produção/clique, janela do Pulso, limite offline... */
   multiplier: number;
+  /** era mínima para o upgrade aparecer (padrão 0; upgrades de gerador herdam o minStage do gerador) */
+  minStage?: number;
 };
 
-export type AchievementId =
-  | 'first_touch'
-  | 'clicker_50'
-  | 'first_rain'
-  | 'garden'
-  | 'tree_friend'
-  | 'first_upgrade'
-  | 'all_upgrades'
-  | 'essence_1k'
-  | 'essence_10k'
-  | 'essence_100k'
-  | 'stage_bloom'
-  | 'living_world'
-  | 'first_hut'
-  | 'village'
-  | 'first_workshop'
-  | 'first_temple'
-  | 'milestone'
-  | 'birdsong'
-  | 'prestige_first'
-  | 'prestige_3'
-  | 'essence_1m'
-  | 'essence_100m'
-  | 'essence_10b'
-  | 'light_50'
-  | 'light_250'
-  | 'prestige_5'
-  | 'prestige_10'
-  | 'radiant_world'
-  | 'first_observatory'
-  | 'first_fountain'
-  | 'first_portal'
-  | 'stargazer';
+export type TrailTarget =
+  | 'generator'
+  | 'global'
+  | 'click'
+  | 'comboWindow'
+  | 'comboMax'
+  | 'eventPower'
+  | 'eventDuration'
+  | 'offlineCap';
+
+export type TrailId = `gen_${GeneratorId}` | 'global' | 'click' | 'comboWindow' | 'comboMax' | 'eventPower' | 'eventDuration' | 'offlineCap';
+
+/** Trilha de aprimoramento: upgrade repetível com vários níveis (o catálogo grande do jogo). */
+export type TrailDef = {
+  id: TrailId;
+  name: string;
+  description: string;
+  target: TrailTarget;
+  generatorId?: GeneratorId;
+  /** custo do 1º nível */
+  baseCost: number;
+  /** custo do nível seguinte = anterior × costMultiplier */
+  costMultiplier: number;
+  /** efeito por nível (multiplicador, ou pilhas extras em comboMax) */
+  multiplier: number;
+  maxLevel: number;
+  minStage: number;
+};
+
+export type AchievementGroupId =
+  | 'era'
+  | 'clicks'
+  | 'lifetime'
+  | 'seeds'
+  | 'prestige'
+  | 'events'
+  | 'upgrades'
+  | 'builder'
+  | 'time'
+  | `gen_${GeneratorId}`;
+
+export type AchievementId = string;
 
 export type AchievementDef = {
   id: AchievementId;
   name: string;
   description: string;
+  group: AchievementGroupId;
   check: (state: GameState) => boolean;
+};
+
+export type ContractMetric = 'essence' | 'clicks' | 'events' | 'builders' | 'upgrades';
+
+export type ContractView = {
+  /** índice do contrato (0 = primeiro depois do 1º Renascer) */
+  index: number;
+  metric: ContractMetric;
+  title: string;
+  detail: string;
+  current: number;
+  target: number;
+  progress: number;
+  ready: boolean;
+  rewardSeeds: number;
+  rewardSeconds: number;
 };
 
 export type GameState = {
@@ -125,7 +180,11 @@ export type GameState = {
   clickComboTime: number;
   generators: Record<GeneratorId, number>;
   upgrades: Record<UpgradeId, boolean>;
+  /** níveis comprados de cada trilha de aprimoramento (zera no prestígio, como os geradores) */
+  trails: Record<TrailId, number>;
   achievements: Record<AchievementId, boolean>;
+  /** contratos cósmicos concluídos (progresso vitalício; desbloqueiam após o 1º Renascer) */
+  contractsDone: number;
 };
 
 export type FloatingText = {

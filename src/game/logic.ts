@@ -1,14 +1,49 @@
 import type {
   AchievementDef,
+  AchievementGroupId,
   AchievementId,
+  ContractMetric,
+  ContractView,
   GameState,
   GeneratorDef,
   GeneratorId,
   SpaceEventKind,
+  TrailDef,
+  TrailId,
+  TrailTarget,
   UpgradeDef,
   UpgradeId,
 } from './types.ts';
 
+// ---- Eras do mundo ----
+
+export const STAGE_THRESHOLDS = [
+  0, 30, 200, 1000, 5000, 10_000_000, 100_000_000_000, 1_000_000_000_000_000_000_000_000,
+] as const;
+export const STAGE_NAMES = [
+  'Em formação',
+  'Esfriando',
+  'Brotando',
+  'Florescendo',
+  'Mundo Vivo',
+  'Mundo Radiante',
+  'Mundo Estelar',
+  'Mundo Singular',
+] as const;
+export const MAX_STAGE_LEVEL = STAGE_THRESHOLDS.length - 1;
+
+/** Frase curta mostrada no aviso de evolução de cada era (o que acabou de abrir). */
+export const STAGE_UNLOCK_NOTES: Record<number, string> = {
+  1: 'Novo gerador: Semente Mágica',
+  2: 'Novo gerador: Árvore Anciã',
+  3: 'Novo gerador: Ninho de Pássaros',
+  4: 'Civilização: Cabana, Oficina e Templo',
+  5: 'Mundo Radiante: Observatório, Fonte, Portal, trilhas cósmicas e o Cálice',
+  6: 'Mundo Estelar: Foguete, Estação e Farol + Mordomo Estelar (compra sozinho)',
+  7: 'Mundo Singular: Forja, Manto Solar e Singularidade + Toque automático',
+};
+
+/** Cada gerador desbloqueado numa era lista aqui o nome/plural usado em conquistas e textos. */
 export const GENERATORS: GeneratorDef[] = [
   {
     id: 'rain',
@@ -100,6 +135,62 @@ export const GENERATORS: GeneratorDef[] = [
     costMultiplier: 1.15,
     baseProduction: 3_200_000,
     minStage: 5,
+  },
+  // ---- Era 6: Mundo Estelar (100B de essência na run) — tecnologia espacial ----
+  {
+    id: 'rocket',
+    name: 'Foguete Semente',
+    description: 'Foguetes levam sementes e essência para a órbita do mundo.',
+    baseCost: 8_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 70_000_000,
+    minStage: 6,
+  },
+  {
+    id: 'station',
+    name: 'Estação Orbital',
+    description: 'Uma estufa-domo em órbita cultiva o mundo visto de cima.',
+    baseCost: 150_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 1_250_000_000,
+    minStage: 6,
+  },
+  {
+    id: 'beacon',
+    name: 'Farol Estelar',
+    description: 'Um farol que guia as sementes viajantes entre as estrelas.',
+    baseCost: 2_000_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 16_000_000_000,
+    minStage: 6,
+  },
+  // ---- Era 7: Mundo Singular (5T de essência na run) — tecnologia + magia cósmica ----
+  {
+    id: 'forge',
+    name: 'Forja Estelar',
+    description: 'Forja estrelas inteiras e colhe a essência de cada uma.',
+    baseCost: 100_000_000_000_000_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 250_000_000_000_000_000,
+    minStage: 7,
+  },
+  {
+    id: 'dyson',
+    name: 'Manto Solar',
+    description: 'Um enxame de painéis dourados envolve o céu e colhe a luz da estrela.',
+    baseCost: 2_000_000_000_000_000_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 5_000_000_000_000_000_000,
+    minStage: 7,
+  },
+  {
+    id: 'singularity',
+    name: 'Singularidade',
+    description: 'Um buraco negro domesticado: dobra o cosmos e devolve essência.',
+    baseCost: 40_000_000_000_000_000_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 100_000_000_000_000_000_000,
+    minStage: 7,
   },
 ];
 
@@ -207,6 +298,16 @@ export const UPGRADES: UpgradeDef[] = [
     generatorId: 'temple',
     multiplier: 2,
   },
+  // ---- Upgrades do Mundo Radiante ----
+  {
+    id: 'sky_eyes',
+    name: 'Olhos no Céu',
+    description: 'Eventos cósmicos duram 50% mais (a chuva de estrelas rende 50% mais).',
+    cost: 7_000_000,
+    target: 'eventDuration',
+    multiplier: 1.5,
+    minStage: 5,
+  },
   {
     id: 'heart',
     name: 'Coração do Mundo',
@@ -215,7 +316,15 @@ export const UPGRADES: UpgradeDef[] = [
     target: 'global',
     multiplier: 1.5,
   },
-  // ---- Upgrades do Mundo Radiante ----
+  {
+    id: 'pulse_max',
+    name: 'Pulso Maior',
+    description: 'O Pulso acumula até 10 pilhas (x3 no valor do clique, antes x2).',
+    cost: 25_000_000,
+    target: 'comboCap',
+    multiplier: 2,
+    minStage: 5,
+  },
   {
     id: 'lens',
     name: 'Lentes de Cristal',
@@ -235,12 +344,39 @@ export const UPGRADES: UpgradeDef[] = [
     multiplier: 2,
   },
   {
+    id: 'comet',
+    name: 'Toque de Cometa',
+    description: 'Seu clique gera o dobro de essência.',
+    cost: 600_000_000,
+    target: 'click',
+    multiplier: 2,
+    minStage: 5,
+  },
+  {
+    id: 'pulse_flow',
+    name: 'Pulso Contínuo',
+    description: 'O Pulso demora o dobro para esfriar: 2,2s → 4,4s entre cliques.',
+    cost: 1_000_000_000,
+    target: 'combo',
+    multiplier: 2,
+    minStage: 5,
+  },
+  {
     id: 'cosmos',
     name: 'Coração do Cosmos',
     description: 'Toda produção automática aumenta em 50%.',
     cost: 1_500_000_000,
     target: 'global',
     multiplier: 1.5,
+  },
+  {
+    id: 'sky_echo',
+    name: 'Ecos do Cosmos',
+    description: 'Buffs de eventos cósmicos ficam 25% mais fortes.',
+    cost: 4_000_000_000,
+    target: 'eventPower',
+    multiplier: 1.25,
+    minStage: 5,
   },
   {
     id: 'alignment',
@@ -251,7 +387,218 @@ export const UPGRADES: UpgradeDef[] = [
     generatorId: 'portal',
     multiplier: 2,
   },
+  // ---- Upgrades do Mundo Estelar ----
+  {
+    id: 'constellation',
+    name: 'Constelação Viva',
+    description: 'Toda produção automática aumenta em 50%.',
+    cost: 40_000_000_000,
+    target: 'global',
+    multiplier: 1.5,
+    minStage: 6,
+  },
+  {
+    id: 'fuel',
+    name: 'Motor de Estrelas',
+    description: 'Foguetes Sementes produzem o dobro.',
+    cost: 120_000_000_000,
+    target: 'generator',
+    generatorId: 'rocket',
+    multiplier: 2,
+  },
+  {
+    id: 'greenhouse',
+    name: 'Estufa Pressurizada',
+    description: 'Estações Orbitais produzem o dobro.',
+    cost: 2_500_000_000_000,
+    target: 'generator',
+    generatorId: 'station',
+    multiplier: 2,
+  },
+  {
+    id: 'prism',
+    name: 'Prisma do Farol',
+    description: 'Faróis Estelares produzem o dobro.',
+    cost: 35_000_000_000_000,
+    target: 'generator',
+    generatorId: 'beacon',
+    multiplier: 2,
+  },
+  // ---- Upgrades do Mundo Singular ----
+  {
+    id: 'bellows',
+    name: 'Foles Cósmicos',
+    description: 'Forjas Estelares produzem o dobro.',
+    cost: 1_500_000_000_000_000_000_000_000,
+    target: 'generator',
+    generatorId: 'forge',
+    multiplier: 2,
+  },
+  {
+    id: 'swarm',
+    name: 'Enxame Solar',
+    description: 'Mantos Solares produzem o dobro.',
+    cost: 30_000_000_000_000_000_000_000_000,
+    target: 'generator',
+    generatorId: 'dyson',
+    multiplier: 2,
+  },
+  {
+    id: 'awakening',
+    name: 'Despertar do Cosmos',
+    description: 'Toda produção automática dobra.',
+    cost: 150_000_000_000_000_000_000_000_000,
+    target: 'global',
+    multiplier: 2,
+    minStage: 7,
+  },
+  {
+    id: 'horizon',
+    name: 'Horizonte de Eventos',
+    description: 'Singularidades produzem o dobro.',
+    cost: 600_000_000_000_000_000_000_000_000,
+    target: 'generator',
+    generatorId: 'singularity',
+    multiplier: 2,
+  },
 ];
+
+// ---- Trilhas de aprimoramento (upgrades repetíveis com vários níveis) ----
+// Cada nível é um upgrade do catálogo. O primeiro nível usa `baseCost`; o custo do
+// nível seguinte é sempre o anterior × `costMultiplier`. Zera no Renascer, como os geradores.
+
+const GENERATOR_TRAILS: { def: GeneratorDef; name: string; baseCost: number; costMultiplier: number }[] = [
+  { def: GENERATORS[0], name: 'Chuva Densa', baseCost: 2_400, costMultiplier: 25 },
+  { def: GENERATORS[1], name: 'Sementes Férteis', baseCost: 12_000, costMultiplier: 25 },
+  { def: GENERATORS[2], name: 'Raízes Eternas', baseCost: 60_000, costMultiplier: 25 },
+  { def: GENERATORS[3], name: 'Voo Alto', baseCost: 280_000, costMultiplier: 25 },
+  { def: GENERATORS[4], name: 'Vilas Prósperas', baseCost: 1_400_000, costMultiplier: 25 },
+  { def: GENERATORS[5], name: 'Oficinas Mecânicas', baseCost: 7_200_000, costMultiplier: 25 },
+  { def: GENERATORS[6], name: 'Templos Sagrados', baseCost: 40_000_000, costMultiplier: 25 },
+  { def: GENERATORS[7], name: 'Céus Profundos', baseCost: 360_000_000, costMultiplier: 25 },
+  { def: GENERATORS[8], name: 'Águas Milagrosas', baseCost: 6_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[9], name: 'Passagens Estáveis', baseCost: 60_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[10], name: 'Frotas Semente', baseCost: 400_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[11], name: 'Estufas Orbitais', baseCost: 7_500_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[12], name: 'Luz Constante', baseCost: 100_000_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[13], name: 'Forjas Atômicas', baseCost: 5_000_000_000_000_000_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[14], name: 'Mantos Dourados', baseCost: 100_000_000_000_000_000_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[15], name: 'Horizontes Infinitos', baseCost: 2_000_000_000_000_000_000_000_000_000, costMultiplier: 25 },
+];
+
+export const TRAIL_GENERATOR_MAX_LEVEL = 14;
+
+const extraTrails: TrailDef[] = [
+  {
+    id: 'global',
+    name: 'Sinfonia Cósmica',
+    description: 'Toda produção automática ×1,5 por nível.',
+    target: 'global',
+    baseCost: 500_000,
+    costMultiplier: 30,
+    multiplier: 1.5,
+    maxLevel: 21,
+    minStage: 0,
+  },
+  {
+    id: 'click',
+    name: 'Toque Radiante',
+    description: 'Valor do clique ×1,25 por nível.',
+    target: 'click',
+    baseCost: 2_000,
+    costMultiplier: 60,
+    multiplier: 1.25,
+    maxLevel: 7,
+    minStage: 0,
+  },
+  {
+    id: 'comboWindow',
+    name: 'Respiração do Pulso',
+    description: 'Janela do Pulso ×1,5 por nível.',
+    target: 'comboWindow',
+    baseCost: 25_000,
+    costMultiplier: 40,
+    multiplier: 1.5,
+    maxLevel: 3,
+    minStage: 0,
+  },
+  {
+    id: 'comboMax',
+    name: 'Pulso Expansivo',
+    description: '+1 pilha máxima de Pulso por nível.',
+    target: 'comboMax',
+    baseCost: 100_000,
+    costMultiplier: 50,
+    multiplier: 1,
+    maxLevel: 5,
+    minStage: 0,
+  },
+  {
+    id: 'eventPower',
+    name: 'Ecos do Cosmos',
+    description: 'Buffs de eventos cósmicos +15% por nível.',
+    target: 'eventPower',
+    baseCost: 30_000_000,
+    costMultiplier: 20,
+    multiplier: 1.15,
+    maxLevel: 5,
+    minStage: 5,
+  },
+  {
+    id: 'eventDuration',
+    name: 'Olho que Tudo Vê',
+    description: 'Eventos cósmicos duram +20% por nível.',
+    target: 'eventDuration',
+    baseCost: 12_000_000,
+    costMultiplier: 20,
+    multiplier: 1.2,
+    maxLevel: 4,
+    minStage: 5,
+  },
+  {
+    id: 'offlineCap',
+    name: 'Cálice Eterno',
+    description: 'Limite offline ×2 por nível (8h → 16h → 32h; com o Cálice da Lua, até 96h).',
+    target: 'offlineCap',
+    baseCost: 8_000_000,
+    costMultiplier: 1000,
+    multiplier: 2,
+    maxLevel: 2,
+    minStage: 5,
+  },
+];
+
+export const TRAILS: TrailDef[] = [
+  ...GENERATOR_TRAILS.map((t) => ({
+    id: `gen_${t.def.id}` as TrailId,
+    name: t.name,
+    description: `Produção de ${t.def.name} ×2 por nível.`,
+    target: 'generator' as TrailTarget,
+    generatorId: t.def.id,
+    baseCost: t.baseCost,
+    costMultiplier: t.costMultiplier,
+    multiplier: 2,
+    maxLevel: TRAIL_GENERATOR_MAX_LEVEL,
+    minStage: t.def.minStage,
+  })),
+  ...extraTrails,
+];
+
+export const TRAIL_IDS = TRAILS.map((t) => t.id);
+
+/** Total de níveis de trilha do catálogo (cada nível conta como um upgrade). */
+export const TRAIL_LEVELS_TOTAL = TRAILS.reduce((sum, t) => sum + t.maxLevel, 0);
+/** Tamanho do catálogo de upgrades: únicos + níveis de trilha (300+). */
+export const UPGRADE_CATALOG_SIZE = UPGRADES.length + TRAIL_LEVELS_TOTAL;
+
+// ---- Eco da Época: geradores de eras anteriores ficam +25% mais fortes por era passada ----
+export const ERA_ECHO_BONUS = 0.25;
+
+/** Multiplicador de eco de um gerador da era `minStage` quando o mundo está na era `eraLevel`. */
+export function getEraEchoMultiplier(minStage: number, eraLevel: number): number {
+  const passed = Math.max(0, Math.floor(eraLevel) - Math.max(0, Math.floor(minStage)));
+  return 1 + ERA_ECHO_BONUS * passed;
+}
 
 // ---- Conquistas (cada uma dá +1% de produção permanente) ----
 
@@ -259,6 +606,8 @@ export const ACHIEVEMENT_BONUS = 0.01;
 export const PRESTIGE_SEED_BONUS = 0.02;
 /** base da curva de prestígio: ganho = floor(sqrt(total / (PRESTIGE_BASE × custo do ciclo))) */
 export const PRESTIGE_BASE = 500;
+/** sementes por década de essência acima do custo do ciclo (ganho logarítmico) */
+export const PRESTIGE_SEED_RATE = 10;
 /** só dá para renascer a partir de Mundo Vivo (5.000) */
 export const PRESTIGE_MIN_TOTAL = 5000;
 /** cada Renascer multiplica por 2 o custo das sementes do ciclo seguinte */
@@ -307,7 +656,7 @@ export function pickSpaceEventKind(random: number): SpaceEventKind {
 const totalGeneratorsOwned = (state: GameState): number =>
   GENERATORS.reduce((sum, def) => sum + (state.generators[def.id] ?? 0), 0);
 
-export const ACHIEVEMENTS: AchievementDef[] = [
+const CORE_ACHIEVEMENTS: Omit<AchievementDef, 'group'>[] = [
   {
     id: 'first_touch',
     name: 'Primeiro toque',
@@ -504,7 +853,376 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   },
 ];
 
+// ---- Conquistas: 32 históricas + novas manuais + centenas geradas por marcos (300+) ----
+
+const CORE_GROUPS: Record<string, AchievementGroupId> = {
+  first_touch: 'clicks',
+  clicker_50: 'clicks',
+  first_rain: 'gen_rain',
+  garden: 'builder',
+  tree_friend: 'gen_tree',
+  first_upgrade: 'upgrades',
+  all_upgrades: 'upgrades',
+  milestone: 'builder',
+  essence_1k: 'lifetime',
+  essence_10k: 'lifetime',
+  essence_100k: 'lifetime',
+  stage_bloom: 'era',
+  living_world: 'era',
+  first_hut: 'gen_village',
+  village: 'gen_village',
+  first_workshop: 'gen_workshop',
+  first_temple: 'gen_temple',
+  birdsong: 'gen_bird',
+  prestige_first: 'prestige',
+  prestige_3: 'prestige',
+  essence_1m: 'lifetime',
+  essence_100m: 'lifetime',
+  essence_10b: 'lifetime',
+  light_50: 'seeds',
+  light_250: 'seeds',
+  prestige_5: 'prestige',
+  prestige_10: 'prestige',
+  radiant_world: 'era',
+  first_observatory: 'gen_observatory',
+  first_fountain: 'gen_fountain',
+  first_portal: 'gen_portal',
+  stargazer: 'gen_observatory',
+};
+
+export const ACHIEVEMENT_GROUP_ORDER: AchievementGroupId[] = [
+  'era',
+  ...GENERATORS.map((g) => `gen_${g.id}` as AchievementGroupId),
+  'clicks',
+  'lifetime',
+  'seeds',
+  'prestige',
+  'events',
+  'upgrades',
+  'builder',
+  'time',
+];
+
+export const ACHIEVEMENT_GROUP_TITLES: Record<AchievementGroupId, string> = {
+  era: 'Eras do Mundo',
+  gen_rain: 'Gotas de Chuva',
+  gen_seed: 'Sementes Mágicas',
+  gen_tree: 'Árvores Anciãs',
+  gen_bird: 'Ninhos de Pássaros',
+  gen_village: 'Cabanas & Vila',
+  gen_workshop: 'Oficinas',
+  gen_temple: 'Templos',
+  gen_observatory: 'Observatórios',
+  gen_fountain: 'Fontes dos Desejos',
+  gen_portal: 'Portais Estelares',
+  gen_rocket: 'Foguetes Sementes',
+  gen_station: 'Estações Orbitais',
+  gen_beacon: 'Faróis Estelares',
+  gen_forge: 'Forjas Estelares',
+  gen_dyson: 'Mantos Solares',
+  gen_singularity: 'Singularidades',
+  clicks: 'Toques & Pulso',
+  lifetime: 'Colheita de Essência',
+  seeds: 'Sementes de Luz',
+  prestige: 'Ciclos de Renascer',
+  events: 'Céu em Movimento',
+  upgrades: 'Milagres & Trilhas',
+  builder: 'Construção',
+  time: 'Jornada',
+};
+
+const ROMAN = [
+  'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
+  'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX',
+  'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV',
+];
+
+const GENERATOR_PLURALS: Record<GeneratorId, string> = {
+  rain: 'Gotas de Chuva',
+  seed: 'Sementes Mágicas',
+  tree: 'Árvores Anciãs',
+  bird: 'Ninhos de Pássaros',
+  village: 'Cabanas',
+  workshop: 'Oficinas',
+  temple: 'Templos',
+  observatory: 'Observatórios',
+  fountain: 'Fontes dos Desejos',
+  portal: 'Portais Estelares',
+  rocket: 'Foguetes Sementes',
+  station: 'Estações Orbitais',
+  beacon: 'Faróis Estelares',
+  forge: 'Forjas Estelares',
+  dyson: 'Mantos Solares',
+  singularity: 'Singularidades',
+};
+
+/** Escada de unidades por gerador (10 níveis); níveis já cobertos por conquistas antigas são pulados. */
+const OWN_TIERS = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500];
+const HANDCRAFTED_GEN_TIERS: Partial<Record<GeneratorId, number[]>> = {
+  rain: [1],
+  tree: [10],
+  bird: [10],
+  village: [1],
+  workshop: [1],
+  temple: [1],
+  observatory: [1, 10],
+  fountain: [1],
+  portal: [1],
+  rocket: [1],
+  station: [1],
+  beacon: [1],
+  forge: [1],
+  dyson: [1],
+  singularity: [1],
+};
+
+const SCALE_WORDS: [number, string, string][] = [
+  [6, 'milhão', 'milhões'],
+  [9, 'bilhão', 'bilhões'],
+  [12, 'trilhão', 'trilhões'],
+  [15, 'quatrilhão', 'quatrilhões'],
+  [18, 'quintilhão', 'quintilhões'],
+  [21, 'sextilhão', 'sextilhões'],
+  [24, 'septilhão', 'septilhões'],
+  [27, 'octilhão', 'octilhões'],
+  [30, 'nonilhão', 'nonilhões'],
+  [33, 'decilhão', 'decilhões'],
+];
+
+function essenceAchievementName(exponent: number): string {
+  const group = Math.floor(exponent / 3) * 3;
+  const mult = Math.round(10 ** (exponent - group));
+  const word = SCALE_WORDS.find(([e]) => e === group);
+  if (!word) return `${exponent} de essência`;
+  if (mult === 1) return `Um ${word[1]} de essência`;
+  if (mult === 10) return `Dez ${word[2]} de essência`;
+  return `Cem ${word[2]} de essência`;
+}
+
+function generatedAchievements(): AchievementDef[] {
+  const list: AchievementDef[] = [];
+
+  // 1) Por gerador: 5, 10, 25, 50, 100, 250, 500, 1000 e 2500 unidades (+ níveis manuais antigos)
+  for (const def of GENERATORS) {
+    const plural = GENERATOR_PLURALS[def.id];
+    const skip = HANDCRAFTED_GEN_TIERS[def.id] ?? [];
+    let romanIndex = 0;
+    for (const threshold of OWN_TIERS) {
+      if (skip.includes(threshold)) continue;
+      const name = `${plural} ${ROMAN[romanIndex++]}`;
+      const target = Math.floor(threshold);
+      list.push({
+        id: `own_${def.id}_${target}`,
+        name,
+        description: `Tenha ${target.toLocaleString('pt-BR')} ${plural} no mundo.`,
+        group: `gen_${def.id}`,
+        check: (s) => (s.generators[def.id] ?? 0) >= target,
+      });
+    }
+  }
+
+  // 2) Essência vitalícia (10M, 1B, 100B, 1T ... 1 decilhão)
+  const lifetimeExponents = [7, 9, ...Array.from({ length: 23 }, (_, i) => 11 + i)];
+  for (const exponent of lifetimeExponents) {
+    const target = 10 ** exponent;
+    list.push({
+      id: `lifetime_1e${exponent}`,
+      name: essenceAchievementName(exponent),
+      description: `Gere ${formatNumber(target)} de essência no total.`,
+      group: 'lifetime',
+      check: (s) => s.lifetimeEssence >= target,
+    });
+  }
+
+  // 3) Sementes de Luz (10 ... 2,5M)
+  const seedTiers = [10, 25, 100, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000];
+  seedTiers.forEach((target, i) => {
+    list.push({
+      id: `seeds_${target}`,
+      name: `Colheita de Luz ${ROMAN[i]}`,
+      description: `Tenha ${target.toLocaleString('pt-BR')} Sementes de Luz.`,
+      group: 'seeds',
+      check: (s) => s.lightSeeds >= target,
+    });
+  });
+
+  // 4) Ciclos de Renascer (2, 4, 6, 8, 12 ... 500)
+  const prestigeTiers = [2, 4, 6, 8, 12, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500];
+  prestigeTiers.forEach((target, i) => {
+    list.push({
+      id: `prestige_${target}`,
+      name: `Renascimento ${ROMAN[i]}`,
+      description: `Renasça o mundo ${target} vezes.`,
+      group: 'prestige',
+      check: (s) => s.prestigeCount >= target,
+    });
+  });
+
+  // 5) Cliques (10 ... 1M)
+  const clickTiers = [10, 25, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000];
+  clickTiers.forEach((target, i) => {
+    list.push({
+      id: `clicks_${target}`,
+      name: `Toques em série ${ROMAN[i]}`,
+      description: `Dê ${target.toLocaleString('pt-BR')} cliques no mundo.`,
+      group: 'clicks',
+      check: (s) => s.totalClicks >= target,
+    });
+  });
+
+  // 6) Eventos cósmicos presenciados
+  const eventTiers = [1, 3, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000];
+  eventTiers.forEach((target, i) => {
+    list.push({
+      id: `events_${target}`,
+      name: `Observador do céu ${ROMAN[i]}`,
+      description: `Presencie ${target.toLocaleString('pt-BR')} eventos cósmicos.`,
+      group: 'events',
+      check: (s) => s.eventsSeen >= target,
+    });
+  });
+
+  // 7) Upgrades comprados no total (únicos + níveis de trilha)
+  const upgradeTiers = [5, 10, 20, 35, 50, 75, 100, 125, 150, 175, 200, 225, 250, 275, 300];
+  upgradeTiers.forEach((target, i) => {
+    list.push({
+      id: `upgrades_${target}`,
+      name: `Coletânea de milagres ${ROMAN[i]}`,
+      description: `Tenha ${target} upgrades no total (únicos + níveis de trilha).`,
+      group: 'upgrades',
+      check: (s) => countOwnedUpgrades(s) >= target,
+    });
+  });
+
+  // 8) Total de geradores construídos
+  const builderTiers = [25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000, 100_000, 250_000];
+  builderTiers.forEach((target, i) => {
+    list.push({
+      id: `builders_${target}`,
+      name: `Construtora ${ROMAN[i]}`,
+      description: `Tenha ${target.toLocaleString('pt-BR')} geradores no total.`,
+      group: 'builder',
+      check: (s) => totalGeneratorsOwned(s) >= target,
+    });
+  });
+
+  // 9) Tempo de jogo (1h ... 1 mês)
+  const timeTiers: [number, string][] = [
+    [3600, 'Uma hora de mundo'],
+    [6 * 3600, 'Seis horas de mundo'],
+    [24 * 3600, 'Um dia de mundo'],
+    [3 * 24 * 3600, 'Três dias de mundo'],
+    [7 * 24 * 3600, 'Uma semana de mundo'],
+    [14 * 24 * 3600, 'Duas semanas de mundo'],
+    [30 * 24 * 3600, 'Um mês de mundo'],
+  ];
+  timeTiers.forEach(([target, name]) => {
+    list.push({
+      id: `time_${target}`,
+      name,
+      description: `Jogue por ${formatDuration(target)} no total.`,
+      group: 'time',
+      check: (s) => s.playTimeSeconds >= target,
+    });
+  });
+
+  return list;
+}
+
+/** Conquistas manuais novas (eras 6/7, trilhas e visão geral) — entram junto das 32 históricas. */
+const NEW_CORE_ACHIEVEMENTS: Omit<AchievementDef, 'group'>[] = [
+  {
+    id: 'first_trail',
+    name: 'Primeiro passo da trilha',
+    description: 'Compre o primeiro nível de uma trilha.',
+    check: (s) => countTrailLevels(s.trails) >= 1,
+  },
+  {
+    id: 'first_rocket',
+    name: 'Rumo às estrelas',
+    description: 'Construa um Foguete Semente.',
+    check: (s) => (s.generators.rocket ?? 0) >= 1,
+  },
+  {
+    id: 'first_station',
+    name: 'Jardim em órbita',
+    description: 'Ponha uma Estação Orbital no céu.',
+    check: (s) => (s.generators.station ?? 0) >= 1,
+  },
+  {
+    id: 'first_beacon',
+    name: 'Luz que guia',
+    description: 'Acenda um Farol Estelar.',
+    check: (s) => (s.generators.beacon ?? 0) >= 1,
+  },
+  {
+    id: 'era_stellar',
+    name: 'Mundo Estelar',
+    description: 'Alcance o estágio Mundo Estelar.',
+    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[6],
+  },
+  {
+    id: 'first_forge',
+    name: 'Forja acesa',
+    description: 'Acenda uma Forja Estelar.',
+    check: (s) => (s.generators.forge ?? 0) >= 1,
+  },
+  {
+    id: 'first_dyson',
+    name: 'Manto de luz',
+    description: 'Monte um Manto Solar.',
+    check: (s) => (s.generators.dyson ?? 0) >= 1,
+  },
+  {
+    id: 'first_singularity',
+    name: 'Além do horizonte',
+    description: 'Domestique uma Singularidade.',
+    check: (s) => (s.generators.singularity ?? 0) >= 1,
+  },
+  {
+    id: 'era_singular',
+    name: 'Mundo Singular',
+    description: 'Alcance o estágio Mundo Singular.',
+    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[7],
+  },
+  {
+    id: 'all_buildings',
+    name: 'Mundo completo',
+    description: 'Tenha pelo menos 1 de cada um dos 16 geradores.',
+    check: (s) => GENERATORS.every((g) => (s.generators[g.id] ?? 0) >= 1),
+  },
+  {
+    id: 'all_trails',
+    name: 'Sinfonia perfeita',
+    description: 'Leve todas as trilhas de aprimoramento ao nível máximo.',
+    check: (s) => TRAILS.every((t) => (s.trails[t.id] ?? 0) >= t.maxLevel),
+  },
+];
+
+const NEW_CORE_GROUPS: Record<string, AchievementGroupId> = {
+  first_trail: 'upgrades',
+  first_rocket: 'gen_rocket',
+  first_station: 'gen_station',
+  first_beacon: 'gen_beacon',
+  era_stellar: 'era',
+  first_forge: 'gen_forge',
+  first_dyson: 'gen_dyson',
+  first_singularity: 'gen_singularity',
+  era_singular: 'era',
+  all_buildings: 'builder',
+  all_trails: 'upgrades',
+};
+
+const CORE_TYPED: AchievementDef[] = [
+  ...CORE_ACHIEVEMENTS.map((a) => ({ ...a, group: CORE_GROUPS[a.id] ?? ('era' as AchievementGroupId) })),
+  ...NEW_CORE_ACHIEVEMENTS.map((a) => ({ ...a, group: NEW_CORE_GROUPS[a.id] ?? ('era' as AchievementGroupId) })),
+];
+
+export const ACHIEVEMENTS: AchievementDef[] = [...CORE_TYPED, ...generatedAchievements()];
+
 export const ACHIEVEMENT_IDS = ACHIEVEMENTS.map((a) => a.id);
+
+export const ACHIEVEMENT_CATALOG_SIZE = ACHIEVEMENT_IDS.length;
 
 function emptyAchievements(): Record<AchievementId, boolean> {
   return ACHIEVEMENTS.reduce(
@@ -513,6 +1231,16 @@ function emptyAchievements(): Record<AchievementId, boolean> {
       return acc;
     },
     {} as Record<AchievementId, boolean>,
+  );
+}
+
+function emptyTrails(): Record<TrailId, number> {
+  return TRAILS.reduce(
+    (acc, def) => {
+      acc[def.id] = 0;
+      return acc;
+    },
+    {} as Record<TrailId, number>,
   );
 }
 
@@ -545,6 +1273,12 @@ export const INITIAL_STATE: GameState = {
     observatory: 0,
     fountain: 0,
     portal: 0,
+    rocket: 0,
+    station: 0,
+    beacon: 0,
+    forge: 0,
+    dyson: 0,
+    singularity: 0,
   },
   upgrades: {
     touch: false,
@@ -559,53 +1293,196 @@ export const INITIAL_STATE: GameState = {
     cup: false,
     tools: false,
     faith: false,
+    sky_eyes: false,
     heart: false,
+    pulse_max: false,
     lens: false,
     waters: false,
+    comet: false,
+    pulse_flow: false,
     cosmos: false,
+    fuel: false,
+    sky_echo: false,
     alignment: false,
+    constellation: false,
+    greenhouse: false,
+    prism: false,
+    bellows: false,
+    swarm: false,
+    awakening: false,
+    horizon: false,
   },
+  trails: emptyTrails(),
   achievements: emptyAchievements(),
+  contractsDone: 0,
 };
+
+// ---- Trilhas de aprimoramento: custo, nível e compra ----
+
+/** Custo para comprar o próximo nível (o `level` é o nível atual, 0-based). */
+export function getTrailCost(def: TrailDef, level: number): number {
+  return Math.ceil(def.baseCost * Math.pow(def.costMultiplier, Math.max(0, Math.floor(level))));
+}
+
+/** Nível atual de uma trilha (tolerante a saves antigos/sem o campo). */
+export function getTrailLevel(
+  trails: Partial<Record<TrailId, number>> | undefined | null,
+  id: TrailId,
+): number {
+  const raw = trails && typeof trails === 'object' ? trails[id] : 0;
+  const n = typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : 0;
+  return Math.max(0, n);
+}
+
+export function getTrailDef(id: TrailId): TrailDef | undefined {
+  return TRAILS.find((t) => t.id === id);
+}
+
+/** Multiplicador de efeito da trilha no nível atual (para trilhas multiplicativas). */
+export function getTrailMultiplier(def: TrailDef, level: number): number {
+  return Math.pow(def.multiplier, getTrailLevel({ [def.id]: level } as Partial<Record<TrailId, number>>, def.id));
+}
+
+export function countTrailLevels(trails: Partial<Record<TrailId, number>> | undefined | null): number {
+  let total = 0;
+  for (const def of TRAILS) total += Math.min(def.maxLevel, getTrailLevel(trails, def.id));
+  return total;
+}
+
+/** Upgrades comprados no total: únicos + níveis de trilha (base das conquistas e contratos). */
+export function countOwnedUpgrades(state: Pick<GameState, 'upgrades' | 'trails'>): number {
+  let total = 0;
+  for (const def of UPGRADES) if (state.upgrades[def.id]) total++;
+  return total + countTrailLevels(state.trails);
+}
+
+export function isTrailUnlocked(state: Pick<GameState, 'totalEssence'>, def: TrailDef): boolean {
+  return getWorldStage(state.totalEssence).level >= def.minStage;
+}
+
+export function canBuyTrail(state: GameState, def: TrailDef): boolean {
+  const level = getTrailLevel(state.trails, def.id);
+  return (
+    level < def.maxLevel &&
+    isTrailUnlocked(state, def) &&
+    state.essence >= getTrailCost(def, level)
+  );
+}
+
+export function buyTrail(state: GameState, id: TrailId): GameState {
+  const def = getTrailDef(id);
+  if (!def) return state;
+  const level = getTrailLevel(state.trails, def.id);
+  if (level >= def.maxLevel || !isTrailUnlocked(state, def)) return state;
+  const cost = getTrailCost(def, level);
+  if (state.essence < cost) return state;
+  const next: GameState = {
+    ...state,
+    essence: state.essence - cost,
+    trails: { ...state.trails, [def.id]: level + 1 },
+  };
+  return applyAchievements(recalcDerived(next));
+}
 
 export function getGeneratorCost(def: GeneratorDef, owned: number): number {
   return Math.ceil(def.baseCost * Math.pow(def.costMultiplier, owned));
 }
 
-/** Valor base de um clique: 1 + 8% da produção/s, vezes os upgrades de clique (ex.: Toque de Vida x2). */
-export function getClickValue(state: Pick<GameState, 'upgrades' | 'essencePerSecond'>): number {
+/** Valor base de um clique: 1 + 8% da produção/s × upgrades de clique × trilha de clique (Toque Radiante). */
+export function getClickValue(
+  state: Pick<GameState, 'upgrades' | 'essencePerSecond'> & { trails?: Partial<Record<TrailId, number>> },
+): number {
   let value = 1 + CLICK_EPS_SHARE * Math.max(0, state.essencePerSecond);
   for (const def of UPGRADES) {
     if (def.target === 'click' && state.upgrades[def.id]) value *= def.multiplier;
   }
+  const trail = getTrailDef('click');
+  if (trail) value *= Math.pow(trail.multiplier, getTrailLevel(state.trails, 'click'));
   return value;
 }
 
-/** Janela (em segundos) para o próximo clique continuar o Pulso; "Pulso Firme" amplia. */
-export function getClickComboWindow(upgrades: GameState['upgrades']): number {
+/** Janela (em segundos) para o próximo clique continuar o Pulso; "Pulso Firme"/"Pulso Contínuo" e a trilha ampliam. */
+export function getClickComboWindow(
+  upgrades: GameState['upgrades'],
+  trails?: Partial<Record<TrailId, number>>,
+): number {
   let window = CLICK_COMBO_WINDOW;
   for (const def of UPGRADES) {
     if (def.target === 'combo' && upgrades[def.id]) window *= def.multiplier;
   }
+  const trail = getTrailDef('comboWindow');
+  if (trail) window *= Math.pow(trail.multiplier, getTrailLevel(trails, 'comboWindow'));
   return window;
 }
 
-/** Limite de ganho offline em segundos: 8h base, x3 com o Cálice da Lua (24h). */
+/**
+ * Pilhas máximas do Pulso: 5 base; "Pulso Maior" dobra o teto (10 pilhas, x3) e a trilha
+ * "Pulso Expansivo" soma +1 pilha por nível.
+ */
+export function getClickComboMax(
+  upgrades: GameState['upgrades'],
+  trails?: Partial<Record<TrailId, number>>,
+): number {
+  let base = CLICK_COMBO_MAX;
+  for (const def of UPGRADES) {
+    if (def.target === 'comboCap' && upgrades[def.id]) base *= def.multiplier;
+  }
+  return Math.max(1, Math.round(base)) + getTrailLevel(trails, 'comboMax');
+}
+
+/** Limite de ganho offline em segundos: 8h base, x3 com o Cálice da Lua, x2 por nível do Cálice Eterno. */
 export const OFFLINE_CAP_BASE_SECONDS = 8 * 60 * 60;
 
-export function getOfflineCapSeconds(upgrades: GameState['upgrades']): number {
+export function getOfflineCapSeconds(
+  upgrades: GameState['upgrades'],
+  trails?: Partial<Record<TrailId, number>>,
+): number {
   let cap = OFFLINE_CAP_BASE_SECONDS;
   for (const def of UPGRADES) {
     if (def.target === 'offlineCap' && upgrades[def.id]) cap *= def.multiplier;
   }
+  const trail = getTrailDef('offlineCap');
+  if (trail) cap *= Math.pow(trail.multiplier, getTrailLevel(trails, 'offlineCap'));
   return cap;
 }
 
-/** Multiplicador do Pulso: cada clique rápido na sequência soma +20%, até x2. */
-export function getClickComboMultiplier(
-  state: Pick<GameState, 'clickCombo' | 'clickComboTime'>,
+/** Duração dos eventos cósmicos: "Olhos no Céu" x1,5 e trilha "Olho que Tudo Vê" x1,2 por nível. */
+export function getEventDurationMultiplier(
+  upgrades: GameState['upgrades'],
+  trails?: Partial<Record<TrailId, number>>,
 ): number {
-  const stacks = state.clickComboTime > 0 ? Math.max(0, Math.min(CLICK_COMBO_MAX, state.clickCombo)) : 0;
+  let mult = 1;
+  for (const def of UPGRADES) {
+    if (def.target === 'eventDuration' && upgrades[def.id]) mult *= def.multiplier;
+  }
+  const trail = getTrailDef('eventDuration');
+  if (trail) mult *= Math.pow(trail.multiplier, getTrailLevel(trails, 'eventDuration'));
+  return mult;
+}
+
+/** Força dos buffs de eventos: "Ecos do Cosmos" x1,25 e trilha "Ecos do Cosmos" x1,15 por nível. */
+export function getEventPowerMultiplier(
+  upgrades: GameState['upgrades'],
+  trails?: Partial<Record<TrailId, number>>,
+): number {
+  let mult = 1;
+  for (const def of UPGRADES) {
+    if (def.target === 'eventPower' && upgrades[def.id]) mult *= def.multiplier;
+  }
+  const trail = getTrailDef('eventPower');
+  if (trail) mult *= Math.pow(trail.multiplier, getTrailLevel(trails, 'eventPower'));
+  return mult;
+}
+
+/** Multiplicador do Pulso: cada clique rápido na sequência soma +20%, até o máximo de pilhas. */
+export function getClickComboMultiplier(
+  state: Pick<GameState, 'clickCombo' | 'clickComboTime'> & {
+    upgrades?: GameState['upgrades'];
+    trails?: Partial<Record<TrailId, number>>;
+  },
+): number {
+  const max = state.upgrades ? getClickComboMax(state.upgrades, state.trails) : CLICK_COMBO_MAX;
+  const stacks = state.clickComboTime > 0 ? Math.max(0, Math.min(max, state.clickCombo)) : 0;
   return 1 + CLICK_COMBO_STEP * stacks;
 }
 
@@ -622,15 +1499,19 @@ export function countUnlockedAchievements(achievements: Record<AchievementId, bo
   return count;
 }
 
-/** Multiplicador global: bônus das conquistas (+1% cada) x sementes de luz (+5% cada) */
+/** Multiplicador global: bônus das conquistas (+1% cada) × sementes de luz (+2% cada). */
 export function getGlobalMultiplier(state: Pick<GameState, 'achievements' | 'lightSeeds'>): number {
   const ach = 1 + ACHIEVEMENT_BONUS * countUnlockedAchievements(state.achievements);
   const seeds = 1 + PRESTIGE_SEED_BONUS * state.lightSeeds;
   return ach * seeds;
 }
 
+/**
+ * Multiplicador de um gerador: upgrades globais e dele, marcos (25/50/...), Eco da Época
+ * (+25% por era passada desde a era do gerador), trilha do próprio gerador e trilha global.
+ */
 export function getGeneratorMultiplier(
-  state: Pick<GameState, 'upgrades'>,
+  state: Pick<GameState, 'upgrades' | 'totalEssence'> & { trails?: Partial<Record<TrailId, number>> },
   generatorId: GeneratorId,
   owned = 0,
 ): number {
@@ -641,6 +1522,13 @@ export function getGeneratorMultiplier(
     else if (def.target === 'generator' && def.generatorId === generatorId) mult *= def.multiplier;
   }
   mult *= getMilestoneMultiplier(owned);
+  const genDef = GENERATORS.find((g) => g.id === generatorId);
+  mult *= getEraEchoMultiplier(genDef?.minStage ?? 0, getWorldStage(state.totalEssence ?? 0).level);
+
+  const genTrail = getTrailDef(`gen_${generatorId}` as TrailId);
+  if (genTrail) mult *= Math.pow(genTrail.multiplier, getTrailLevel(state.trails, genTrail.id));
+  const globalTrail = getTrailDef('global');
+  if (globalTrail) mult *= Math.pow(globalTrail.multiplier, getTrailLevel(state.trails, 'global'));
   return mult;
 }
 
@@ -680,7 +1568,15 @@ export function getEventBuffMultiplier(
 export function getTotalEssencePerSecond(
   state: Pick<
     GameState,
-    'generators' | 'upgrades' | 'achievements' | 'lightSeeds' | 'buffKind' | 'buffMult' | 'buffTime'
+    | 'generators'
+    | 'upgrades'
+    | 'trails'
+    | 'totalEssence'
+    | 'achievements'
+    | 'lightSeeds'
+    | 'buffKind'
+    | 'buffMult'
+    | 'buffTime'
   >,
 ): number {
   let total = 0;
@@ -730,12 +1626,14 @@ export function getActiveBuffLabel(kind: SpaceEventKind | null): string {
  * - meteoro: buff de +30% por 20s;
  * - eclipse: buff de x2 por 15s;
  * - chuva de estrelas: ganho imediato de 30s de produção.
+ * "Olhos no Céu" (x1,5) e as trilhas de evento ampliam duração/força.
  * Sempre conta em `eventsSeen` (estatística vitalícia).
  */
 export function applySpaceEvent(state: GameState, kind: SpaceEventKind): GameState {
   const eventsSeen = state.eventsSeen + 1;
+  const durationMult = getEventDurationMultiplier(state.upgrades, state.trails);
   if (kind === 'shooting') {
-    const bonus = state.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS;
+    const bonus = state.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS * durationMult;
     return applyAchievements({
       ...state,
       essence: state.essence + bonus,
@@ -744,8 +1642,9 @@ export function applySpaceEvent(state: GameState, kind: SpaceEventKind): GameSta
       eventsSeen,
     });
   }
-  const buffMult = kind === 'eclipse' ? ECLIPSE_BUFF_MULT : METEOR_BUFF_MULT;
-  const buffTime = kind === 'eclipse' ? ECLIPSE_BUFF_SECONDS : METEOR_BUFF_SECONDS;
+  const powerMult = getEventPowerMultiplier(state.upgrades, state.trails);
+  const buffMult = (kind === 'eclipse' ? ECLIPSE_BUFF_MULT : METEOR_BUFF_MULT) * powerMult;
+  const buffTime = (kind === 'eclipse' ? ECLIPSE_BUFF_SECONDS : METEOR_BUFF_SECONDS) * durationMult;
   return applyAchievements(
     recalcDerived({ ...state, eventsSeen, buffKind: kind, buffMult, buffTime }),
   );
@@ -757,12 +1656,128 @@ export function recalcDerived(state: GameState): GameState {
   return {
     ...state,
     essencePerSecond,
-    essencePerClick: getClickValue({ upgrades: state.upgrades, essencePerSecond }),
+    essencePerClick: getClickValue({
+      upgrades: state.upgrades,
+      trails: state.trails,
+      essencePerSecond,
+    }),
   };
 }
 
-/** Desbloqueia conquistas cujas condições já foram satisfeitas (recalcula derivados se mudar). */
-export function applyAchievements(state: GameState): GameState {
+// ---- Contratos cósmicos (objetivos sequenciais; desbloqueiam depois do 1º Renascer) ----
+
+export const CONTRACTS_MIN_PRESTIGE = 1;
+export const CONTRACT_REWARD_SECONDS = 60;
+export const CONTRACT_CYCLE: ContractMetric[] = ['essence', 'clicks', 'events', 'builders', 'upgrades'];
+const CONTRACT_UPGRADE_TARGETS = [5, 10, 16, 24, 34, 46, 60, 76, 95, 118, 145, 180];
+const CONTRACT_COPY: Record<ContractMetric, { title: string; detail: string }> = {
+  essence: { title: 'Colheita cósmica', detail: 'essência vitalícia gerada' },
+  clicks: { title: 'Mãos incansáveis', detail: 'cliques no mundo' },
+  events: { title: 'Sentinela do céu', detail: 'eventos cósmicos presenciados' },
+  builders: { title: 'Império em obras', detail: 'geradores no total' },
+  upgrades: { title: 'Coleção de milagres', detail: 'upgrades e níveis de trilha' },
+};
+
+function contractEssenceTarget(tier: number): number {
+  return Math.round(25_000 * Math.pow(5, tier));
+}
+function contractClicksTarget(tier: number): number {
+  return Math.round(150 * Math.pow(1.8, tier));
+}
+function contractEventsTarget(tier: number): number {
+  return Math.max(1, Math.round(3 * Math.pow(1.55, tier)));
+}
+function contractBuildersTarget(tier: number): number {
+  return Math.round(10 * Math.pow(2.1, tier));
+}
+
+/** Meta do contrato `index` (0-based): alterna essência → cliques → eventos → geradores → upgrades. */
+export function getContractSpec(index: number): { metric: ContractMetric; target: number } {
+  const i = Math.max(0, Math.floor(Number.isFinite(index) ? index : 0));
+  const tier = Math.floor(i / CONTRACT_CYCLE.length);
+  const metric = CONTRACT_CYCLE[i % CONTRACT_CYCLE.length];
+  switch (metric) {
+    case 'essence':
+      return { metric, target: contractEssenceTarget(tier) };
+    case 'clicks':
+      return { metric, target: contractClicksTarget(tier) };
+    case 'events':
+      return { metric, target: contractEventsTarget(tier) };
+    case 'builders':
+      return { metric, target: contractBuildersTarget(tier) };
+    case 'upgrades':
+    default:
+      if (tier < CONTRACT_UPGRADE_TARGETS.length) {
+        return { metric: 'upgrades', target: CONTRACT_UPGRADE_TARGETS[tier] };
+      }
+      // a escada de upgrades acaba no teto do catálogo; os contratos seguintes voltam para essência
+      return { metric: 'essence', target: contractEssenceTarget(tier) };
+  }
+}
+
+function getContractCurrent(state: GameState, metric: ContractMetric): number {
+  switch (metric) {
+    case 'essence':
+      return Math.max(0, state.lifetimeEssence);
+    case 'clicks':
+      return Math.max(0, state.totalClicks);
+    case 'events':
+      return Math.max(0, state.eventsSeen);
+    case 'builders':
+      return totalGeneratorsOwned(state);
+    case 'upgrades':
+    default:
+      return countOwnedUpgrades(state);
+  }
+}
+
+/** Contrato ativo agora (visão para a UI e para resolver recompensas). */
+export function getActiveContract(state: GameState): ContractView {
+  const index = Math.max(0, Math.floor(Number.isFinite(state.contractsDone) ? state.contractsDone : 0));
+  const spec = getContractSpec(index);
+  const current = getContractCurrent(state, spec.metric);
+  const target = Math.max(1, spec.target);
+  const copy = CONTRACT_COPY[spec.metric];
+  return {
+    index,
+    metric: spec.metric,
+    title: copy.title,
+    detail: copy.detail,
+    current,
+    target,
+    progress: Math.min(1, Math.max(0, current / target)),
+    ready: current >= target,
+    rewardSeeds: 1 + Math.floor(index / 15),
+    rewardSeconds: CONTRACT_REWARD_SECONDS,
+  };
+}
+
+/** Contratos desbloqueiam depois do primeiro Renascer. */
+export function isContractsUnlocked(state: Pick<GameState, 'prestigeCount'>): boolean {
+  return state.prestigeCount >= CONTRACTS_MIN_PRESTIGE;
+}
+
+/** Resolve, em sequência, os contratos já cumpridos (cada um paga sementes + 1 min de produção). */
+function resolveContracts(state: GameState): GameState {
+  if (!isContractsUnlocked(state)) return state;
+  let current = state;
+  for (let guard = 0; guard < 200; guard++) {
+    const contract = getActiveContract(current);
+    if (!contract.ready) break;
+    const burst = current.essencePerSecond * contract.rewardSeconds;
+    current = {
+      ...current,
+      contractsDone: Math.max(0, Math.floor(current.contractsDone)) + 1,
+      lightSeeds: current.lightSeeds + contract.rewardSeeds,
+      essence: current.essence + burst,
+      totalEssence: current.totalEssence + burst,
+      lifetimeEssence: current.lifetimeEssence + burst,
+    };
+  }
+  return current === state ? state : recalcDerived(current);
+}
+
+function unlockAchievements(state: GameState): GameState {
   let nextAchievements: Record<AchievementId, boolean> | null = null;
   for (const def of ACHIEVEMENTS) {
     if (!state.achievements[def.id] && def.check(state)) {
@@ -772,6 +1787,48 @@ export function applyAchievements(state: GameState): GameState {
   }
   if (!nextAchievements) return state;
   return recalcDerived({ ...state, achievements: nextAchievements });
+}
+
+/**
+ * Desbloqueia conquistas satisfeitas e resolve contratos cósmicos cumpridos (recompensas em
+ * sementes + produção), recalculando derivados e concedendo conquistas liberadas pelas recompensas.
+ */
+export function applyAchievements(state: GameState): GameState {
+  let next = unlockAchievements(state);
+  const afterContracts = resolveContracts(next);
+  if (afterContracts !== next) next = unlockAchievements(afterContracts);
+  return next;
+}
+
+// ---- Mordomo Estelar (automação) e Toque automático: mecânicas liberadas por eras ----
+
+export const STEWARD_UNLOCK_STAGE = 6;
+export const AUTO_CLICK_UNLOCK_STAGE = 7;
+/** Intervalo entre toques automáticos (1 clique sem Pulso a cada 1,5s). */
+export const AUTO_CLICK_INTERVAL_MS = 1500;
+
+export function isStewardUnlocked(stageLevel: number): boolean {
+  return stageLevel >= STEWARD_UNLOCK_STAGE;
+}
+
+export function isAutoClickUnlocked(stageLevel: number): boolean {
+  return stageLevel >= AUTO_CLICK_UNLOCK_STAGE;
+}
+
+/**
+ * Toque automático: gera um clique "seco" (valor base do clique, sem multiplicador de Pulso
+ * e sem acumular pilhas) e conta como clique normal nas estatísticas.
+ */
+export function generateAutoEssence(state: GameState): GameState {
+  const amount = getClickValue(state);
+  return applyAchievements({
+    ...state,
+    essence: state.essence + amount,
+    totalEssence: state.totalEssence + amount,
+    lifetimeEssence: state.lifetimeEssence + amount,
+    totalClicks: state.totalClicks + 1,
+    hasClicked: true,
+  });
 }
 
 export function canBuyGenerator(state: GameState, def: GeneratorDef): boolean {
@@ -833,10 +1890,15 @@ export function buyGenerator(state: GameState, id: GeneratorId, mode: BuyAmount 
   return applyAchievements(recalcDerived(next));
 }
 
-/** Estágio mínimo do mundo para um upgrade aparecer (upgrades de gerador seguem o gerador). */
+/**
+ * Estágio mínimo do mundo para um upgrade aparecer: upgrades de gerador seguem o gerador;
+ * upgrades com `minStage` próprio (globais de era, trilhas, eventos) esperam a era indicada.
+ */
 export function getUpgradeUnlockStage(def: UpgradeDef): number {
-  if (def.target !== 'generator' || !def.generatorId) return 0;
-  return GENERATORS.find((g) => g.id === def.generatorId)?.minStage ?? 0;
+  const own = def.minStage ?? 0;
+  if (def.target !== 'generator' || !def.generatorId) return own;
+  const genStage = GENERATORS.find((g) => g.id === def.generatorId)?.minStage ?? 0;
+  return Math.max(own, genStage);
 }
 
 export function isUpgradeUnlocked(state: Pick<GameState, 'totalEssence'>, def: UpgradeDef): boolean {
@@ -861,7 +1923,8 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
 }
 
 export function generateEssence(state: GameState): GameState {
-  const stackBefore = state.clickComboTime > 0 ? Math.min(CLICK_COMBO_MAX, state.clickCombo) : 0;
+  const maxStacks = getClickComboMax(state.upgrades, state.trails);
+  const stackBefore = state.clickComboTime > 0 ? Math.min(maxStacks, state.clickCombo) : 0;
   const amount = getClickValue(state) * (1 + CLICK_COMBO_STEP * stackBefore);
   const next: GameState = {
     ...state,
@@ -870,8 +1933,8 @@ export function generateEssence(state: GameState): GameState {
     lifetimeEssence: state.lifetimeEssence + amount,
     totalClicks: state.totalClicks + 1,
     hasClicked: true,
-    clickCombo: Math.min(CLICK_COMBO_MAX, stackBefore + 1),
-    clickComboTime: getClickComboWindow(state.upgrades),
+    clickCombo: Math.min(maxStacks, stackBefore + 1),
+    clickComboTime: getClickComboWindow(state.upgrades, state.trails),
   };
   return applyAchievements(next);
 }
@@ -928,24 +1991,12 @@ export function tick(state: GameState, deltaSeconds: number): GameState {
   return applyAchievements(next);
 }
 
-// ---- Estágios ----
-
-export const STAGE_THRESHOLDS = [0, 30, 200, 1000, 5000, 10_000_000] as const;
-export const STAGE_NAMES = [
-  'Em formação',
-  'Esfriando',
-  'Brotando',
-  'Florescendo',
-  'Mundo Vivo',
-  'Mundo Radiante',
-] as const;
+// ---- Estágios (as tabelas STAGE_THRESHOLDS/STAGE_NAMES ficam no topo do arquivo) ----
 
 export function getWorldStage(totalEssence: number): { name: string; level: number } {
-  if (totalEssence >= STAGE_THRESHOLDS[5]) return { name: STAGE_NAMES[5], level: 5 };
-  if (totalEssence >= STAGE_THRESHOLDS[4]) return { name: STAGE_NAMES[4], level: 4 };
-  if (totalEssence >= STAGE_THRESHOLDS[3]) return { name: STAGE_NAMES[3], level: 3 };
-  if (totalEssence >= STAGE_THRESHOLDS[2]) return { name: STAGE_NAMES[2], level: 2 };
-  if (totalEssence >= STAGE_THRESHOLDS[1]) return { name: STAGE_NAMES[1], level: 1 };
+  for (let level = STAGE_THRESHOLDS.length - 1; level >= 0; level--) {
+    if (totalEssence >= STAGE_THRESHOLDS[level]) return { name: STAGE_NAMES[level], level };
+  }
   return { name: STAGE_NAMES[0], level: 0 };
 }
 
@@ -963,19 +2014,22 @@ export function getPrestigeCostMultiplier(prestigeCount: number): number {
 
 /** Total mínimo na run para o próximo Renascer render pelo menos 1 semente. */
 export function getPrestigeRequirement(prestigeCount: number): number {
-  return Math.max(PRESTIGE_MIN_TOTAL, PRESTIGE_BASE * getPrestigeCostMultiplier(prestigeCount));
+  const cost = PRESTIGE_BASE * getPrestigeCostMultiplier(prestigeCount);
+  return Math.max(PRESTIGE_MIN_TOTAL, Math.ceil(cost * Math.pow(10, 1 / PRESTIGE_SEED_RATE) - 1e-9));
 }
 
 /**
- * Quantas Sementes de Luz o jogador ganharia ao renascer agora.
- * A partir de 5.000 de essência na run; o custo das sementes dobra a cada Renascer:
- * `floor(sqrt(total / (500 × 2^prestigeCount)))`. O primeiro Renascer (5.000) rende 3 sementes.
+ * Quantas Sementes de Luz o jogador ganharia ao renascer agora (curva logarítmica para o jogo longo):
+ * a partir de 5.000 na run, `floor(PRESTIGE_SEED_RATE × log10(total / (500 × 2^prestigeCount)))`.
+ * O custo em essência dobra a cada Renascer (o total exigido para o mesmo ganho dobra),
+ * mas o ganho cresce com as décadas de essência — não explode com eras tardias.
  */
 export function getPrestigeGain(totalEssence: number, prestigeCount = 0): number {
   if (!Number.isFinite(totalEssence) || totalEssence < PRESTIGE_MIN_TOTAL) return 0;
   const cost = PRESTIGE_BASE * getPrestigeCostMultiplier(prestigeCount);
   if (totalEssence < cost) return 0;
-  return Math.floor(Math.sqrt(totalEssence / cost));
+  // o epsilon evita que um total exatamente no limiar (10^(1/10)×custo) caia para 0 por arredondamento
+  return Math.floor(PRESTIGE_SEED_RATE * Math.log10(totalEssence / cost) + 1e-9);
 }
 
 export function canPrestige(state: GameState): boolean {
@@ -992,6 +2046,7 @@ export function prestige(state: GameState): GameState {
     hasClicked: true,
     generators: { ...INITIAL_STATE.generators },
     upgrades: { ...INITIAL_STATE.upgrades },
+    trails: { ...INITIAL_STATE.trails },
     clickCombo: 0,
     clickComboTime: 0,
     runTimeSeconds: 0,
@@ -1024,6 +2079,13 @@ export function devUnlockUpgrades(state: GameState): GameState {
   return applyAchievements(recalcDerived({ ...state, upgrades }));
 }
 
+/** Ferramenta dev: leva todas as trilhas ao nível máximo (não mexe nos upgrades únicos). */
+export function devMaxTrails(state: GameState): GameState {
+  const trails = { ...state.trails };
+  for (const def of TRAILS) trails[def.id] = def.maxLevel;
+  return applyAchievements(recalcDerived({ ...state, trails }));
+}
+
 export function devAddSeeds(state: GameState, count: number): GameState {
   return applyAchievements(recalcDerived({ ...state, lightSeeds: Math.max(0, state.lightSeeds + count) }));
 }
@@ -1051,7 +2113,7 @@ export function formatNumber(value: number): string {
     const floored = Math.floor(value * 10) / 10;
     return floored.toFixed(1).replace(/\.0$/, '');
   }
-  const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi'];
+  const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td'];
   let unitIndex = -1;
   let scaled = value;
   while (scaled >= 1000 && unitIndex < units.length - 1) {

@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import type { CosmeticId } from '../game/cosmetics';
 import { FlyingBird, Icon, Sprite, type IconName } from './icons';
 import {
   BIRD_ROUTES,
@@ -30,7 +31,102 @@ type PlanetVisualProps = {
   villageTier: number;
   /** 0–2: floresta ao fundo (100+ / 250+ Árvores Anciãs) */
   forestLevel: number;
+  /** cosmético escolhido no guarda-roupa (chapéu, coroa, óculos...) */
+  cosmetic: CosmeticId;
 };
+
+const BADGE_PETALS = [-72, -36, 0, 36, 72];
+
+/** Acessórios visuais do planeta (desenhados por cima do globo, sem recorte). */
+function PlanetCosmetic({ id }: { id: CosmeticId }) {
+  if (id === 'none') return null;
+  return (
+    <svg className={`planet-cosmetic cosmetic-${id}`} viewBox="0 0 200 200" aria-hidden="true">
+      {id === 'hat' && (
+        <g>
+          <ellipse cx="100" cy="10" rx="42" ry="9.5" fill="#3b2a6e" stroke="#241a4a" strokeWidth="3" />
+          <path
+            d="M76 9 L80 -28 C 88 -32 112 -32 120 -28 L124 9 Z"
+            fill="#4a3586"
+            stroke="#241a4a"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path d="M79.4 -11 C 90 -14 110 -14 120.6 -11 L121.6 -2 C 110 -5 90 -5 78.4 -2 Z" fill="#ffd36e" />
+          <path d="M90 -28 C 96 -22 104 -22 110 -28" fill="none" stroke="#ffd36e" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="100" cy="-1" r="3.4" fill="#6ff0c0" stroke="#241a4a" strokeWidth="1.6" />
+        </g>
+      )}
+      {id === 'flower' && (
+        <g transform="translate(136 10) rotate(16)">
+          <path d="M0 8 C -2 24 -10 32 -18 38" fill="none" stroke="#2f8a55" strokeWidth="4" strokeLinecap="round" />
+          <ellipse cx="-11" cy="28" rx="7" ry="3.2" fill="#7bdc93" stroke="#241a4a" strokeWidth="2" transform="rotate(-42 -11 28)" />
+          {BADGE_PETALS.map((a) => (
+            <ellipse
+              key={a}
+              cx="0"
+              cy="-9"
+              rx="5.4"
+              ry="8.2"
+              fill="#ff9fcb"
+              stroke="#241a4a"
+              strokeWidth="2.2"
+              transform={`rotate(${a} 0 0)`}
+            />
+          ))}
+          <circle cx="0" cy="0" r="5.4" fill="#ffd36e" stroke="#241a4a" strokeWidth="2.2" />
+        </g>
+      )}
+      {id === 'shades' && (
+        <g>
+          <path
+            d="M58 76 C 74 66 92 66 99 74 C 106 66 124 66 142 76 L139 90 C 134 100 114 101 106 90 L100 82 L94 90 C 86 101 66 100 61 90 Z"
+            fill="#1b1540"
+            stroke="#6ff0c0"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path d="M68 78 L82 74 M118 74 L132 78" stroke="#8d7bff" strokeWidth="4" strokeLinecap="round" opacity="0.85" />
+          <path d="M74 84 L86 82" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
+        </g>
+      )}
+      {id === 'crown' && (
+        <g>
+          <path
+            d="M68 4 L64 -26 L82 -12 L100 -36 L118 -12 L136 -26 L132 4 Z"
+            fill="#ffd36e"
+            stroke="#8a5a14"
+            strokeWidth="3"
+            strokeLinejoin="round"
+          />
+          <path d="M70 0 H130" stroke="#ffb04a" strokeWidth="4" />
+          <circle cx="100" cy="-10" r="5" fill="#6ff0c0" stroke="#8a5a14" strokeWidth="2" />
+          <circle cx="78" cy="-6" r="3.4" fill="#ff7a6b" stroke="#8a5a14" strokeWidth="1.6" />
+          <circle cx="122" cy="-6" r="3.4" fill="#8d7bff" stroke="#8a5a14" strokeWidth="1.6" />
+          <circle cx="64" cy="-27" r="3.4" fill="#fff6cf" stroke="#8a5a14" strokeWidth="1.6" />
+          <circle cx="100" cy="-37" r="3.8" fill="#fff6cf" stroke="#8a5a14" strokeWidth="1.6" />
+          <circle cx="136" cy="-27" r="3.4" fill="#fff6cf" stroke="#8a5a14" strokeWidth="1.6" />
+        </g>
+      )}
+      {id === 'halo' && (
+        <g>
+          <ellipse cx="100" cy="-4" rx="46" ry="11" fill="none" stroke="#ffe08a" strokeWidth="7" opacity="0.35" />
+          <ellipse cx="100" cy="-4" rx="46" ry="11" fill="none" stroke="#fff2b0" strokeWidth="3.4" />
+          <path d="M56 -6 C 70 -14 90 -16 100 -16 C 110 -16 130 -14 144 -6" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.7" />
+        </g>
+      )}
+      {id === 'helmet' && (
+        <g>
+          <circle cx="100" cy="86" r="78" fill="rgba(159,232,255,0.16)" stroke="#d9f6ff" strokeWidth="4.6" />
+          <circle cx="100" cy="86" r="78" fill="none" stroke="#6fd0ff" strokeWidth="1.8" opacity="0.7" />
+          <path d="M40 56 C 52 32 76 18 102 14" fill="none" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" opacity="0.8" />
+          <rect x="12" y="78" width="14" height="26" rx="6" fill="#ffd36e" stroke="#8a5a14" strokeWidth="2.4" />
+          <rect x="174" y="78" width="14" height="26" rx="6" fill="#ffd36e" stroke="#8a5a14" strokeWidth="2.4" />
+        </g>
+      )}
+    </svg>
+  );
+}
 
 /** Árvores extras que formam a floresta nos marcos de 100/250 Árvores Anciãs. */
 const FOREST_SLOTS: PlantSlot[] = [
@@ -110,6 +206,7 @@ export const PlanetVisual = memo(function PlanetVisual({
   treeBoost,
   villageTier,
   forestLevel,
+  cosmetic,
 }: PlanetVisualProps) {
   return (
     <>
@@ -249,6 +346,26 @@ export const PlanetVisual = memo(function PlanetVisual({
             </g>
           )}
 
+          {/* Mundo Estelar (era 6+): rampa e foguete no planeta; no Singular, estrelas ao redor */}
+          {stageLevel >= 6 && (
+            <g className="globe-cosmic">
+              <g transform="translate(72 134.4) scale(0.9)">
+                <rect x="-5" y="-1.6" width="10" height="2.4" rx="0.8" fill="#8d95c9" stroke="#3a3056" strokeWidth="0.8" />
+                <path d="M-1.6 0 C -1.6 -4.6 -0.8 -7.6 0 -9.4 C 0.8 -7.6 1.6 -4.6 1.6 0 Z" fill="#f4f1ff" stroke="#3a3056" strokeWidth="0.8" />
+                <path d="M-1.6 -1.8 L-3.4 0 H-1.6 Z M1.6 -1.8 L3.4 0 H1.6 Z" fill="#ff7a6b" />
+                <circle cx="0" cy="-4.6" r="0.9" fill="#6fd0ff" />
+                <path d="M0 0 C -0.6 1.8 -0.3 3 0 4.2 C 0.3 3 0.6 1.8 0 0 Z" fill="#ffd36e" className="globe-flame" />
+              </g>
+              {stageLevel >= 7 && (
+                <g className="globe-stars">
+                  <path d="M166 58l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4Z" />
+                  <path d="M36 86l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1Z" />
+                  <path d="M150 120l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1Z" />
+                </g>
+              )}
+            </g>
+          )}
+
           {/* pássaros voando de verdade entre as ilhas */}
           {birdCount > 0 && (
             <g className="birds">
@@ -333,6 +450,9 @@ export const PlanetVisual = memo(function PlanetVisual({
           <i><Icon name="sparkle" /></i>
         </span>
       )}
+
+      {/* guarda-roupa: chapéu, flor, óculos, coroa, auréola ou capacete por cima do globo */}
+      <PlanetCosmetic id={cosmetic} />
     </>
   );
 });

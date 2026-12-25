@@ -5,8 +5,9 @@ import {
   INITIAL_STATE,
   OFFLINE_CAP_BASE_SECONDS,
   recalcDerived,
+  TRAILS,
 } from './logic';
-import type { AchievementId, GameState, GeneratorId, UpgradeId } from './types';
+import type { AchievementId, GameState, GeneratorId, TrailId, UpgradeId } from './types';
 
 export const SAVE_KEY = 'world-bloom-idle:save:v1';
 // Cópia do último save principal válido: se o principal corromper, o jogo recupera daqui.
@@ -32,7 +33,9 @@ type PersistentState = Pick<
   | 'prestigeCount'
   | 'generators'
   | 'upgrades'
+  | 'trails'
   | 'achievements'
+  | 'contractsDone'
 >;
 
 export type SaveData = {
@@ -95,6 +98,15 @@ function sanitizeUpgrades(raw: unknown): GameState['upgrades'] {
   return result;
 }
 
+function sanitizeTrails(raw: unknown): GameState['trails'] {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const result = { ...INITIAL_STATE.trails };
+  for (const def of TRAILS) {
+    result[def.id as TrailId] = Math.min(def.maxLevel, Math.floor(toNonNegativeNumber(source[def.id], 0)));
+  }
+  return result;
+}
+
 function sanitizeAchievements(raw: unknown): GameState['achievements'] {
   const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const result = { ...INITIAL_STATE.achievements };
@@ -124,7 +136,9 @@ function parseState(raw: unknown): GameState | null {
     prestigeCount: Math.floor(toNonNegativeNumber(saved.prestigeCount)),
     generators: sanitizeGenerators(saved.generators),
     upgrades: sanitizeUpgrades(saved.upgrades),
+    trails: sanitizeTrails(saved.trails),
     achievements: sanitizeAchievements(saved.achievements),
+    contractsDone: Math.floor(toNonNegativeNumber(saved.contractsDone)),
   });
 }
 
@@ -269,7 +283,9 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
         prestigeCount: state.prestigeCount,
         generators: state.generators,
         upgrades: state.upgrades,
+        trails: state.trails,
         achievements: state.achievements,
+        contractsDone: state.contractsDone,
       } satisfies PersistentState,
     } satisfies SaveData);
 

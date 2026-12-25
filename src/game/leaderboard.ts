@@ -1,4 +1,4 @@
-import { getWorldStage } from './logic.ts';
+import { getWorldStage, MAX_STAGE_LEVEL } from './logic.ts';
 import type { GameState } from './types.ts';
 
 // Ranking de essência entre jogadores (puro — usado no cliente e no servidor de dev/preview).
@@ -25,7 +25,7 @@ export type LeaderboardEntry = {
   /** essência gerada nesta run (informativo) */
   totalEssence: number;
   essencePerSecond: number;
-  /** era do mundo 0..4 */
+  /** era do mundo 0..MAX_STAGE_LEVEL (7) */
   stage: number;
   prestigeCount: number;
   updatedAt: number;
@@ -122,7 +122,7 @@ export function normalizeLeaderboardEntry(
   );
   const essencePerSecond =
     Math.round(clampNumber(input.essencePerSecond, LEADERBOARD_MAX_EPS) * 100) / 100;
-  const stage = Math.floor(clampNumber(input.stage, 5));
+  const stage = Math.floor(clampNumber(input.stage, MAX_STAGE_LEVEL));
   const prestigeCount = Math.floor(clampNumber(input.prestigeCount, 1_000_000));
   const updatedAt =
     typeof input.updatedAt === 'number' && Number.isFinite(input.updatedAt) && input.updatedAt >= 0

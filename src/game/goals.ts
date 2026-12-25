@@ -94,7 +94,9 @@ function prestigeGoal(state: GameState): NextGoal {
 /**
  * Escolhe um único "próximo objetivo" curto e concreto conforme o estado atual:
  * primeiro clique → primeira chuva → estágios e primeiros geradores → primeiro upgrade →
- * primeira Cabana → primeiro Renascer → Oficina → Templo → Renascer de novo.
+ * primeira Cabana → primeiro Renascer → Oficina → Templo → Mundo Radiante (Observatório,
+ * Fonte, Portal) → Mundo Estelar (Foguete, Estação, Farol) → Mundo Singular (Forja, Manto
+ * Solar, Singularidade) → Renascer de novo.
  * É só uma sugestão: nada aqui bloqueia ou altera o jogo.
  */
 export function getNextGoal(state: GameState): NextGoal {
@@ -227,6 +229,66 @@ export function getNextGoal(state: GameState): NextGoal {
       'Abra um Portal Estelar',
       state.essence,
       getGeneratorCost(generator('portal'), 0),
+    );
+  }
+
+  // Era 6: Mundo Estelar (100B de essência na run) e a linha espacial (tecnologia)
+  if (stage.level < 6) return stageGoal(6, state.totalEssence);
+
+  if ((owned.rocket ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_rocket',
+      'Lance seu primeiro Foguete Semente',
+      state.essence,
+      getGeneratorCost(generator('rocket'), 0),
+    );
+  }
+
+  if ((owned.station ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_station',
+      'Ponha uma Estação Orbital no céu',
+      state.essence,
+      getGeneratorCost(generator('station'), 0),
+    );
+  }
+
+  if ((owned.beacon ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_beacon',
+      'Acenda um Farol Estelar',
+      state.essence,
+      getGeneratorCost(generator('beacon'), 0),
+    );
+  }
+
+  // Era 7: Mundo Singular (1 septilhão = 10^24) e a linha cósmica (tecnologia + magia)
+  if (stage.level < 7) return stageGoal(7, state.totalEssence);
+
+  if ((owned.forge ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_forge',
+      'Acenda uma Forja Estelar',
+      state.essence,
+      getGeneratorCost(generator('forge'), 0),
+    );
+  }
+
+  if ((owned.dyson ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_dyson',
+      'Monte um Manto Solar',
+      state.essence,
+      getGeneratorCost(generator('dyson'), 0),
+    );
+  }
+
+  if ((owned.singularity ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_singularity',
+      'Domestique uma Singularidade',
+      state.essence,
+      getGeneratorCost(generator('singularity'), 0),
     );
   }
 

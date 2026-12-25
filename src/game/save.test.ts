@@ -61,20 +61,20 @@ describe('save/load', () => {
         upgrades: { ...INITIAL_STATE.upgrades, touch: true },
       }),
     );
-    // produção: rain 3*0.1 + seed 1*0.5 = 0.8/s
+    // eco da época (total 500 = Brotando, era 2): chuva (era 0) ×1,5 e semente (era 1) ×1,25
+    // produção: 3×0,1×1,5 + 1×0,5×1,25 = 0,45 + 0,625 = 1,075/s
     const savedAt = 1_000_000;
     saveGame(base, savedAt);
-
     const loaded = loadGame(savedAt + 2_000_000); // 2000s depois
     expect(loaded.state.generators.rain).toBe(3);
     expect(loaded.state.generators.seed).toBe(1);
     expect(loaded.state.upgrades.touch).toBe(true);
     expect(loaded.offline).not.toBeNull();
     expect(loaded.offline!.seconds).toBeCloseTo(2000, 3);
-    expect(loaded.offline!.gained).toBeCloseTo(1600, 3);
+    expect(loaded.offline!.gained).toBeCloseTo(2150, 3);
     expect(loaded.offline!.capped).toBe(false);
-    expect(loaded.state.essence).toBeCloseTo(123.4 + 1600, 3);
-    expect(loaded.state.totalEssence).toBeCloseTo(500 + 1600, 3);
+    expect(loaded.state.essence).toBeCloseTo(123.4 + 2150, 3);
+    expect(loaded.state.totalEssence).toBeCloseTo(500 + 2150, 3);
     // clique acompanha a produção (2 × [1 + 8% da produção/s]) e as conquistas aplicadas no load
     expect(loaded.state.essencePerClick).toBeCloseTo(
       2 * (1 + 0.08 * loaded.state.essencePerSecond),
@@ -218,11 +218,12 @@ describe('save/load', () => {
     expect(loaded.blockedByNewerVersion).toBe(false);
     expect(loaded.state.totalClicks).toBe(0);
     expect(loaded.state.generators.rain).toBe(2);
-    // o offline é calculado a partir do savedAt do backup
+    // offline calculado a partir do savedAt do backup; total 100 = Esfriando (era 1):
+    // chuva (era 0) ganha eco ×1,25 → 2×0,1×1,25 = 0,25/s × 11s = 2,75
     expect(loaded.offline).not.toBeNull();
     expect(loaded.offline!.seconds).toBeCloseTo(11, 3);
-    expect(loaded.offline!.gained).toBeCloseTo(2.2, 6);
-    expect(loaded.state.essence).toBeCloseTo(102.2, 6);
+    expect(loaded.offline!.gained).toBeCloseTo(2.75, 6);
+    expect(loaded.state.essence).toBeCloseTo(102.75, 6);
   });
 
   it('um save principal corrompido nunca sobrescreve o backup bom', () => {
@@ -303,6 +304,7 @@ describe('save/load', () => {
       version: 1,
       savedAt: 100,
       state: {
+        // (o teste acima já usa o formato completo)
         essence: 10,
         totalEssence: 10,
         lifetimeEssence: 10,
@@ -315,7 +317,9 @@ describe('save/load', () => {
         prestigeCount: 0,
         generators: { ...INITIAL_STATE.generators },
         upgrades: { ...INITIAL_STATE.upgrades },
+        trails: { ...INITIAL_STATE.trails },
         achievements: { ...INITIAL_STATE.achievements },
+        contractsDone: 0,
       },
     };
     const migrations = {
@@ -415,5 +419,43 @@ describe('save/load', () => {
     );
     const result = loadGame(100 + 5000);
     expect(result.state.hasClicked).toBe(true);
+  });
+
+  it('persiste trilhas e contratos; save antigo sem esses campos ganha trilhas zeradas e níveis limitados ao teto', () => {
+    const state = recalcDerived(
+      makeState({
+        essence: 10,
+        totalEssence: 1e24,
+        trails: { ...INITIAL_STATE.trails, gen_rain: 3, global: 2, click: 999 },
+        contractsDone: 7,
+      }),
+    );
+    saveGame(state, 1000);
+    const loaded = loadGame(1000 + 1000);
+    expect(loaded.state.trails.gen_rain).toBe(3);
+    expect(loaded.state.trails.global).toBe(2);
+    // acima do máximo da trilha é limitado ao teto (click tem 7 níveis)
+    expect(loaded.state.trails.click).toBe(7);
+    expect(loaded.state.contractsDone).toBe(7);
+
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: 100,
+        state: {
+          essence: 5,
+          totalEssence: 10,
+          generators: { rain: 1 },
+          trails: { gen_rain: 'muitos', global: -2 },
+          contractsDone: -4,
+        },
+      }),
+    );
+    const old = loadGame(200);
+    expect(old.state.trails.gen_rain).toBe(0);
+    expect(old.state.trails.global).toBe(0);
+    expect(old.state.contractsDone).toBe(0);
+    expect(Object.keys(old.state.trails).length).toBeGreaterThan(20);
   });
 });

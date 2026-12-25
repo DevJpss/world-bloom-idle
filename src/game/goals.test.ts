@@ -1,28 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { formatOfflineCap, getNextGoal } from './goals';
-import { INITIAL_STATE, recalcDerived } from './logic';
+import { formatNumber, getPrestigeRequirement, INITIAL_STATE, recalcDerived } from './logic';
 import type { GameState } from './types';
 
-type StateSeed = Partial<Omit<GameState, 'generators' | 'upgrades' | 'achievements'>> & {
+type StateSeed = Partial<Omit<GameState, 'generators' | 'upgrades' | 'achievements' | 'trails'>> & {
   generators?: Partial<GameState['generators']>;
   upgrades?: Partial<GameState['upgrades']>;
-  achievements?: Partial<GameState['achievements']>;
+  achievements?: Record<string, boolean>;
+  trails?: Partial<GameState['trails']>;
 };
 
 function state(partial: StateSeed = {}): GameState {
-  const { generators, upgrades, achievements, ...rest } = partial;
+  const { generators, upgrades, achievements, trails, ...rest } = partial;
   return recalcDerived({
     ...INITIAL_STATE,
     ...rest,
     generators: { ...INITIAL_STATE.generators, ...generators },
     upgrades: { ...INITIAL_STATE.upgrades, ...upgrades },
     achievements: { ...INITIAL_STATE.achievements, ...achievements },
+    trails: { ...INITIAL_STATE.trails, ...trails },
   });
 }
 
 const ALL_UPGRADES = Object.fromEntries(
   Object.keys(INITIAL_STATE.upgrades).map((k) => [k, true]),
-) as GameState['upgrades'];
+) as unknown as GameState['upgrades'];
 
 describe('próximo objetivo (faixa de orientação)', () => {
   it('jogo novo pede o primeiro toque e depois a primeira Gota de Chuva', () => {
@@ -121,7 +123,8 @@ describe('próximo objetivo (faixa de orientação)', () => {
       }),
     );
     expect(goal).toMatchObject({ id: 'prestige', ready: true, progress: 1 });
-    expect(goal.title).toBe('Renasça o mundo: +3 Sementes de Luz');
+    // 1º Renascer a 6.000: 10 × log10(6000/500) = 10 × 1,079 = 10 sementes
+    expect(goal.title).toBe('Renasça o mundo: +10 Sementes de Luz');
   });
 
   it('em runs depois do primeiro Renascer guia Oficina → Templo → Mundo Radiante → novas construções → Renascer de novo', () => {
@@ -182,25 +185,76 @@ describe('próximo objetivo (faixa de orientação)', () => {
     expect(portalGoal.title).toBe('Abra um Portal Estelar');
     expect(portalGoal.progress).toBeCloseTo(30_000_000 / 300_000_000, 6);
 
-    const prestigeAgain = getNextGoal(
+    // depois das três construções do Mundo Radiante, o objetivo vira o Mundo Estelar (100B)
+    const toStellar = getNextGoal(
       state({
         ...withTemple,
         totalEssence: 400_000_000,
+        essence: 0,
         generators: { ...withTemple.generators, observatory: 1, fountain: 1, portal: 1 },
         lightSeeds: 3,
       }),
     );
-    // com prestigeCount 1 o custo dobrou: floor(sqrt(400000000 / (500 * 2))) = floor(sqrt(400000)) = 632
+    expect(toStellar).toMatchObject({ id: 'stage_6', title: 'Alcance o estágio Mundo Estelar' });
+    expect(toStellar.progress).toBeCloseTo(400_000_000 / 100_000_000_000, 6);
+
+    const withRadiant = {
+      ...withTemple,
+      generators: { ...withTemple.generators, observatory: 1, fountain: 1, portal: 1 },
+    };
+    const rocketGoal = getNextGoal(state({ ...withRadiant, totalEssence: 1e11, essence: 4e9 }));
+    expect(rocketGoal.id).toBe('first_rocket');
+    expect(rocketGoal.title).toBe('Lance seu primeiro Foguete Semente');
+    expect(rocketGoal.progress).toBeCloseTo(4e9 / 8e9, 6);
+
+    const withRocket = { ...withRadiant, generators: { ...withRadiant.generators, rocket: 1 } };
+    const stationGoal = getNextGoal(state({ ...withRocket, totalEssence: 1e11, essence: 75e9 }));
+    expect(stationGoal.id).toBe('first_station');
+    expect(stationGoal.title).toBe('Ponha uma Estação Orbital no céu');
+    expect(stationGoal.progress).toBeCloseTo(75e9 / 150e9, 6);
+
+    const withStation = { ...withRocket, generators: { ...withRocket.generators, station: 1 } };
+    const beaconGoal = getNextGoal(state({ ...withStation, totalEssence: 1e11, essence: 1e12 }));
+    expect(beaconGoal.id).toBe('first_beacon');
+    expect(beaconGoal.title).toBe('Acenda um Farol Estelar');
+    expect(beaconGoal.progress).toBeCloseTo(1e12 / 2e12, 6);
+
+    // com a linha espacial completa, ainda em Mundo Estelar: precisa alcançar o Mundo Singular (10^24)
+    const withBeacon = { ...withStation, generators: { ...withStation.generators, beacon: 1 } };
+    const toSingular = getNextGoal(state({ ...withBeacon, totalEssence: 5e11, essence: 0 }));
+    expect(toSingular).toMatchObject({ id: 'stage_7', title: 'Alcance o estágio Mundo Singular' });
+    expect(toSingular.progress).toBeCloseTo(5e11 / 1e24, 6);
+
+    const forgeGoal = getNextGoal(state({ ...withBeacon, totalEssence: 1e24, essence: 5e22 }));
+    expect(forgeGoal.id).toBe('first_forge');
+    expect(forgeGoal.title).toBe('Acenda uma Forja Estelar');
+    expect(forgeGoal.progress).toBeCloseTo(5e22 / 1e23, 6);
+
+    const withForge = { ...withBeacon, generators: { ...withBeacon.generators, forge: 1 } };
+    const dysonGoal = getNextGoal(state({ ...withForge, totalEssence: 1e24, essence: 1e24 }));
+    expect(dysonGoal.id).toBe('first_dyson');
+    expect(dysonGoal.title).toBe('Monte um Manto Solar');
+    expect(dysonGoal.progress).toBeCloseTo(1e24 / 2e24, 6);
+
+    const withDyson = { ...withForge, generators: { ...withForge.generators, dyson: 1 } };
+    const singularityGoal = getNextGoal(state({ ...withDyson, totalEssence: 1e24, essence: 2e25 }));
+    expect(singularityGoal.id).toBe('first_singularity');
+    expect(singularityGoal.title).toBe('Domestique uma Singularidade');
+    expect(singularityGoal.progress).toBeCloseTo(2e25 / 4e25, 6);
+
+    const allBuilt = { ...withDyson, generators: { ...withDyson.generators, singularity: 1 } };
+    const prestigeAgain = getNextGoal(state({ ...allBuilt, totalEssence: 1e25, lightSeeds: 3 }));
+    // prestigeCount 1 → custo 1.000; 10 × log10(10^25 / 1.000) = 10 × 22 = 220
     expect(prestigeAgain).toMatchObject({ id: 'prestige', ready: true, progress: 1 });
-    expect(prestigeAgain.title).toBe('Renasça o mundo: +632 Sementes de Luz');
+    expect(prestigeAgain.title).toBe('Renasça o mundo: +220 Sementes de Luz');
   });
 
-  it('sem sementes suficientes no ciclo, mostra o total exigido (dobra a cada Renascer)', () => {
-    // 16º Renascer (prestigeCount 15): custo = 500 × 2^15 = 16.384.000 > 12M
+  it('sem sementes suficientes no ciclo, mostra o total exigido (cresce com o custo dobrado)', () => {
+    // 73º ciclo (prestigeCount 72): custo 500 × 2^72 ≈ 2,36 × 10^24 → exige ~2,97 × 10^24 para 1 semente
     const base: StateSeed = {
       hasClicked: true,
-      prestigeCount: 15,
-      totalEssence: 12_000_000,
+      prestigeCount: 72,
+      totalEssence: 1e24,
       essence: 0,
       generators: {
         rain: 1,
@@ -213,16 +267,24 @@ describe('próximo objetivo (faixa de orientação)', () => {
         observatory: 1,
         fountain: 1,
         portal: 1,
+        rocket: 1,
+        station: 1,
+        beacon: 1,
+        forge: 1,
+        dyson: 1,
+        singularity: 1,
       },
       upgrades: { touch: true },
     };
     const goal = getNextGoal(state(base));
     expect(goal.id).toBe('prestige_locked');
     expect(goal.ready).toBe(false);
-    expect(goal.progress).toBeCloseTo(12_000_000 / 16_384_000, 6);
-    expect(goal.detail).toBe('12.0M / 16.4M de essência gerada nesta run');
+    const requirement = getPrestigeRequirement(72);
+    expect(requirement).toBeGreaterThan(1e24);
+    expect(goal.progress).toBeCloseTo(1e24 / requirement, 6);
+    expect(goal.detail).toBe(`${formatNumber(1e24)} / ${formatNumber(requirement)} de essência gerada nesta run`);
 
-    const ready = getNextGoal(state({ ...base, totalEssence: 16_384_000 }));
+    const ready = getNextGoal(state({ ...base, totalEssence: requirement }));
     expect(ready.id).toBe('prestige');
     expect(ready.title).toBe('Renasça o mundo: +1 Semente de Luz');
   });

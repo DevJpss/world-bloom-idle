@@ -1,4 +1,4 @@
-import { countUnlockedAchievements, getWorldStage, UPGRADES } from './logic';
+import { countOwnedUpgrades, countTrailLevels, countUnlockedAchievements, getWorldStage, UPGRADES } from './logic';
 import type { GameState, GeneratorId, UpgradeId } from './types';
 
 // Coleta de eventos de jogo (anônima) para entender o comportamento dos jogadores e balancear.
@@ -45,7 +45,13 @@ export type TelemetrySnapshot = {
   eventsSeen: number;
   upgradesOwned: UpgradeId[];
   upgradesCount: number;
+  /** níveis de trilha comprados (soma de todas as trilhas) */
+  trailLevels: number;
+  /** upgrades comprados no total: únicos + níveis de trilha (catálogo de 300+) */
+  upgradesTotal: number;
   achievementsCount: number;
+  /** contratos cósmicos concluídos (progresso vitalício) */
+  contractsDone: number;
   generators: Record<GeneratorId, number>;
 };
 
@@ -74,7 +80,10 @@ export function buildTelemetrySnapshot(state: GameState): TelemetrySnapshot {
     eventsSeen: state.eventsSeen,
     upgradesOwned,
     upgradesCount: upgradesOwned.length,
+    trailLevels: countTrailLevels(state.trails),
+    upgradesTotal: countOwnedUpgrades(state),
     achievementsCount: countUnlockedAchievements(state.achievements),
+    contractsDone: state.contractsDone,
     generators: { ...state.generators },
   };
 }

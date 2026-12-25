@@ -2,6 +2,8 @@ import { memo, type CSSProperties } from 'react';
 import { STAGE_NAMES } from '../game/logic';
 import { SKY_MOMENT_LABELS, getSkyFromPhase } from './dayCycle';
 import { FlyingBird, Icon, Sprite } from './icons';
+import { filterWindowDecor, getWindowBlocks } from './windowLayout';
+import { Beacon, DysonSwarm, LaunchPad, OrbitalStation, Singularity, StarForge } from './WindowStructures';
 
 /**
  * Visualização interna do planeta: uma janela em close na superfície,
@@ -42,6 +44,18 @@ type PlanetInteriorProps = {
   hasFountain: boolean;
   /** Mundo Radiante: Portal Estelar aberto (gerador portal) */
   hasPortal: boolean;
+  /** Mundo Estelar: Foguete Semente na rampa (gerador rocket) */
+  hasRocket: boolean;
+  /** Mundo Estelar: Estação Orbital no céu (gerador station) */
+  hasStation: boolean;
+  /** Mundo Estelar: Farol Estelar no rochedo (gerador beacon) */
+  hasBeacon: boolean;
+  /** Mundo Singular: Forja Estelar flutuante (gerador forge) */
+  hasForge: boolean;
+  /** Mundo Singular: Manto Solar no topo do céu (gerador dyson) */
+  hasDyson: boolean;
+  /** Mundo Singular: Singularidade no céu (gerador singularity) */
+  hasSingularity: boolean;
   /** fase do ciclo dia/noite (0..1), já quantizada pela cena */
   skyPhase: number;
   eventType: WindowEventType | null;
@@ -365,6 +379,12 @@ export const PlanetInterior = memo(function PlanetInterior({
   hasObservatory,
   hasFountain,
   hasPortal,
+  hasRocket,
+  hasStation,
+  hasBeacon,
+  hasForge,
+  hasDyson,
+  hasSingularity,
   skyPhase,
   eventType,
   eventId,
@@ -376,10 +396,22 @@ export const PlanetInterior = memo(function PlanetInterior({
   const meteor = eventType === 'meteor' || eventType === 'shooting';
   const skyMomentLabel = eclipse ? 'Eclipse' : SKY_MOMENT_LABELS[sky.moment];
   const stageName = STAGE_NAMES[Math.max(0, Math.min(STAGE_NAMES.length - 1, stageLevel))];
-  // Quando a Fonte (praça) ou o Observatório (colina) existem, eles ocupam o lugar de uma árvore
-  const visibleTrees = WIN_TREES.filter(
-    (slot) => !(hasFountain && slot.x === 170) && !(hasObservatory && slot.x === 68),
-  );
+  // Zonas ocupadas por construções/lago: plantas e árvores que encostam nelas somem (windowLayout.ts).
+  // Assim o Observatório não fica em cima de um broto, a Fonte não esconde uma árvore, etc.
+  const blocks = getWindowBlocks({
+    stageLevel,
+    hasObservatory,
+    hasFountain,
+    hasBeacon,
+    hasPortal,
+    hasRocket,
+    hasVillage: hutCount > 0 || hasWorkshop || hasTemple,
+  });
+  const visibleTrees = filterWindowDecor(WIN_TREES, 'tree', blocks);
+  const visibleSprouts = filterWindowDecor(WIN_SPROUTS, 'sprout', blocks);
+  const visibleFlowers = filterWindowDecor(WIN_FLOWERS, 'flower', blocks);
+  const visibleForest = filterWindowDecor(WIN_FOREST_SLOTS, 'forest', blocks);
+  const hasSkyStructures = hasStation || hasForge || hasSingularity || hasDyson;
 
   // Eclipse acontece no sol atual da janela (se ele estiver visível); à noite,
   // usa um ponto fixo no céu para o sol e a lua não aparecerem atrás das colinas.
@@ -474,6 +506,16 @@ export const PlanetInterior = memo(function PlanetInterior({
             <stop offset="100%" stopColor="#6f7bff" stopOpacity="0" />
           </radialGradient>
         </defs>
+
+        {/* céu cósmico (eras 6/7): Manto Solar no topo, Estação Orbital, Singularidade e Forja Estelar */}
+        {hasSkyStructures && (
+          <g className="win-cosmic-sky">
+            {hasDyson && <DysonSwarm />}
+            {hasStation && <OrbitalStation x={86} y={38} />}
+            {hasSingularity && <Singularity x={200} y={36} />}
+            {hasForge && <StarForge x={312} y={40} />}
+          </g>
+        )}
 
         {/* serras ao fundo + colina do meio */}
         <path className="win-ridge-far" d={RIDGE_FAR_PATH} />
@@ -595,11 +637,11 @@ export const PlanetInterior = memo(function PlanetInterior({
           </g>
         )}
 
-        {/* floresta ao fundo (100+ / 250+ Árvores Anciãs) */}
-        {forestLevel > 0 && (
+        {/* floresta ao fundo (100+ / 250+ Árvores Anciãs), sem as árvores que encostam em construções */}
+        {forestLevel > 0 && visibleForest.length > 0 && (
           <GlassPlants
-            slots={WIN_FOREST_SLOTS}
-            count={forestLevel >= 2 ? 8 : 4}
+            slots={visibleForest}
+            count={forestLevel >= 2 ? 6 : 3}
             icon="tree"
             size={15}
             kind="tree"
@@ -608,17 +650,21 @@ export const PlanetInterior = memo(function PlanetInterior({
 
         {/* plantas (só aparecem conforme você compra) */}
         <GlassPlants slots={visibleTrees} count={treeCount} icon="tree" size={27} kind="tree" boost={treeBoost} />
-        <GlassPlants slots={WIN_SPROUTS} count={sproutCount} icon="sprout" size={13} kind="sprout" />
-        <GlassPlants slots={WIN_FLOWERS} count={flowerCount} icon="flower" size={13} kind="flower" />
+        <GlassPlants slots={visibleSprouts} count={sproutCount} icon="sprout" size={13} kind="sprout" />
+        <GlassPlants slots={visibleFlowers} count={flowerCount} icon="flower" size={13} kind="flower" />
 
         {/* civilização: Oficina e Templo ficam atrás das cabanas */}
         {hasWorkshop && <Workshop x={274} y={134.8} />}
         {hasTemple && <Temple x={228} y={132} />}
 
-        {/* Mundo Radiante: Observatório (colina esquerda), Fonte (praça) e Portal Estelar (direita) */}
+        {/* Mundo Radiante: Observatório (colina esquerda), Fonte (praça) e Portal Estelar (margem direita do lago) */}
         {hasObservatory && <Observatory x={54} y={131} />}
-        {hasFountain && <Fountain x={181} y={131} />}
-        {hasPortal && <Portal x={374} y={139} />}
+        {hasFountain && <Fountain x={180} y={131} />}
+        {hasPortal && <Portal x={368} y={138.4} />}
+
+        {/* Mundo Estelar: Farol Estelar no rochedo esquerdo e rampa do Foguete Semente no extremo direito */}
+        {hasBeacon && <Beacon x={16} y={135.4} />}
+        {hasRocket && <LaunchPad x={388} y={135.8} />}
 
         {/* vila (gerador Cabana): 1–3 casinhas; 2+ solta fumaça; 3 forma a vila com fogueira */}
         {hutCount > 0 && (
@@ -781,8 +827,12 @@ export const PlanetInterior = memo(function PlanetInterior({
           ))}
           {hutCount >= 3 && <circle className="win-fire-glow" cx="239" cy="137" r="15" fill="url(#winWarmGlow)" />}
           {hasObservatory && <circle className="win-window-glow" cx="42.4" cy="122.4" r="6" fill="url(#winWarmGlow)" />}
-          {hasPortal && <circle className="win-portal-night" cx="374" cy="119" r="17" fill="url(#winPortalGlow)" />}
-          {hasFountain && <circle className="win-fountain-glow" cx="181" cy="127" r="10" fill="url(#winPortalGlow)" />}
+          {hasPortal && <circle className="win-portal-night" cx="368" cy="118.4" r="17" fill="url(#winPortalGlow)" />}
+          {hasFountain && <circle className="win-fountain-glow" cx="180" cy="127" r="10" fill="url(#winPortalGlow)" />}
+          {hasBeacon && <circle className="win-window-glow" cx="16" cy="97.4" r="9" fill="url(#winWarmGlow)" />}
+          {hasRocket && <circle className="win-window-glow" cx="388" cy="129.4" r="6" fill="url(#winWarmGlow)" />}
+          {hasStation && <circle className="win-portal-night" cx="86" cy="34" r="13" fill="url(#winPortalGlow)" />}
+          {hasForge && <circle className="win-window-glow" cx="312" cy="33" r="12" fill="url(#winWarmGlow)" />}
           {stageLevel >= 2 && (
             <g className="win-fireflies">
               <circle cx="88" cy="108" r="1.1" />

@@ -1,35 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACHIEVEMENTS,
+  ACHIEVEMENT_CATALOG_SIZE,
+  ACHIEVEMENT_GROUP_TITLES,
   applyAchievements,
   applySpaceEvent,
   buyGenerator,
+  buyTrail,
   buyUpgrade,
+  canBuyTrail,
   canBuyUpgrade,
   canPrestige,
   CLICK_COMBO_MAX,
   CLICK_COMBO_WINDOW,
   CLICK_EPS_SHARE,
+  countOwnedUpgrades,
   devAddEssence,
   devAddGenerators,
   devJumpStage,
+  devMaxTrails,
   devSimulate,
   devUnlockUpgrades,
   ECLIPSE_BUFF_MULT,
   ECLIPSE_BUFF_SECONDS,
+  ERA_ECHO_BONUS,
   formatDuration,
   formatFullNumber,
   countUnlockedAchievements,
   formatNumber,
   formatRate,
+  generateAutoEssence,
   generateEssence,
   GENERATORS,
   getActiveBuffLabel,
+  getActiveContract,
+  getClickComboMax,
   getClickComboMultiplier,
   getClickComboWindow,
   getClickGain,
   getClickValue,
+  getContractSpec,
+  getEraEchoMultiplier,
   getEventBuffMultiplier,
+  getEventDurationMultiplier,
+  getEventPowerMultiplier,
   getGeneratorBulkCost,
   getGeneratorCost,
   getGlobalMultiplier,
@@ -42,24 +56,34 @@ import {
   getPrestigeGain,
   getPrestigeRequirement,
   getProductionBreakdown,
+  getTotalEssencePerSecond,
+  getTrailCost,
   getUpgradeUnlockStage,
+  getWorldStage,
+  INITIAL_STATE,
+  isAutoClickUnlocked,
+  isContractsUnlocked,
+  isStewardUnlocked,
+  isTrailUnlocked,
   isUpgradeUnlocked,
+  METEOR_BUFF_MULT,
+  METEOR_BUFF_SECONDS,
   OFFLINE_CAP_BASE_SECONDS,
   pickSpaceEventKind,
   PRESTIGE_COST_GROWTH,
   PRESTIGE_SEED_BONUS,
+  PRESTIGE_SEED_RATE,
   SPACE_EVENT_FIRST_DELAY_MS,
   SPACE_EVENT_GAP_MAX_MS,
   SPACE_EVENT_GAP_MIN_MS,
-  getTotalEssencePerSecond,
-  getWorldStage,
-  INITIAL_STATE,
-  METEOR_BUFF_MULT,
-  METEOR_BUFF_SECONDS,
   prestige,
   recalcDerived,
   SHOOTING_STAR_BONUS_SECONDS,
   tick,
+  TRAIL_GENERATOR_MAX_LEVEL,
+  TRAIL_LEVELS_TOTAL,
+  TRAILS,
+  UPGRADE_CATALOG_SIZE,
   UPGRADES,
 } from './logic';
 import type { GameState } from './types';
@@ -236,11 +260,12 @@ describe('multiplicadores e estágios', () => {
     expect(getTotalEssencePerSecond(state)).toBeCloseTo(0.2, 6);
 
     const all = devUnlockUpgrades(state);
-    // único upgrade de clique continua sendo o Toque de Vida (x2)
-    expect(getClickValue(all)).toBeCloseTo(2 * (1 + CLICK_EPS_SHARE * all.essencePerSecond), 6);
-    // chuva: Nuvem Carregada x2 · globais: Canção x2, Sinfonia x1,5, Coração x1,5, Cosmos x1,5 (x6,75) · bônus das conquistas
+    // upgrades de clique: Toque de Vida x2 × Toque de Cometa x2 = x4 (trilha de clique no nível 0)
+    expect(getClickValue(all)).toBeCloseTo(4 * (1 + CLICK_EPS_SHARE * all.essencePerSecond), 6);
+    // chuva: Nuvem Carregada x2 · globais: Canção x2, Sinfonia/Coração do Mundo/Cosmos/Constelação x1,5^4,
+    // Despertar do Cosmos x2 = x20,25 · bônus das conquistas (totalEssence 0 = era 0, sem eco)
     expect(all.essencePerSecond).toBeCloseTo(
-      0.1 * 2 * 2 * 6.75 * getGlobalMultiplier(all),
+      0.1 * 2 * 2 * 20.25 * getGlobalMultiplier(all),
       6,
     );
     expect(Object.values(all.upgrades).every(Boolean)).toBe(true);
@@ -323,7 +348,7 @@ describe('multiplicadores e estágios', () => {
     expect(getOfflineCapSeconds({ ...INITIAL_STATE.upgrades, cup: true })).toBe(24 * 3600);
   });
 
-  it('estágios do mundo por total de essência (6 eras)', () => {
+  it('estágios do mundo por total de essência (8 eras: 0..7)', () => {
     expect(getWorldStage(0).level).toBe(0);
     expect(getWorldStage(30)).toEqual({ name: 'Esfriando', level: 1 });
     expect(getWorldStage(200)).toEqual({ name: 'Brotando', level: 2 });
@@ -332,7 +357,11 @@ describe('multiplicadores e estágios', () => {
     expect(getWorldStage(25_000)).toEqual({ name: 'Mundo Vivo', level: 4 });
     expect(getWorldStage(9_999_999)).toEqual({ name: 'Mundo Vivo', level: 4 });
     expect(getWorldStage(10_000_000)).toEqual({ name: 'Mundo Radiante', level: 5 });
-    expect(getWorldStage(25_000_000_000)).toEqual({ name: 'Mundo Radiante', level: 5 });
+    expect(getWorldStage(99_999_999_999)).toEqual({ name: 'Mundo Radiante', level: 5 });
+    expect(getWorldStage(100_000_000_000)).toEqual({ name: 'Mundo Estelar', level: 6 });
+    expect(getWorldStage(1e21)).toEqual({ name: 'Mundo Estelar', level: 6 });
+    expect(getWorldStage(1e24)).toEqual({ name: 'Mundo Singular', level: 7 });
+    expect(getWorldStage(1e40)).toEqual({ name: 'Mundo Singular', level: 7 });
   });
 
   it('geradores são desbloqueados pela era do mundo', () => {
@@ -381,9 +410,9 @@ describe('multiplicadores e estágios', () => {
     const base = makeState({ generators: { ...INITIAL_STATE.generators, rain: 25 } });
     expect(getTotalEssencePerSecond(base)).toBeCloseTo(0.1 * 25 * 2, 6);
 
-    const all = devUnlockUpgrades(base); // nuvem x2, marco x2, globais x6,75 e bônus de conquistas
+    const all = devUnlockUpgrades(base); // nuvem x2, marco x2, globais x20,25 e bônus de conquistas (era 0, sem eco)
     expect(all.essencePerSecond).toBeCloseTo(
-      0.1 * 25 * 2 * 2 * 6.75 * getGlobalMultiplier(all),
+      0.1 * 25 * 2 * 2 * 20.25 * getGlobalMultiplier(all),
       6,
     );
   });
@@ -398,23 +427,13 @@ describe('ferramentas de desenvolvimento', () => {
 
   it('devAddGenerators soma e recalcula a produção', () => {
     const next = devAddGenerators(makeState(), 10);
-    expect(next.generators).toEqual({
-      rain: 10,
-      seed: 10,
-      tree: 10,
-      bird: 10,
-      village: 10,
-      workshop: 10,
-      temple: 10,
-      observatory: 10,
-      fountain: 10,
-      portal: 10,
-    });
+    expect(next.generators).toEqual({ ...INITIAL_STATE.generators, ...Object.fromEntries(GENERATORS.map((g) => [g.id, 10])) });
+    expect(Object.keys(next.generators)).toHaveLength(16);
     expect(next.essencePerSecond).toBeGreaterThan(0);
   });
 
-  it('devJumpStage posiciona no estágio pedido', () => {
-    for (let level = 0; level <= 5; level++) {
+  it('devJumpStage posiciona no estágio pedido (0..7)', () => {
+    for (let level = 0; level <= 7; level++) {
       const jumped = devJumpStage(makeState({ totalEssence: 9999 }), level);
       expect(getWorldStage(jumped.totalEssence).level).toBe(level);
     }
@@ -427,13 +446,14 @@ describe('ferramentas de desenvolvimento', () => {
     expect(next.totalEssence).toBeCloseTo(60, 5);
   });
 
-  it('UPGRADES tem 17 definições únicas, ordenadas por custo e cobrindo todos os geradores + utilidades', () => {
-    expect(UPGRADES).toHaveLength(17);
+  it('UPGRADES tem 30 definições únicas, ordenadas por custo, cobrindo todos os 16 geradores + utilidades', () => {
+    expect(UPGRADES).toHaveLength(30);
     expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
     const costs = UPGRADES.map((u) => u.cost);
     expect(costs).toEqual([...costs].sort((a, b) => a - b));
 
     const generatorUpgrades = UPGRADES.filter((u) => u.target === 'generator');
+    expect(generatorUpgrades).toHaveLength(GENERATORS.length);
     expect(new Set(generatorUpgrades.map((u) => u.generatorId))).toEqual(
       new Set(GENERATORS.map((g) => g.id)),
     );
@@ -441,6 +461,9 @@ describe('ferramentas de desenvolvimento', () => {
     expect(UPGRADES.some((u) => u.target === 'global')).toBe(true);
     expect(UPGRADES.some((u) => u.target === 'combo')).toBe(true);
     expect(UPGRADES.some((u) => u.target === 'offlineCap')).toBe(true);
+    expect(UPGRADES.some((u) => u.target === 'comboCap')).toBe(true);
+    expect(UPGRADES.some((u) => u.target === 'eventDuration')).toBe(true);
+    expect(UPGRADES.some((u) => u.target === 'eventPower')).toBe(true);
     for (const def of generatorUpgrades) {
       expect(def.multiplier).toBeGreaterThan(1);
     }
@@ -490,9 +513,20 @@ describe('conquistas', () => {
   });
 
   it('conquistas de longo prazo (pós-platina): essência 1M/100M/10B, sementes 50/250 e Renasceres 5/10', () => {
-    expect(ACHIEVEMENTS).toHaveLength(32);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(32);
-    expect(Object.keys(INITIAL_STATE.achievements)).toHaveLength(32);
+    // catálogo grande: 32 históricas + novas manuais + centenas geradas (meta: 300+)
+    expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(300);
+    expect(ACHIEVEMENT_CATALOG_SIZE).toBe(ACHIEVEMENTS.length);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length);
+    expect(Object.keys(INITIAL_STATE.achievements)).toHaveLength(ACHIEVEMENTS.length);
+    for (const def of ACHIEVEMENTS) {
+      expect(def.group).toBeTruthy();
+      expect(ACHIEVEMENT_GROUP_TITLES[def.group]).toBeTruthy();
+    }
+    // distribuição por grupos: cada gerador tem um grupo com 10 conquistas (primeira + escada)
+    for (const gen of GENERATORS) {
+      const group = `gen_${gen.id}`;
+      expect(ACHIEVEMENTS.filter((a) => a.group === group).length).toBeGreaterThanOrEqual(9);
+    }
 
     const oneM = applyAchievements(makeState({ lifetimeEssence: 1_000_000 }));
     expect(oneM.achievements.essence_1m).toBe(true);
@@ -563,47 +597,55 @@ describe('conquistas', () => {
 });
 
 describe('prestígio (renascer)', () => {
-  it('ganho = floor(sqrt(total / (500 × 2^renascimentos))) a partir de 5.000; o custo dobra a cada Renascer', () => {
+  it('ganho logarítmico: floor(10 × log10(total / (500 × 2^renasceres))) a partir de 5.000; o custo dobra a cada Renascer', () => {
     expect(getPrestigeGain(0)).toBe(0);
     expect(getPrestigeGain(1999)).toBe(0);
     expect(getPrestigeGain(4999)).toBe(0);
-    expect(getPrestigeGain(5000)).toBe(3); // 1º Renascer: sqrt(10) = 3.16
-    expect(getPrestigeGain(20_000)).toBe(6); // sqrt(40) = 6.32
-    expect(getPrestigeGain(18_000)).toBe(6); // sqrt(36) = 6
-    expect(getPrestigeGain(1_800_000)).toBe(60); // sqrt(3600) = 60
+    expect(getPrestigeGain(5000)).toBe(10); // 10 × log10(10) = 10
+    expect(getPrestigeGain(20_000)).toBe(16); // 10 × log10(40) = 16,02
+    expect(getPrestigeGain(18_000)).toBe(15); // 10 × log10(36) = 15,56
+    expect(getPrestigeGain(1_800_000)).toBe(35); // 10 × log10(3600) = 35,56
+    expect(PRESTIGE_SEED_RATE).toBe(10);
 
-    // o custo das sementes dobra a cada Renascer: o mesmo total rende cada vez menos
-    expect(getPrestigeGain(5000, 1)).toBe(2); // sqrt(5)
-    expect(getPrestigeGain(5000, 2)).toBe(1); // sqrt(2.5)
-    expect(getPrestigeGain(5000, 3)).toBe(1); // sqrt(1.25)
+    // o custo das sementes dobra a cada Renascer: o mesmo total rende menos (~3 sementes a menos por ciclo)
+    expect(getPrestigeGain(5000, 1)).toBe(6); // 10 × log10(5) = 6,99
+    expect(getPrestigeGain(5000, 2)).toBe(3); // 10 × log10(2,5) = 3,98
+    expect(getPrestigeGain(5000, 3)).toBe(0); // custo 4.000, razão 1,25 → 0,97
     expect(getPrestigeGain(5000, 4)).toBe(0); // custo 8.000 > total
-    expect(getPrestigeGain(8000, 4)).toBe(1); // sqrt(1)
-    expect(getPrestigeGain(20_000, 1)).toBe(4); // sqrt(20)
-    expect(getPrestigeGain(20_000, 2)).toBe(3); // sqrt(10)
-    expect(getPrestigeGain(20_000, 3)).toBe(2); // sqrt(5)
-    expect(getPrestigeGain(100_000_000, 0)).toBe(447);
-    expect(getPrestigeGain(100_000_000, 1)).toBe(316);
+    expect(getPrestigeGain(8000, 4)).toBe(0); // razão 1 → 0
+    expect(getPrestigeGain(getPrestigeRequirement(4), 4)).toBe(1); // limiar exato rende 1
+    expect(getPrestigeGain(20_000, 1)).toBe(13); // 10 × log10(20)
+    expect(getPrestigeGain(20_000, 2)).toBe(10); // 10 × log10(10)
+    expect(getPrestigeGain(20_000, 3)).toBe(6); // 10 × log10(5)
+    expect(getPrestigeGain(100_000_000, 0)).toBe(53); // 10 × log10(200.000)
+    expect(getPrestigeGain(100_000_000, 1)).toBe(50);
+    // eras tardias não explodem: 10^24 na run rende centenas de sementes, não milhões
+    expect(getPrestigeGain(1e24, 0)).toBe(213);
+    expect(getPrestigeGain(1e24, 20)).toBe(152);
 
-    expect(PRESTIGE_SEED_BONUS).toBe(0.02);
     expect(PRESTIGE_COST_GROWTH).toBe(2);
     expect(getPrestigeCostMultiplier(0)).toBe(1);
     expect(getPrestigeCostMultiplier(3)).toBe(8);
     expect(getPrestigeCostMultiplier(-5)).toBe(1);
     expect(getPrestigeRequirement(0)).toBe(5000);
-    expect(getPrestigeRequirement(3)).toBe(5000); // custo 4.000, vale o mínimo de 5.000
-    expect(getPrestigeRequirement(4)).toBe(8000);
-    expect(getPrestigeRequirement(6)).toBe(32_000);
+    expect(getPrestigeRequirement(2)).toBe(5000); // custo 2.000 × 1,259 = 2.518, vale o mínimo de 5.000
+    expect(getPrestigeRequirement(3)).toBe(5036); // 4.000 × 1,259 = 5.035,7
+    expect(getPrestigeRequirement(4)).toBe(10072); // 8.000 × 1,259 = 10.071,4
+    expect(getPrestigeRequirement(6)).toBe(40286); // 32.000 × 1,259
   });
 
-  it('não pode renascer sem essência suficiente (mínimo 5.000)', () => {
+  it('não pode renascer sem essência suficiente (mínimo 5.000 e o limiar do ciclo)', () => {
     for (const total of [0, 1999, 2000, 4999]) {
       const state = makeState({ totalEssence: total });
       expect(canPrestige(state)).toBe(false);
       expect(prestige(state)).toBe(state);
     }
-    // depois de vários Renasceres o mínimo efetivo sobe (custo dobra a cada ciclo)
-    expect(canPrestige(makeState({ totalEssence: 5000, prestigeCount: 4 }))).toBe(false);
-    expect(canPrestige(makeState({ totalEssence: 8000, prestigeCount: 4 }))).toBe(true);
+    // depois de vários Renasceres o mínimo efetivo sobe: no 5º ciclo precisa de 10.072
+    expect(canPrestige(makeState({ totalEssence: 8000, prestigeCount: 4 }))).toBe(false);
+    expect(canPrestige(makeState({ totalEssence: getPrestigeRequirement(4), prestigeCount: 4 }))).toBe(true);
+    // em ciclos altos o limiar fica enorme (ciclo 72 → ~2,97 × 10^24)
+    expect(canPrestige(makeState({ totalEssence: 1e24, prestigeCount: 72 }))).toBe(false);
+    expect(canPrestige(makeState({ totalEssence: getPrestigeRequirement(72), prestigeCount: 72 }))).toBe(true);
   });
 
   it('renascer zera a run, mantém conquistas e dá sementes', () => {
@@ -613,6 +655,7 @@ describe('prestígio (renascer)', () => {
         totalEssence: 18_000,
         lifetimeEssence: 50_000,
         generators: {
+          ...INITIAL_STATE.generators,
           rain: 30,
           seed: 5,
           tree: 2,
@@ -620,12 +663,11 @@ describe('prestígio (renascer)', () => {
           village: 2,
           workshop: 1,
           temple: 1,
-          observatory: 0,
-          fountain: 0,
-          portal: 0,
         },
         upgrades: { ...INITIAL_STATE.upgrades, touch: true, cloud: true },
+        trails: { ...INITIAL_STATE.trails, gen_rain: 4, global: 2 },
         achievements: { ...INITIAL_STATE.achievements, first_touch: true, first_rain: true, milestone: true },
+        contractsDone: 3,
         totalClicks: 77,
         playTimeSeconds: 500,
         runTimeSeconds: 120,
@@ -642,25 +684,16 @@ describe('prestígio (renascer)', () => {
     expect(canPrestige(before)).toBe(true);
 
     const after = prestige(before);
-    const gain = getPrestigeGain(18_000); // 6
-    expect(gain).toBe(6);
+    const gain = getPrestigeGain(18_000); // 10 × log10(36) = 15
+    expect(gain).toBe(15);
     expect(after.essence).toBe(0);
     expect(after.totalEssence).toBe(0);
-    expect(after.generators).toEqual({
-      rain: 0,
-      seed: 0,
-      tree: 0,
-      bird: 0,
-      village: 0,
-      workshop: 0,
-      temple: 0,
-      observatory: 0,
-      fountain: 0,
-      portal: 0,
-    });
+    expect(after.generators).toEqual(INITIAL_STATE.generators);
     expect(after.upgrades).toEqual(INITIAL_STATE.upgrades);
-    expect(after.lightSeeds).toBe(7);
+    expect(after.trails).toEqual(INITIAL_STATE.trails);
+    expect(after.lightSeeds).toBe(16);
     expect(after.prestigeCount).toBe(1);
+    expect(after.contractsDone).toBe(3);
     expect(after.clickCombo).toBe(0);
     expect(after.clickComboTime).toBe(0);
     expect(after.runTimeSeconds).toBe(0);
@@ -674,13 +707,13 @@ describe('prestígio (renascer)', () => {
     expect(after.achievements.first_touch).toBe(true);
     expect(after.achievements.prestige_first).toBe(true);
     expect(after.essencePerSecond).toBe(0);
-    // +14% (7 sementes × 2%) * bônus das conquistas
+    // +32% (16 sementes × 2%) × bônus das conquistas
     expect(getGlobalMultiplier(after)).toBeCloseTo(
-      (1 + PRESTIGE_SEED_BONUS * 7) * (1 + 0.01 * countUnlockedAchievements(after.achievements)),
+      (1 + PRESTIGE_SEED_BONUS * 16) * (1 + 0.01 * countUnlockedAchievements(after.achievements)),
       6,
     );
-    // já no 2º ciclo o próximo Renascer custa o dobro
-    expect(getPrestigeGain(18_000, after.prestigeCount)).toBe(4);
+    // já no 2º ciclo o próximo Renascer custa o dobro: 10 × log10(18/1) = 12
+    expect(getPrestigeGain(18_000, after.prestigeCount)).toBe(12);
     expect(after.achievements.prestige_first).toBe(true);
     expect(after.achievements.all_upgrades).toBe(false);
     expect(after.achievements.living_world).toBe(false);
@@ -718,7 +751,7 @@ describe('Oficina e Templo (civilização)', () => {
     expect(two.essencePerSecond).toBeGreaterThan(one.essencePerSecond);
   });
 
-  it('a lista de geradores tem 10 tipos e inclui as construções do Mundo Radiante', () => {
+  it('a lista de geradores tem 16 tipos: 10 originais + 6 do Mundo Estelar e do Mundo Singular', () => {
     expect(GENERATORS.map((g) => g.id)).toEqual([
       'rain',
       'seed',
@@ -730,7 +763,30 @@ describe('Oficina e Templo (civilização)', () => {
       'observatory',
       'fountain',
       'portal',
+      'rocket',
+      'station',
+      'beacon',
+      'forge',
+      'dyson',
+      'singularity',
     ]);
+    expect(GENERATORS.filter((g) => g.minStage === 6).map((g) => g.id)).toEqual(['rocket', 'station', 'beacon']);
+    expect(GENERATORS.filter((g) => g.minStage === 7).map((g) => g.id)).toEqual(['forge', 'dyson', 'singularity']);
+  });
+
+  it('eras 6 e 7: geradores só desbloqueiam ao alcançar Mundo Estelar (100B) e Mundo Singular (10^24)', () => {
+    for (const id of ['rocket', 'station', 'beacon'] as const) {
+      const early = makeState({ essence: 1e40, totalEssence: 99_999_999_999 });
+      expect(buyGenerator(early, id)).toBe(early);
+      const ok = buyGenerator(makeState({ essence: 1e40, totalEssence: 100_000_000_000 }), id);
+      expect(ok.generators[id]).toBe(1);
+    }
+    for (const id of ['forge', 'dyson', 'singularity'] as const) {
+      const early = makeState({ essence: 1e40, totalEssence: 9.999e20 });
+      expect(buyGenerator(early, id)).toBe(early);
+      const ok = buyGenerator(makeState({ essence: 1e40, totalEssence: 1e24 }), id);
+      expect(ok.generators[id]).toBe(1);
+    }
   });
 
   it('Mundo Radiante (era 5): Observatório, Fonte e Portal só desbloqueiam com 10M de essência na run', () => {
@@ -886,5 +942,230 @@ describe('ritmo dos eventos espaciais', () => {
     const counts = { meteor: 0, shooting: 0, eclipse: 0 };
     for (let i = 0; i < 1000; i++) counts[pickSpaceEventKind((i + 0.5) / 1000)]++;
     expect(counts).toEqual({ meteor: 450, shooting: 350, eclipse: 200 });
+  });
+});
+
+describe('eras 6 e 7: geradores, eco da época e trilhas', () => {
+  it('Eco da Época: +25% por era passada desde a era do gerador', () => {
+    expect(ERA_ECHO_BONUS).toBe(0.25);
+    expect(getEraEchoMultiplier(0, 0)).toBe(1);
+    expect(getEraEchoMultiplier(0, 5)).toBe(2.25);
+    expect(getEraEchoMultiplier(4, 5)).toBe(1.25);
+    expect(getEraEchoMultiplier(5, 5)).toBe(1);
+    expect(getEraEchoMultiplier(5, 7)).toBe(1.5);
+    expect(getEraEchoMultiplier(6, 5)).toBe(1);
+    // produção: 1 chuva na era 5 = 0,1 × 2,25; na era 7 = 0,1 × 2,75
+    const era5 = recalcDerived(makeState({ totalEssence: 10_000_000, generators: { ...INITIAL_STATE.generators, rain: 1 } }));
+    expect(era5.essencePerSecond).toBeCloseTo(0.1 * 2.25, 6);
+    const era7 = recalcDerived(makeState({ totalEssence: 1e24, generators: { ...INITIAL_STATE.generators, rain: 1 } }));
+    expect(era7.essencePerSecond).toBeCloseTo(0.1 * 2.75, 6);
+    // gerador da própria era ainda não tem eco
+    const rocket = recalcDerived(makeState({ totalEssence: 1e11, generators: { ...INITIAL_STATE.generators, rocket: 1 } }));
+    expect(rocket.essencePerSecond).toBeCloseTo(70_000_000, 6);
+  });
+
+  it('catálogo de upgrades: 30 únicos + trilhas repetíveis = 300+ upgrades', () => {
+    expect(TRAILS.length).toBe(23);
+    expect(TRAIL_LEVELS_TOTAL).toBeGreaterThanOrEqual(250);
+    expect(UPGRADE_CATALOG_SIZE).toBeGreaterThanOrEqual(300);
+    expect(UPGRADE_CATALOG_SIZE).toBe(UPGRADES.length + TRAIL_LEVELS_TOTAL);
+    // cada gerador tem sua trilha, começando na era dele, e seu upgrade único x2
+    for (const gen of GENERATORS) {
+      const trail = TRAILS.find((t) => t.id === `gen_${gen.id}`);
+      expect(trail).toBeTruthy();
+      expect(trail!.minStage).toBe(gen.minStage);
+      expect(trail!.maxLevel).toBe(TRAIL_GENERATOR_MAX_LEVEL);
+      expect(trail!.multiplier).toBe(2);
+      expect(UPGRADES.some((u) => u.target === 'generator' && u.generatorId === gen.id)).toBe(true);
+    }
+  });
+
+  it('trilhas: custo cresce pelo custo do nível, efeito multiplica produção, clique e Pulso', () => {
+    const rainTrail = TRAILS.find((t) => t.id === 'gen_rain')!;
+    expect(getTrailCost(rainTrail, 0)).toBe(rainTrail.baseCost);
+    expect(getTrailCost(rainTrail, 1)).toBe(Math.ceil(rainTrail.baseCost * rainTrail.costMultiplier));
+    // trilha do gerador: chuva ×2 no nível 1 (e ×4 no nível 2)
+    const base = recalcDerived(
+      makeState({ essence: 1e9, totalEssence: 0, generators: { ...INITIAL_STATE.generators, rain: 1 } }),
+    );
+    expect(base.essencePerSecond).toBeCloseTo(0.1, 6);
+    expect(canBuyTrail(base, rainTrail)).toBe(true);
+    const bought = buyTrail(base, 'gen_rain');
+    expect(bought.trails.gen_rain).toBe(1);
+    expect(bought.essence).toBe(base.essence - getTrailCost(rainTrail, 0));
+    const growth = bought.essencePerSecond / base.essencePerSecond;
+    // ×2 da trilha × bônus das conquistas novas (Primeira chuva + Primeiro passo da trilha)
+    expect(growth).toBeCloseTo(2 * (getGlobalMultiplier(bought) / getGlobalMultiplier(base)), 6);
+    // não compra sem essência nem acima do máximo
+    const poor = { ...base, essence: 0 };
+    expect(buyTrail(poor, 'gen_rain')).toBe(poor);
+    const maxed = { ...base, essence: 1e40, trails: { ...base.trails, gen_rain: rainTrail.maxLevel } };
+    expect(canBuyTrail(maxed, rainTrail)).toBe(false);
+    expect(buyTrail(maxed, 'gen_rain')).toBe(maxed);
+    // trilha global ×1,5 e trilha de clique ×1,25
+    const g = buyTrail(base, 'global');
+    expect(g.essencePerSecond / base.essencePerSecond).toBeCloseTo(
+      1.5 * (getGlobalMultiplier(g) / getGlobalMultiplier(base)),
+      6,
+    );
+    const c = buyTrail(base, 'click');
+    expect(c.trails.click).toBe(1);
+    // o mesmo estado com a trilha de clique zerada: valor do clique exatamente ×1,25
+    expect(
+      getClickValue(c) / getClickValue({ ...c, trails: { ...c.trails, click: 0 } }),
+    ).toBeCloseTo(1.25, 6);
+    // trilha de Pulso Expansivo soma +1 pilha máxima; Pulso Maior dobra o teto (5 → 10)
+    expect(getClickComboMax(INITIAL_STATE.upgrades)).toBe(5);
+    expect(getClickComboMax({ ...INITIAL_STATE.upgrades, pulse_max: true })).toBe(10);
+    expect(
+      getClickComboMax({ ...INITIAL_STATE.upgrades, pulse_max: true }, { ...INITIAL_STATE.trails, comboMax: 3 }),
+    ).toBe(13);
+    // trilha do Cálice Eterno amplia o offline: 8h → 16h → 32h base; com o Cálice da Lua (x3), 96h
+    const cupUpgrades = { ...INITIAL_STATE.upgrades, cup: true };
+    expect(getOfflineCapSeconds(INITIAL_STATE.upgrades, { ...INITIAL_STATE.trails, offlineCap: 1 })).toBe(16 * 3600);
+    expect(getOfflineCapSeconds(cupUpgrades, { ...INITIAL_STATE.trails, offlineCap: 2 })).toBe(96 * 3600);
+    // trilha de evento + Olhos no Céu/Ecos do Cosmos ampliam duração e força dos buffs
+    expect(
+      getEventDurationMultiplier({ ...INITIAL_STATE.upgrades, sky_eyes: true }, { ...INITIAL_STATE.trails, eventDuration: 2 }),
+    ).toBeCloseTo(1.5 * 1.2 * 1.2, 6);
+    expect(
+      getEventPowerMultiplier({ ...INITIAL_STATE.upgrades, sky_echo: true }, { ...INITIAL_STATE.trails, eventPower: 2 }),
+    ).toBeCloseTo(1.25 * 1.15 * 1.15, 6);
+    // trilha bloqueada pela era não compra (eventPower exige Mundo Radiante)
+    const eventTrail = TRAILS.find((t) => t.id === 'eventPower')!;
+    expect(isTrailUnlocked(makeState({ totalEssence: 1000 }), eventTrail)).toBe(false);
+    expect(isTrailUnlocked(makeState({ totalEssence: 10_000_000 }), eventTrail)).toBe(true);
+    const earlyEvent = makeState({ essence: 1e40, totalEssence: 1000 });
+    expect(canBuyTrail(earlyEvent, eventTrail)).toBe(false);
+    expect(buyTrail(earlyEvent, 'eventPower')).toBe(earlyEvent);
+  });
+
+  it('Pulso Maior e trilhas de Pulso: cliques saturam em 10 (ou mais) pilhas', () => {
+    let s = makeState({ upgrades: { ...INITIAL_STATE.upgrades, pulse_max: true } });
+    for (let i = 0; i < 15; i++) s = generateEssence(s);
+    expect(s.clickCombo).toBe(10);
+    expect(getClickComboMultiplier(s)).toBeCloseTo(3, 6); // 1 + 0,2 × 10
+    const upgraded = makeState({
+      upgrades: { ...INITIAL_STATE.upgrades, pulse_max: true, pulse: true, pulse_flow: true },
+    });
+    expect(getClickComboWindow(upgraded.upgrades)).toBeCloseTo(1.3 * 1.7 * 2, 6);
+    expect(
+      getClickComboWindow(upgraded.upgrades, { ...INITIAL_STATE.trails, comboWindow: 1 }),
+    ).toBeCloseTo(1.3 * 1.7 * 2 * 1.5, 6);
+  });
+
+  it('upgrades novos: Toque de Cometa, Olhos no Céu, Ecos do Cosmos e globais de era (minStage)', () => {
+    const comet = UPGRADES.find((u) => u.id === 'comet')!;
+    const skyEyes = UPGRADES.find((u) => u.id === 'sky_eyes')!;
+    const constellation = UPGRADES.find((u) => u.id === 'constellation')!;
+    const prism = UPGRADES.find((u) => u.id === 'prism')!;
+    expect(getUpgradeUnlockStage(skyEyes)).toBe(5);
+    expect(getUpgradeUnlockStage(constellation)).toBe(6);
+    expect(getUpgradeUnlockStage(prism)).toBe(6);
+    expect(getUpgradeUnlockStage(UPGRADES.find((u) => u.id === 'awakening')!)).toBe(7);
+    const early = makeState({ essence: 1e40, totalEssence: 100 });
+    expect(canBuyUpgrade(early, comet)).toBe(false);
+    expect(canBuyUpgrade(early, constellation)).toBe(false);
+    const late = makeState({ essence: 1e40, totalEssence: 1e24 });
+    expect(canBuyUpgrade(late, constellation)).toBe(true);
+    // clique: Toque de Vida × Toque de Cometa = x4
+    const clicked = makeState({ upgrades: { ...INITIAL_STATE.upgrades, touch: true, comet: true } });
+    expect(getClickValue({ ...clicked, essencePerSecond: 0 })).toBeCloseTo(4, 6);
+    // eventos: sem upgrades, multiplicadores neutros
+    expect(getEventDurationMultiplier(INITIAL_STATE.upgrades)).toBe(1);
+    expect(getEventPowerMultiplier(INITIAL_STATE.upgrades)).toBe(1);
+  });
+
+  it('cada gerador novo do Mundo Estelar/Singular tem produção e custo crescentes', () => {
+    const by = (id: string) => GENERATORS.find((g) => g.id === id)!;
+    const chain = ['rocket', 'station', 'beacon', 'forge', 'dyson', 'singularity'].map(by);
+    for (let i = 1; i < chain.length; i++) {
+      expect(chain[i].baseCost).toBeGreaterThan(chain[i - 1].baseCost);
+      expect(chain[i].baseProduction).toBeGreaterThan(chain[i - 1].baseProduction);
+      expect(chain[i].minStage).toBeGreaterThanOrEqual(chain[i - 1].minStage);
+    }
+    expect(chain[0].minStage).toBe(6);
+    expect(chain[5].minStage).toBe(7);
+  });
+});
+
+describe('eventos com upgrades de duração/força', () => {
+  it('Olhos no Céu e Ecos do Cosmos alteram buff e chuva de estrelas', () => {
+    const base = recalcDerived(
+      makeState({ essence: 0, totalEssence: 0, generators: { ...INITIAL_STATE.generators, rain: 10 } }),
+    );
+    const geared = { ...base, upgrades: { ...base.upgrades, sky_eyes: true, sky_echo: true } };
+    const eclipse = applySpaceEvent(geared, 'eclipse');
+    expect(eclipse.buffMult).toBeCloseTo(ECLIPSE_BUFF_MULT * 1.25, 6);
+    expect(eclipse.buffTime).toBeCloseTo(ECLIPSE_BUFF_SECONDS * 1.5, 6);
+    const meteor = applySpaceEvent(geared, 'meteor');
+    expect(meteor.buffMult).toBeCloseTo(METEOR_BUFF_MULT * 1.25, 6);
+    expect(meteor.buffTime).toBeCloseTo(METEOR_BUFF_SECONDS * 1.5, 6);
+    const shooting = applySpaceEvent(geared, 'shooting');
+    const bonus = geared.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS * 1.5;
+    expect(shooting.essence - geared.essence).toBeCloseTo(bonus, 6);
+  });
+});
+
+describe('contratos cósmicos, Mordomo Estelar e Toque automático', () => {
+  it('contratos só valem depois do 1º Renascer e pagam sementes + 1 min de produção', () => {
+    expect(isContractsUnlocked(makeState({ prestigeCount: 0 }))).toBe(false);
+    const fresh = makeState({ prestigeCount: 1, contractsDone: 0, lifetimeEssence: 0 });
+    expect(getActiveContract(fresh)).toMatchObject({ index: 0, metric: 'essence', target: 25_000, ready: false });
+    // ao cumprir o 1º contrato (25K vitalícios), recebe 1 semente + 60s de produção
+    const producing = recalcDerived(
+      makeState({
+        prestigeCount: 1,
+        contractsDone: 0,
+        lifetimeEssence: 24_999,
+        totalEssence: 0,
+        generators: { ...INITIAL_STATE.generators, rain: 100 },
+      }),
+    );
+    const completed = applyAchievements({ ...producing, lifetimeEssence: 30_000 });
+    expect(completed.contractsDone).toBeGreaterThanOrEqual(1);
+    expect(completed.lightSeeds).toBe(producing.lightSeeds + 1);
+    expect(completed.essence - producing.essence).toBeGreaterThanOrEqual(producing.essencePerSecond * 60);
+    // sem Renascer, o contador de contratos não anda
+    const locked = applyAchievements({ ...producing, prestigeCount: 0, lifetimeEssence: 1e9 });
+    expect(locked.contractsDone).toBe(0);
+  });
+
+  it('a sequência alterna essência → cliques → eventos → geradores → upgrades e as metas crescem', () => {
+    expect(getContractSpec(0).metric).toBe('essence');
+    expect(getContractSpec(1).metric).toBe('clicks');
+    expect(getContractSpec(2).metric).toBe('events');
+    expect(getContractSpec(3).metric).toBe('builders');
+    expect(getContractSpec(4).metric).toBe('upgrades');
+    expect(getContractSpec(5)).toEqual({ metric: 'essence', target: 25_000 * 5 });
+    // depois da escada de upgrades (12 tiers) volta para essência no mesmo tier
+    const far = getContractSpec(4 + 12 * 5);
+    expect(far.metric).toBe('essence');
+    expect(far.target).toBe(25_000 * 5 ** 12);
+    // recompensa em sementes cresce devagar (1 + 1 a cada 15 contratos)
+    const mid = makeState({ prestigeCount: 1, contractsDone: 30, lifetimeEssence: 0 });
+    expect(getActiveContract(mid).rewardSeeds).toBe(3);
+  });
+
+  it('mecânicas liberadas por era: Mordomo Estelar (6) e Toque automático (7)', () => {
+    expect(isStewardUnlocked(5)).toBe(false);
+    expect(isStewardUnlocked(6)).toBe(true);
+    expect(isAutoClickUnlocked(6)).toBe(false);
+    expect(isAutoClickUnlocked(7)).toBe(true);
+    // toque automático rende o valor base do clique (sem Pulso) e conta como clique
+    const s = makeState({ generators: { ...INITIAL_STATE.generators, rain: 10 } });
+    const auto = generateAutoEssence(s);
+    expect(auto.totalClicks).toBe(s.totalClicks + 1);
+    expect(auto.clickCombo).toBe(0);
+    expect(auto.essence - s.essence).toBeCloseTo(getClickValue(s), 6);
+  });
+
+  it('devMaxTrails leva todas as trilhas ao máximo e libera conquistas de trilha', () => {
+    const maxed = devMaxTrails(makeState({ totalEssence: 1e24 }));
+    for (const t of TRAILS) expect(maxed.trails[t.id]).toBe(t.maxLevel);
+    expect(maxed.achievements.first_trail).toBe(true);
+    expect(maxed.achievements.all_trails).toBe(true);
+    expect(countOwnedUpgrades(maxed)).toBe(TRAIL_LEVELS_TOTAL);
+    expect(TRAIL_LEVELS_TOTAL + UPGRADES.length).toBe(UPGRADE_CATALOG_SIZE);
   });
 });

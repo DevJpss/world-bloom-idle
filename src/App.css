@@ -4586,3 +4586,1104 @@
     opacity: 1 !important;
   }
 }
+
+/* ============================================================
+   EXPANSÃO v4 — Mundo Estelar / Mundo Singular, trilhas, contratos,
+   Mordomo Estelar, conquistas 300+, guarda-roupa e novas artes
+   ============================================================ */
+
+/* ---------------- HUD: chip de era 6/7 ---------------- */
+.stage-chip-6 {
+  color: #0f2550;
+  background: linear-gradient(180deg, #d3eaff 0%, #8cc4ff 100%);
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 3px 0 rgba(20, 48, 110, 0.55), 0 0 14px rgba(120, 180, 255, 0.35);
+}
+.stage-chip-7 {
+  color: #2c0f4d;
+  background: linear-gradient(180deg, #f2ccff 0%, #b28cff 100%);
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 3px 0 rgba(60, 20, 110, 0.55), 0 0 16px rgba(190, 130, 255, 0.4);
+}
+
+/* ---------------- aviso de evolução com a nota da era ---------------- */
+.stage-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.2;
+}
+.stage-toast-text small {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #cfe9ff;
+  opacity: 0.92;
+}
+
+/* ---------------- planeta: variantes das eras 6 e 7 ---------------- */
+.planet-stage-6 {
+  --surface: linear-gradient(180deg, #c3ecff 0%, #7cc7ff 100%);
+  --rim: #3f6fb8;
+  --base: #2b4f92;
+  --land-a: #7ff0c8;
+  --land-b: #5fe0c0;
+  --land-c: #b6ffe0;
+  --lava-opacity: 0;
+  --halo: rgba(140, 220, 255, 0.85);
+}
+.planet-stage-6 .world {
+  box-shadow:
+    0 14px 0 var(--base),
+    0 26px 38px rgba(20, 40, 100, 0.36),
+    0 0 46px rgba(120, 210, 255, 0.55);
+}
+.planet-stage-6 .mouth-smile { opacity: 0; }
+.planet-stage-6 .mouth-big { opacity: 1; }
+.planet-stage-7 {
+  --surface: linear-gradient(180deg, #e6d1ff 0%, #9a7dff 100%);
+  --rim: #5b3fb0;
+  --base: #3a2585;
+  --land-a: #8ff0d8;
+  --land-b: #6ad8ff;
+  --land-c: #ffe3a6;
+  --lava-opacity: 0;
+  --halo: rgba(255, 190, 140, 0.85);
+}
+.planet-stage-7 .world {
+  box-shadow:
+    0 14px 0 var(--base),
+    0 26px 38px rgba(40, 20, 90, 0.4),
+    0 0 54px rgba(255, 170, 220, 0.55),
+    0 0 96px rgba(150, 110, 255, 0.35);
+}
+.planet-stage-7 .mouth-smile { opacity: 0; }
+.planet-stage-7 .mouth-big { opacity: 1; }
+
+/* ---------------- planeta: cosmos no próprio globo (era 6+) ---------------- */
+.globe-flame {
+  animation: globeFlame 0.42s ease-in-out infinite alternate;
+}
+@keyframes globeFlame {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+.globe-stars path {
+  fill: #ffe08a;
+  animation: globeStar 3.2s ease-in-out infinite alternate;
+}
+.globe-stars path:nth-child(2) { animation-delay: 1s; fill: #ff9fcb; }
+.globe-stars path:nth-child(3) { animation-delay: 1.8s; fill: #bdeeff; }
+@keyframes globeStar {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* ---------------- guarda-roupa: cosméticos sobre o planeta ---------------- */
+.planet-cosmetic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 4;
+  filter: drop-shadow(0 4px 6px rgba(6, 8, 36, 0.45));
+  animation: cosmeticIn 260ms ease-out;
+}
+@keyframes cosmeticIn {
+  from { opacity: 0; scale: 0.9; }
+  to { opacity: 1; scale: 1; }
+}
+
+/* ---------------- ícones das novas construções/trilhas ---------------- */
+.gen-icon-rocket { background: radial-gradient(circle at 35% 28%, #fff1f0 0%, #ffb3a6 58%, #ff7a6b 100%); }
+.gen-icon-station { background: radial-gradient(circle at 35% 28%, #f0fbff 0%, #b3e9ff 58%, #6fd0ff 100%); }
+.gen-icon-beacon { background: radial-gradient(circle at 35% 28%, #fff8e6 0%, #ffe08a 58%, #ffb04a 100%); }
+.gen-icon-forge { background: radial-gradient(circle at 35% 28%, #f6f0ff 0%, #d3b8ff 58%, #a685ff 100%); }
+.gen-icon-dyson { background: radial-gradient(circle at 35% 28%, #fffbe6 0%, #ffd97a 58%, #ff9f5c 100%); }
+.gen-icon-singularity { background: radial-gradient(circle at 35% 28%, #f3d9ff 0%, #b48cff 55%, #4c2a9e 100%); }
+
+/* ---------------- loja: abas compactas para 4 categorias ---------------- */
+.shop-tabs {
+  gap: 5px;
+  padding: 12px 8px 8px;
+}
+.shop-tab {
+  gap: 4px;
+  padding: 8px 3px;
+  font-size: 12px;
+  border-radius: 12px;
+}
+.shop-tab > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------------- loja: divisórias de era e chips ---------------- */
+.gen-era-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 2px 0;
+  color: #9fb0ee;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gen-era-divider::before,
+.gen-era-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(160, 190, 255, 0.35));
+}
+.gen-era-divider::after {
+  background: linear-gradient(90deg, rgba(160, 190, 255, 0.35), transparent);
+}
+.gen-era-divider span {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(120, 140, 255, 0.16);
+  border: 1px solid rgba(160, 190, 255, 0.24);
+  color: #cfe0ff;
+}
+.gen-tags {
+  gap: 5px;
+}
+.gen-eco {
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  color: #0e3b31;
+  background: linear-gradient(180deg, #a9f7dc 0%, #63e5bd 100%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+}
+.up-era {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  color: #cfe0ff;
+  background: rgba(120, 150, 255, 0.18);
+  border: 1px solid rgba(160, 190, 255, 0.26);
+}
+.catalog-note {
+  margin: 0 2px 2px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 1.4;
+  color: #a9b6ef;
+}
+.catalog-note strong {
+  color: #eaf2ff;
+}
+
+/* ---------------- loja: cards de trilha (upgrades repetíveis) ---------------- */
+.trail-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  background: linear-gradient(180deg, rgba(56, 66, 156, 0.55) 0%, rgba(33, 38, 106, 0.66) 100%);
+  border: 1.5px solid rgba(150, 200, 255, 0.18);
+  border-radius: 18px;
+  box-shadow: 0 4px 0 rgba(6, 8, 32, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  padding: 10px 12px;
+  color: var(--text);
+  transition: transform 90ms ease, box-shadow 90ms ease, border-color 120ms ease, background 120ms ease;
+}
+.trail-card .trail-icon {
+  background: radial-gradient(circle at 35% 28%, #eef6ff 0%, #b6d4ff 58%, #86a8ff 100%);
+}
+.trail-card.can-buy {
+  border-color: rgba(111, 240, 192, 0.6);
+  background: linear-gradient(180deg, rgba(64, 88, 168, 0.6) 0%, rgba(36, 50, 122, 0.7) 100%);
+  box-shadow:
+    inset 4px 0 0 var(--mint),
+    0 4px 0 rgba(6, 24, 28, 0.6),
+    0 0 22px rgba(80, 230, 180, 0.14);
+}
+.trail-card.can-buy:hover {
+  transform: translateY(-1px);
+  border-color: rgba(111, 240, 192, 0.8);
+  box-shadow:
+    inset 4px 0 0 var(--mint),
+    0 6px 0 rgba(6, 24, 28, 0.6),
+    0 0 26px rgba(80, 230, 180, 0.22);
+}
+.trail-card.can-buy:active {
+  transform: translateY(2px);
+  box-shadow: inset 4px 0 0 var(--mint), 0 2px 0 rgba(6, 24, 28, 0.6);
+}
+.trail-card.locked {
+  opacity: 0.86;
+  background: linear-gradient(180deg, rgba(45, 52, 128, 0.42) 0%, rgba(26, 31, 88, 0.58) 100%);
+  border-color: rgba(150, 190, 255, 0.12);
+  box-shadow: 0 3px 0 rgba(6, 8, 32, 0.45);
+  cursor: not-allowed;
+}
+.trail-card.unreleased {
+  cursor: not-allowed;
+  opacity: 0.72;
+  background: repeating-linear-gradient(135deg, rgba(52, 60, 142, 0.42) 0 10px, rgba(35, 41, 105, 0.5) 10px 20px);
+}
+.trail-card.unreleased .up-emoji {
+  filter: grayscale(0.85) brightness(0.85);
+  opacity: 0.65;
+}
+.trail-card.bought {
+  cursor: default;
+  opacity: 1;
+  background: linear-gradient(180deg, rgba(52, 104, 104, 0.42) 0%, rgba(28, 72, 86, 0.55) 100%);
+  border-color: rgba(111, 240, 192, 0.28);
+  box-shadow: inset 4px 0 0 rgba(111, 240, 192, 0.65), 0 3px 0 rgba(5, 22, 24, 0.5);
+}
+.trail-card.bought .up-emoji {
+  background: radial-gradient(circle at 35% 28%, #f1fff6 0%, #a5f0c4 58%, #5fe3a1 100%);
+}
+.trail-card.bought .gen-owned {
+  color: var(--mint-ink);
+  background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.trail-card:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+.trail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 5px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.trail-now {
+  color: #cfe0ff;
+  font-weight: 600;
+}
+.trail-next {
+  color: #a9b6ef;
+}
+.trail-next strong {
+  color: var(--gold);
+  font-weight: 800;
+}
+.trail-card.can-buy .trail-next strong {
+  color: #9af8d6;
+}
+.trail-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 2px;
+}
+.trail-pips i {
+  width: 9px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(160, 185, 255, 0.22);
+}
+.trail-pips i.on {
+  background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%);
+  box-shadow: 0 0 6px rgba(111, 240, 192, 0.55);
+}
+
+/* ---------------- loja: contrato cósmico (após o 1º Renascer) ---------------- */
+.contract-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 8px 10px 0;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(86, 62, 150, 0.55) 0%, rgba(44, 36, 104, 0.7) 100%);
+  border: 1.5px solid rgba(190, 160, 255, 0.32);
+  box-shadow: inset 4px 0 0 #c9a6ff, 0 3px 0 rgba(6, 8, 32, 0.5);
+}
+.contract-strip.is-ready {
+  border-color: rgba(255, 211, 110, 0.7);
+  box-shadow: inset 4px 0 0 var(--gold), 0 3px 0 rgba(6, 8, 32, 0.5), 0 0 20px rgba(255, 211, 110, 0.25);
+}
+.contract-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #3a1f66;
+  background: radial-gradient(circle at 35% 28%, #f6ecff 0%, #d3b6ff 58%, #a98cff 100%);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+}
+.contract-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.contract-label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #d9c8ff;
+}
+.contract-label em {
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #a9b6ef;
+  font-size: 10px;
+}
+.contract-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.15;
+}
+.contract-detail {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  color: #c9d4ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.contract-bar {
+  display: block;
+  height: 5px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: rgba(12, 14, 48, 0.6);
+  overflow: hidden;
+}
+.contract-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #b48cff 0%, #ffe08a 100%);
+  transition: width 240ms linear;
+}
+.contract-reward {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.contract-reward span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.contract-reward small {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #a9b6ef;
+}
+.contract-flash {
+  border-color: rgba(190, 160, 255, 0.7) !important;
+  color: #f3eaff !important;
+  box-shadow: 0 6px 18px rgba(2, 4, 20, 0.42), 0 0 20px rgba(180, 140, 255, 0.25) !important;
+}
+
+/* ---------------- loja: Mordomo Estelar (automação da era 6) ---------------- */
+.steward-strip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 9px;
+  margin: 8px 10px 0;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(40, 62, 130, 0.6) 0%, rgba(28, 38, 96, 0.72) 100%);
+  border: 1.5px solid rgba(140, 200, 255, 0.34);
+  box-shadow: inset 4px 0 0 #6fd0ff, 0 3px 0 rgba(6, 8, 32, 0.5);
+}
+.steward-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #f0f8ff 0%, #b3dcff 58%, #7fb6ff 100%);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.2);
+}
+.steward-body {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.steward-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.15;
+}
+.steward-sub {
+  font-family: var(--font-body);
+  font-size: 10px;
+  color: #a9c4ef;
+  line-height: 1.25;
+}
+.steward-toggles {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.steward-toggle {
+  flex: 1 1 auto;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(150, 200, 255, 0.3);
+  background: rgba(10, 16, 52, 0.5);
+  color: #b8c8f2;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.steward-toggle:hover:not(:disabled) {
+  border-color: rgba(160, 220, 255, 0.6);
+  color: #ffffff;
+}
+.steward-toggle.is-on {
+  color: #082a22;
+  background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%);
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 12px rgba(111, 240, 192, 0.35);
+}
+.steward-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.steward-toggle:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+
+/* ---------------- loja: conquistas agrupadas (300+) ---------------- */
+.ach-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ach-group {
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(48, 56, 140, 0.5) 0%, rgba(30, 35, 98, 0.6) 100%);
+  border: 1.5px solid rgba(150, 200, 255, 0.16);
+  box-shadow: 0 3px 0 rgba(6, 8, 32, 0.45);
+  overflow: hidden;
+}
+.ach-group.is-complete {
+  border-color: rgba(255, 211, 110, 0.42);
+  box-shadow: inset 4px 0 0 var(--gold), 0 3px 0 rgba(6, 8, 32, 0.45);
+}
+.ach-group.is-open {
+  border-color: rgba(111, 240, 192, 0.45);
+}
+.ach-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+.ach-group-head:hover {
+  background: rgba(120, 150, 255, 0.08);
+}
+.ach-group-head:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: -3px;
+  border-radius: 14px;
+}
+.ach-group-icon {
+  width: 36px;
+  height: 36px;
+}
+.ach-group.is-complete .ach-group-icon {
+  background: radial-gradient(circle at 35% 28%, #fffbea 0%, #ffe08a 58%, #ffc857 100%);
+}
+.ach-group-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ach-group-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ach-group-top strong {
+  font-family: var(--font-display);
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+.ach-group-count {
+  flex: 0 0 auto;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  color: #cfe0ff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(120, 140, 255, 0.2);
+  border: 1px solid rgba(160, 190, 255, 0.26);
+}
+.ach-group.is-complete .ach-group-count {
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, #ffe08a 0%, #ffc857 100%);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.ach-group-next {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #a9b6ef;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ach-group-next b {
+  color: #e6edff;
+  font-weight: 800;
+}
+.ach-group-chevron {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #cfe0ff;
+  background: rgba(120, 140, 255, 0.16);
+  transition: transform 160ms ease;
+}
+.ach-group.is-open .ach-group-chevron {
+  transform: rotate(180deg);
+}
+.ach-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 8px 9px;
+}
+.ach-group-list .achievement-card {
+  padding: 8px 10px;
+  border-radius: 14px;
+}
+.ach-group-list .achievement-card .up-emoji {
+  width: 34px;
+  height: 34px;
+}
+.ach-group-list .achievement-card.locked {
+  opacity: 0.72;
+}
+.ach-group-list .achievement-card.unlocked {
+  border-color: rgba(255, 211, 110, 0.45);
+  box-shadow: inset 4px 0 0 var(--gold), 0 3px 0 rgba(6, 8, 32, 0.5);
+}
+.ach-group-list .achievement-card.unlocked .gen-owned {
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, #ffe08a 0%, #ffc857 100%);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.ach-summary {
+  margin: 0 2px 2px;
+}
+
+/* ---------------- janela: céu e cenário das eras 6 e 7 ---------------- */
+.window-stage-6,
+.window-village.window-stage-6 {
+  background: linear-gradient(180deg, #0f1858 0%, #3b3aa6 44%, #ffb894 100%);
+}
+.window-stage-6 .win-sky {
+  background: linear-gradient(180deg, #0c1556 0%, #34349e 42%, #ffb38a 100%);
+}
+.window-stage-6 .win-ground { fill: #6fe2b4; }
+.window-stage-6 .win-hill { fill: #46c6b4; }
+.window-stage-6 .win-ridge-far { fill: #7ed4de; }
+.window-stage-6 .win-pond { fill: #4fd0ff; }
+.window-stage-6 .win-aurora {
+  opacity: 0.56;
+  background:
+    radial-gradient(46% 56% at 22% 40%, rgba(111, 240, 220, 0.78), transparent 70%),
+    radial-gradient(38% 50% at 55% 26%, rgba(111, 180, 255, 0.6), transparent 72%),
+    radial-gradient(40% 48% at 82% 46%, rgba(180, 150, 255, 0.55), transparent 70%);
+}
+.window-stage-7,
+.window-village.window-stage-7 {
+  background: linear-gradient(180deg, #1a0a44 0%, #5a2a9e 42%, #ff9d86 100%);
+}
+.window-stage-7 .win-sky {
+  background: linear-gradient(180deg, #150840 0%, #4d2496 40%, #ff9780 100%);
+}
+.window-stage-7 .win-ground { fill: #8ce8c8; }
+.window-stage-7 .win-hill { fill: #63cfc4; }
+.window-stage-7 .win-ridge-far { fill: #b79cf0; }
+.window-stage-7 .win-pond { fill: #7aa8ff; }
+.window-stage-7 .win-aurora {
+  opacity: 0.72;
+  background:
+    radial-gradient(46% 56% at 22% 40%, rgba(255, 159, 203, 0.72), transparent 70%),
+    radial-gradient(38% 52% at 55% 26%, rgba(141, 123, 255, 0.7), transparent 72%),
+    radial-gradient(42% 50% at 82% 46%, rgba(255, 211, 110, 0.68), transparent 70%);
+}
+
+/* ---------------- janela: estruturas cósmicas (eras 6/7) ---------------- */
+.win-cosmic-sky {
+  pointer-events: none;
+}
+.win-station,
+.win-forge,
+.win-singularity {
+  filter: drop-shadow(0 3px 5px rgba(8, 10, 44, 0.35));
+}
+.win-hover {
+  animation: winHover 4.2s ease-in-out infinite alternate;
+}
+.win-hover.alt {
+  animation-duration: 5.1s;
+  animation-delay: -1.4s;
+}
+.win-hover.slow {
+  animation-duration: 5.8s;
+  animation-delay: -2.2s;
+}
+@keyframes winHover {
+  from { translate: 0 -2.4px; }
+  to { translate: 0 2.8px; }
+}
+
+/* Farol Estelar: feixes varrendo e lâmpada pulsando */
+.win-beacon-beam {
+  animation: beaconBeam 4.6s ease-in-out infinite alternate;
+}
+@keyframes beaconBeam {
+  0% { opacity: 0.3; }
+  45% { opacity: 0.95; }
+  100% { opacity: 0.4; }
+}
+.win-beacon-lamp {
+  animation: beaconLamp 2.3s ease-in-out infinite alternate;
+}
+@keyframes beaconLamp {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+
+/* Foguete Semente: decola em loop (lança, sobe, some no céu e volta à rampa) */
+.win-rocket {
+  animation: winRocketLaunch 7.6s cubic-bezier(0.45, 0.05, 0.5, 0.95) infinite;
+}
+@keyframes winRocketLaunch {
+  0%, 8% { translate: 0 0; opacity: 1; }
+  60% { translate: -1.5px -80px; opacity: 1; }
+  70% { translate: -2.5px -96px; opacity: 0; }
+  71% { translate: 0 0; opacity: 0; }
+  74%, 100% { translate: 0 0; opacity: 1; }
+}
+.win-rocket-flame {
+  animation: rocketFlame 0.22s ease-in-out infinite alternate;
+}
+@keyframes rocketFlame {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
+}
+
+/* Forja Estelar: estrela pulsando e fagulhas piscando */
+.win-forge-star {
+  animation: forgeStar 2.8s ease-in-out infinite alternate;
+}
+@keyframes forgeStar {
+  from { opacity: 0.82; }
+  to { opacity: 1; }
+}
+.win-forge-sparks {
+  animation: forgeSparks 1.9s ease-in-out infinite alternate;
+}
+@keyframes forgeSparks {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+/* Singularidade: disco de acreção girando */
+.win-sing-swirl {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: singSwirl 11s linear infinite;
+}
+.win-sing-swirl.inner {
+  animation-duration: 7s;
+  animation-direction: reverse;
+}
+@keyframes singSwirl {
+  to { rotate: 360deg; }
+}
+
+/* Manto Solar: painéis dourados cintilando em sequência */
+.win-dyson-panel {
+  animation: dysonShimmer 3.6s ease-in-out infinite alternate;
+}
+@keyframes dysonShimmer {
+  from { opacity: 0.62; }
+  to { opacity: 1; }
+}
+
+/* ---------------- guarda-roupa: modal e miniaturas ---------------- */
+.wardrobe-modal {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 17px 20px 19px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(141, 123, 255, 0.34) 0%, transparent 60%),
+    radial-gradient(90% 50% at 50% 110%, rgba(111, 240, 192, 0.14) 0%, transparent 60%),
+    linear-gradient(180deg, #1b1f5c 0%, #0f123c 100%);
+  border: 1.5px solid rgba(175, 225, 255, 0.4);
+  border-radius: 26px;
+  box-shadow: 0 0 0 5px rgba(141, 123, 255, 0.16), 0 26px 60px rgba(1, 3, 18, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+.wardrobe-modal:focus { outline: none; }
+.wardrobe-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wardrobe-orb {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #f6ecff 0%, #d3b6ff 58%, #a98cff 100%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16), 0 0 20px rgba(190, 150, 255, 0.35);
+}
+.wardrobe-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.wardrobe-heading h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+.wardrobe-sub {
+  margin: 3px 0 0;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #b8c2f2;
+}
+.wardrobe-close {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.wardrobe-close:hover { background: rgba(255, 255, 255, 0.2); }
+.wardrobe-close:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.wardrobe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 9px;
+}
+.wardrobe-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(150, 200, 255, 0.18);
+  background: linear-gradient(180deg, rgba(56, 64, 152, 0.55) 0%, rgba(33, 38, 106, 0.66) 100%);
+  box-shadow: 0 3px 0 rgba(6, 8, 32, 0.5);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 90ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+.wardrobe-item:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(190, 160, 255, 0.55);
+}
+.wardrobe-item.is-equipped {
+  border-color: rgba(111, 240, 192, 0.7);
+  box-shadow: inset 4px 0 0 var(--mint), 0 3px 0 rgba(6, 24, 28, 0.55), 0 0 20px rgba(80, 230, 180, 0.16);
+}
+.wardrobe-item.is-locked {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+.wardrobe-item:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.wardrobe-preview {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, rgba(150, 190, 255, 0.28) 0%, rgba(16, 20, 70, 0.55) 72%);
+  border: 1px solid rgba(160, 200, 255, 0.24);
+}
+.wardrobe-planet {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #d9f6ff 0%, #7fd4f0 46%, #3d9e88 100%);
+  border: 2px solid #2b5a8a;
+  box-shadow: inset -6px -6px 9px rgba(20, 40, 90, 0.35);
+}
+.wp-eye {
+  position: absolute;
+  top: 13px;
+  width: 6px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1c1440;
+}
+.wp-eye.left { left: 8px; }
+.wp-eye.right { right: 8px; }
+.wp-mouth {
+  position: absolute;
+  left: 50%;
+  top: 21px;
+  width: 12px;
+  height: 6px;
+  margin-left: -6px;
+  border: 2px solid #1c1440;
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+}
+.wp-accessory {
+  position: absolute;
+  display: none;
+}
+.preview-hat .wp-accessory {
+  display: block;
+  left: 6px;
+  top: -8px;
+  width: 27px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3b2a6e;
+  border: 1.5px solid #241a4a;
+}
+.preview-hat .wp-accessory::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  bottom: 3px;
+  width: 15px;
+  height: 16px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, #4a3586 0%, #4a3586 68%, #ffd36e 68%, #ffd36e 100%);
+  border: 1.5px solid #241a4a;
+  border-bottom: 0;
+}
+.preview-flower .wp-accessory {
+  display: block;
+  right: -2px;
+  top: -8px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd36e 0 30%, #ff9fcb 32% 100%);
+  border: 1.5px solid #241a4a;
+}
+.preview-shades .wp-accessory {
+  display: block;
+  left: 2px;
+  top: 10px;
+  width: 35px;
+  height: 11px;
+  border-radius: 7px;
+  background: #1b1540;
+  border: 2px solid #6ff0c0;
+}
+.preview-shades .wp-accessory::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 1px;
+  width: 6px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.65);
+  box-shadow: 13px 0 0 rgba(255, 255, 255, 0.65);
+}
+.preview-shades .wp-eye { opacity: 0; }
+.preview-crown .wp-accessory {
+  display: block;
+  left: 5px;
+  top: -12px;
+  width: 29px;
+  height: 15px;
+  background: linear-gradient(180deg, #ffe08a 0%, #ffb04a 100%);
+  clip-path: polygon(0 100%, 0 22%, 25% 56%, 50% 0, 75% 56%, 100% 22%, 100% 100%);
+}
+.preview-halo .wp-accessory {
+  display: block;
+  left: 2px;
+  top: -12px;
+  width: 35px;
+  height: 10px;
+  border: 3px solid #fff2b0;
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(255, 240, 170, 0.85);
+}
+.preview-helmet .wp-accessory {
+  display: block;
+  inset: -5px;
+  border-radius: 50%;
+  border: 3px solid #d9f6ff;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.55), rgba(159, 232, 255, 0.14) 55%, transparent 72%);
+  box-shadow: 0 0 10px rgba(160, 230, 255, 0.5);
+}
+.wardrobe-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.wardrobe-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.15;
+}
+.wardrobe-tag {
+  font-style: normal;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: var(--mint-ink);
+  background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%);
+}
+.wardrobe-desc {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: #a9b6ef;
+}
+.wardrobe-item.is-locked .wardrobe-desc {
+  color: #e8d9a8;
+}
+
+/* ---------------- responsivo (desktop-first; telas pequenas) ---------------- */
+@media (max-width: 1280px) {
+  .shop-tab {
+    font-size: 11px;
+  }
+}
+@media (max-width: 600px) {
+  .shop-tab { font-size: 10.5px; gap: 3px; padding: 7px 2px; }
+  .shop-tab > svg { width: 12px; height: 12px; }
+  .wardrobe-grid { grid-template-columns: 1fr; }
+  .contract-strip, .steward-strip { margin: 6px 6px 0; }
+}
+
+/* ---------------- acessibilidade: movimento reduzido nas novas animações ---------------- */
+@media (prefers-reduced-motion: reduce) {
+  .win-hover,
+  .win-hover.alt,
+  .win-hover.slow,
+  .win-beacon-beam,
+  .win-beacon-lamp,
+  .win-rocket,
+  .win-rocket-flame,
+  .win-forge-star,
+  .win-forge-sparks,
+  .win-dyson-panel,
+  .win-sing-swirl,
+  .globe-flame,
+  .globe-stars path,
+  .planet-cosmetic {
+    animation: none !important;
+  }
+  .win-beacon-beam { opacity: 0.55; }
+  .win-rocket-flame { opacity: 0.25; }
+  .win-sing-swirl { rotate: 0deg; }
+}
+
+.window-stage-6 .win-cloudlet,
+.window-stage-7 .win-cloudlet {
+  background: rgba(255, 214, 196, 0.42);
+  opacity: calc((1 - var(--sky-night, 0) * 0.7) * 0.7);
+}
+.window-stage-6 .win-cloudlet.c2,
+.window-stage-7 .win-cloudlet.c2 {
+  opacity: calc((1 - var(--sky-night, 0) * 0.7) * 0.38);
+}

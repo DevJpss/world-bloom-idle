@@ -397,6 +397,103 @@ const ICONS = {
       <path d="M36.4 8.4 40 20.8 27.6 17.4Z" fill="#6ff0c0" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
     </>
   ),
+  // ---- ícones das eras 6/7, mecânicas novas e cosméticos ----
+  rocket: (
+    <>
+      <path d="M24 4c6 5 9 12 9 22v10H15V26c0-10 3-17 9-22Z" fill="#f4f1ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M24 4c3 2.6 5.4 6 7 10h-14c1.6-4 4-7.4 7-10Z" fill="#ff7a6b" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+      <circle cx="24" cy="23" r="4.2" fill="#6fd0ff" stroke={INK} strokeWidth="2.6" />
+      <circle cx="22.8" cy="21.8" r="1.2" fill="#ffffff" />
+      <path d="M15 30 7 39l8-1.6Z" fill="#ff7a6b" stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+      <path d="M33 30l8 9-8-1.6Z" fill="#ff7a6b" stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+      <path d="M19.6 36h8.8c0 4.6-2 8-4.4 8s-4.4-3.4-4.4-8Z" fill="#ffd36e" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+    </>
+  ),
+  station: (
+    <>
+      <ellipse cx="24" cy="26" rx="20" ry="8.4" fill="none" stroke={INK} strokeWidth="6.6" />
+      <ellipse cx="24" cy="26" rx="20" ry="8.4" fill="none" stroke="#b9caf7" strokeWidth="3" />
+      <path d="M13 26c0-7.4 4.9-12.4 11-12.4S35 18.6 35 26Z" fill="#9fe8ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M18 23.6c1.4-2.6 3.2-3.6 4.6-4.2M25.4 25c2.4-.2 4.2-1.2 5.6-3" fill="none" stroke="#2f8a55" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="24" cy="15.4" r="2.4" fill="#ffd36e" stroke={INK} strokeWidth="2" />
+      <rect x="4.4" y="29.8" width="6.4" height="4.4" rx="1.4" fill="#ffd36e" stroke={INK} strokeWidth="2" />
+      <rect x="37.2" y="29.8" width="6.4" height="4.4" rx="1.4" fill="#ffd36e" stroke={INK} strokeWidth="2" />
+      <rect x="20.6" y="34.4" width="6.8" height="8" rx="1.6" fill="#cbd5ea" stroke={INK} strokeWidth="2.4" />
+    </>
+  ),
+  beacon: (
+    <>
+      <path d="M17 41 20 15h8l3 26Z" fill="#f4f1ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M19 28h10M18.2 34.6h11.6" fill="none" stroke="#ff7a6b" strokeWidth="3" strokeLinecap="round" />
+      <rect x="17.6" y="8.6" width="12.8" height="6.8" rx="1.6" fill="#ffd36e" stroke={INK} strokeWidth="2.6" />
+      <path d="M16 8.6 24 3l8 5.6Z" fill="#8d7bff" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+      <path d="M31.6 12 43 6.6M31.6 12 43 17.4" fill="none" stroke="#ffd36e" strokeWidth="2.8" strokeLinecap="round" />
+      <rect x="13.6" y="40.6" width="20.8" height="4.4" rx="1.8" fill="#cbd5ea" stroke={INK} strokeWidth="2.4" />
+    </>
+  ),
+  forge: (
+    <>
+      <path d="M7 24h34c0 4.2-2.8 7.2-6.8 8.2H28v4.8h6v4H14v-4h6v-4.8h-6.2C9.8 31.2 7 28.2 7 24Z" fill="#cbd5ea" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M24 2.6c1.3 5.4 4.6 8.7 10 10-5.4 1.3-8.7 4.6-10 10-1.3-5.4-4.6-8.7-10-10 5.4-1.3 8.7-4.6 10-10Z" fill="#ffd36e" stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+      <path d="M37 5.4l1.6 1.6M11 7.6l1.4 1.8M41.6 20.6l-2 .8" fill="none" stroke="#ff7a6b" strokeWidth="2.8" strokeLinecap="round" />
+    </>
+  ),
+  dyson: (
+    <>
+      <ellipse cx="24" cy="25" rx="20" ry="7.8" fill="none" stroke={INK} strokeWidth="6.6" transform="rotate(-20 24 25)" />
+      <ellipse cx="24" cy="25" rx="20" ry="7.8" fill="none" stroke="#ffb04a" strokeWidth="3.2" transform="rotate(-20 24 25)" />
+      <circle cx="24" cy="25" r="7.6" fill="#ffd36e" stroke={INK} strokeWidth="3" />
+      <circle cx="21.6" cy="22.6" r="1.8" fill="#fff6cf" />
+      <rect x="7.6" y="15.4" width="7" height="4.6" rx="1.2" fill="#6fd0ff" stroke={INK} strokeWidth="2.2" transform="rotate(-20 11 17.6)" />
+      <rect x="33.4" y="29.6" width="7" height="4.6" rx="1.2" fill="#6fd0ff" stroke={INK} strokeWidth="2.2" transform="rotate(-20 37 32)" />
+    </>
+  ),
+  singularity: (
+    <>
+      <ellipse cx="24" cy="25" rx="20" ry="8" fill="none" stroke={INK} strokeWidth="6.6" transform="rotate(-24 24 25)" />
+      <ellipse cx="24" cy="25" rx="20" ry="8" fill="none" stroke="#ffd36e" strokeWidth="3.2" transform="rotate(-24 24 25)" />
+      <circle cx="24" cy="24" r="9.2" fill="#1c1440" stroke={INK} strokeWidth="3" />
+      <path d="M17.8 20.4c2.8-2.6 7.4-3.4 11.4-1.4" fill="none" stroke="#8d7bff" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="38" cy="9.4" r="1.8" fill="#ffd36e" />
+      <circle cx="8.4" cy="39" r="1.6" fill="#ff9fcb" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M4.6 24C10 14.6 17 11 24 11s14 3.6 19.4 13C38 33.4 31 37 24 37S10 33.4 4.6 24Z" fill="#eef3ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="24" cy="24" r="8" fill="#6ff0c0" stroke={INK} strokeWidth="2.8" />
+      <circle cx="24" cy="24" r="3.6" fill={INK} />
+      <circle cx="21.4" cy="21.4" r="1.6" fill="#ffffff" />
+    </>
+  ),
+  comet: (
+    <>
+      <path d="M32 16 44 5M26 14 36 4M34 22 44 15" fill="none" stroke="#ffd36e" strokeWidth="3" strokeLinecap="round" />
+      <path d="M19 11c1.9 6.9 5.9 10.9 12.8 12.8C24.9 25.7 20.9 29.7 19 36.6 17.1 29.7 13.1 25.7 6.2 23.8 13.1 21.9 17.1 17.9 19 11Z" fill="#ffd36e" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="19" cy="23.6" r="2.6" fill="#fff6cf" />
+    </>
+  ),
+  wave: (
+    <>
+      <path d="M5 26h8l4.6-12 6.4 22 5.4-16 3.6 6H43" fill="none" stroke={INK} strokeWidth="7.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 26h8l4.6-12 6.4 22 5.4-16 3.6 6H43" fill="none" stroke="#6ff0c0" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  hanger: (
+    <>
+      <path d="M24 14c-2.6 0-4.6-1.8-4.6-4.2C19.4 6.6 21.6 5 24 5s4.6 1.6 4.6 4" fill="none" stroke={INK} strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M24 13.6 6.6 27c-1.4 1-.6 3 1.2 3h32.4c1.8 0 2.6-2 1.2-3L24 13.6Z" fill="#c9b6ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="24" cy="13.6" r="2.4" fill="#ffd36e" stroke={INK} strokeWidth="2" />
+    </>
+  ),
+  butler: (
+    <>
+      <circle cx="24" cy="24" r="18" fill="#c9b6ff" stroke={INK} strokeWidth="3" />
+      <circle cx="24" cy="20.4" r="6.4" fill="#f4f1ff" stroke={INK} strokeWidth="2.6" />
+      <path d="M12.6 36.6c2.4-5.6 6.6-8.4 11.4-8.4s9 2.8 11.4 8.4" fill="#f4f1ff" stroke={INK} strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M24 24v4.2M21 28.2h6v3.6h-6Z" fill="#ff7a6b" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

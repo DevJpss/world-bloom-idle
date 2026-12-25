@@ -1,6 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 import {
   ACHIEVEMENTS,
+  countOwnedUpgrades,
+  countTrailLevels,
   countUnlockedAchievements,
   formatDuration,
   formatNumber,
@@ -17,7 +19,12 @@ import {
   getProductionBreakdown,
   getWorldStage,
   PRESTIGE_SEED_BONUS,
+  TRAIL_LEVELS_TOTAL,
+  UPGRADE_CATALOG_SIZE,
   UPGRADES,
+  isAutoClickUnlocked,
+  isContractsUnlocked,
+  isStewardUnlocked,
 } from '../game/logic';
 import type { GameState, GeneratorId } from '../game/types';
 import { Icon, type IconName } from './icons';
@@ -39,6 +46,12 @@ const GEN_ICONS: Record<GeneratorId, IconName> = {
   observatory: 'observatory',
   fountain: 'fountain',
   portal: 'portal',
+  rocket: 'rocket',
+  station: 'station',
+  beacon: 'beacon',
+  forge: 'forge',
+  dyson: 'dyson',
+  singularity: 'singularity',
 };
 
 const percent = (value: number) => `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;
@@ -68,6 +81,10 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
   const breakdown = getProductionBreakdown(state);
   const unlocked = countUnlockedAchievements(state.achievements);
   const upgradesOwned = UPGRADES.filter((u) => state.upgrades[u.id]).length;
+  const trailLevels = countTrailLevels(state.trails);
+  const ownedUpgradesTotal = countOwnedUpgrades(state);
+  const stewardUnlocked = isStewardUnlocked(stage.level);
+  const autoClickUnlocked = isAutoClickUnlocked(stage.level);
   const buffActive = state.buffTime > 0 && state.buffKind != null;
   const buffMult = buffActive ? state.buffMult : 1;
   const clickBase = getClickValue(state);
@@ -207,7 +224,21 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
               {unlocked}/{ACHIEVEMENTS.length}
             </Row>
             <Row label="Upgrades">
-              {upgradesOwned}/{UPGRADES.length}
+              {upgradesOwned}/{UPGRADES.length} milagres
+            </Row>
+            <Row label="Trilhas de aprimoramento" hint="Upgrades repetíveis: cada nível é um upgrade do catálogo">
+              {trailLevels}/{TRAIL_LEVELS_TOTAL} níveis
+            </Row>
+            <Row label="Catálogo de upgrades" hint="Milagres únicos + níveis de trilha">
+              {ownedUpgradesTotal}/{UPGRADE_CATALOG_SIZE}
+            </Row>
+            {isContractsUnlocked(state) && (
+              <Row label="Contratos cósmicos cumpridos" hint="Objetivos sequenciais após o 1º Renascer">
+                {state.contractsDone}
+              </Row>
+            )}
+            <Row label="Mecânicas liberadas" hint="Desbloqueadas pelas eras">
+              {stewardUnlocked ? (autoClickUnlocked ? 'Mordomo Estelar + Toque automático' : 'Mordomo Estelar') : 'nenhuma ainda'}
             </Row>
             <Row label="Geradores no total">
               {totalGenerators.toLocaleString('pt-BR')} ({ownedGenerators.length}/{GENERATORS.length} tipos)
