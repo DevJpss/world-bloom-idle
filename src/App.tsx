@@ -61,6 +61,7 @@ import { PrestigeModal } from './ui/PrestigeModal';
 import { SettingsMenu } from './ui/SettingsMenu';
 import { getOrbSpawnInterval, getOrbTravelDuration } from './ui/orbPacing';
 import { DAY_CYCLE_MS, getSkyState } from './ui/dayCycle';
+import { getBirdCount, getFlowerCount, getTreeBoost, getVillageTier } from './ui/planetProgression';
 import { playSfx, setSfxMuted } from './ui/sfx';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
@@ -555,15 +556,14 @@ function App() {
   const ownedBird = state.generators.bird ?? 0;
   const ownedVillage = state.generators.village ?? 0;
   const hutCount = Math.min(3, ownedVillage);
+  const villageTier = getVillageTier(ownedVillage);
   const hasRain = ownedRain > 0;
   const raindrops = Math.min(8, ownedRain + (state.upgrades.cloud ? 3 : 0));
   const sproutCount = Math.min(4, ownedSeed);
   const treeCount = Math.min(4, ownedTree);
-  const flowerCount = Math.min(
-    4,
-    (state.upgrades.fertilizer ? 2 : 0) + (stage.level >= 3 ? 1 : 0) + (stage.level >= 4 ? 1 : 0),
-  );
-  const birdCount = Math.min(2, ownedBird);
+  const treeBoost = getTreeBoost(ownedTree);
+  const flowerCount = getFlowerCount(ownedSeed, state.upgrades.fertilizer, stage.level);
+  const birdCount = getBirdCount(ownedBird);
   const essenceText = abbreviate ? formatNumber(state.essence) : formatFullNumber(state.essence);
   const essenceFontSize =
     !abbreviate && essenceText.length > 9
@@ -643,6 +643,8 @@ function App() {
           <span className="space-nebula neb-a" aria-hidden="true" />
           <span className="space-nebula neb-b" aria-hidden="true" />
           <span className="scene-sun" aria-hidden="true" />
+          <span className="scene-mini-planet mp-a" aria-hidden="true" />
+          <span className="scene-mini-planet mp-b" aria-hidden="true" />
           <span className="scene-stars" aria-hidden="true">
             {STARS.map((s, i) => (
               <i
@@ -734,12 +736,14 @@ function App() {
                   raindrops={raindrops}
                   sproutCount={sproutCount}
                   treeCount={treeCount}
+                  treeBoost={treeBoost}
                   flowerCount={flowerCount}
                   birdCount={birdCount}
                   song={state.upgrades.song}
                   touch={state.upgrades.touch}
                   bloomKey={stageUp?.key ?? 0}
                   hutCount={hutCount}
+                  villageTier={villageTier}
                 />
 
                 {floaters.map((f) => (
@@ -800,9 +804,11 @@ function App() {
             hasRain={hasRain}
             sproutCount={sproutCount}
             treeCount={treeCount}
+            treeBoost={treeBoost}
             flowerCount={flowerCount}
             birdCount={birdCount}
             hutCount={hutCount}
+            villageTier={villageTier}
             skyPhase={skyPhaseStep}
             eventType={spaceEvent?.type ?? null}
             eventId={spaceEvent?.id ?? 0}

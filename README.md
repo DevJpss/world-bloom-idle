@@ -7,7 +7,7 @@ comprando geradores e upgrades — e cada coisa comprada aparece de verdade no m
 
 - **Vite + React 19 + TypeScript** — ideal para idle web (UI/estado/texto/listas), com a lógica de jogo isolada.
 - **SVG + CSS** para a cena do planeta, ícones e animações (sem imagens externas, sem emojis).
-- **Fontes variáveis**: Fraunces (display, via `@fontsource-variable/fraunces`) + Plus Jakarta Sans (texto, via `@fontsource-variable/plus-jakarta-sans`); tokens de cor/tipografia em `src/index.css`.
+- **Fontes variáveis**: Bricolage Grotesque (display, via `@fontsource-variable/bricolage-grotesque`) + Plus Jakarta Sans (texto, via `@fontsource-variable/plus-jakarta-sans`); tokens de cor/tipografia em `src/index.css`.
 - **localStorage** para save/load + progresso offline.
 - **Vitest** para testes da lógica; **oxlint** para lint.
 
@@ -31,10 +31,11 @@ src/
     types.ts          # tipos do estado e das definições
     logic.ts          # geradores, upgrades, custos, tick, estágios, ferramentas dev
     save.ts           # localStorage, save/load, progresso offline (100% até 8h)
-    *.test.ts         # testes (50)
+    *.test.ts         # testes (54)
   ui/
-    icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #211a2d)
+    icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
+    planetProgression.ts # marcos visuais (árvores 10/25/50, vila/festival, pássaros, flores) + teste
     PlanetVisual.tsx  # cena SVG do planeta (memoizada)
     PlanetInterior.tsx# janela de close-up: magma → plantas → vila, com céu dia/noite e eventos
     dayCycle.ts       # ciclo dia/noite em função pura do relógio (+ teste)
@@ -44,7 +45,7 @@ src/
     PrestigeModal.tsx # modal de "Renascer o mundo" (prestígio)
     DevPanel.tsx      # painel de ferramentas de teste (F2)
   App.tsx             # HUD, cena, loja, eventos espaciais, orbes de essência, save automático
-  App.css             # estilos (tela cheia, sem scroll de página; tema v2 no fim do arquivo)
+  App.css             # estilos (tela cheia, sem scroll de página; tema v3 no fim do arquivo)
   index.css           # fontes variáveis + tokens de cor/tipografia
 ```
 
@@ -67,6 +68,7 @@ src/
 - **Conquistas** (18): desbloqueiam por cliques, compras, marcos, essência vitalícia, Cabanas e prestígio. Cada uma dá **+1% de produção** permanente (`ACHIEVEMENT_BONUS`).
 - **Prestígio (Renascer)**: disponível a partir de **5.000** (Mundo Vivo). Ganho de Sementes de Luz = `floor(sqrt(totalEssence / 500))` → o primeiro Renascer rende **3 sementes (+15%)**; 1M rende 44 (+220%); cada semente dá **+5% de produção** permanente. Zera essência da run, geradores, upgrades, era e Pulso; mantém conquistas, sementes, cliques e essência vitalícia.
 - **Visualização interna**: janela de close-up na base da cena mostra a superfície de perto conforme a era e o que você comprou (magma → rocha/chuva → plantas/peixes → vila). Cada **Cabana** comprada vira uma casinha na ilha e na janela: 2+ soltam fumaça e 3 formam a vila com fogueira.
+- **Escala visual por marcos** (`ui/planetProgression.ts`, puro e testado): as 4 árvores do planeta e da janela **crescem e ganham aura** com 10, 25 e 50 Árvores Anciãs compradas; a vila ganha **bandeirinhas e lanternas de festa** com 25+ Cabanas; até **3 pássaros** voam (a terceira rota aparece com 3+ ninhos); flores surgem também com 10+ Sementes Mágicas (além do Adubo e das eras Florescendo/Mundo Vivo).
 - **Céu dia/noite (ciclo de 2 min)**: a janela tem sol, lua, estrelas, nuvens, fogueiras e janelinhas acesas à noite, vagalumes e véu noturno; o terminador do planeta na cena gira sincronizado com a mesma fase (`dayCycle.ts`: 0 = amanhecer, 0.25 = meio-dia, 0.5 = anoitecer, 0.75 = meia-noite). O rótulo no canto da janela mostra a era e o momento (Dia/Noite/Amanhecer/Anoitecer/Eclipse).
 - **Orbes de essência**: saem dos elementos comprados e voam até o contador; quanto maior a produção por segundo, mais rápido saem e mais rápido chegam (`ui/orbPacing.ts`).
 - **Eventos espaciais** ocasionais (meteoro, chuva de estrelas, eclipse): aparecem **também dentro da janela de close-up** (meteoros cruzam o céu da janela; o eclipse cobre o sol da janela com coroa e escurece a paisagem). Na cena, o planeta reage olhando para o evento com boca surpresa (“o”).
@@ -90,20 +92,24 @@ src/
 - O painel aparece em `npm run dev`; em build de produção, use `?dev=1` na URL.
 - As ações são funções puras em `src/game/logic.ts` (`devAddEssence`, `devAddGenerators`, `devUnlockUpgrades`, `devJumpStage`, `devSimulate`, `devAddSeeds`).
 
-## Direção de arte (v2 — "Caderno de Campo Cósmico")
+## Direção de arte (v3 — "Cosmic Pop")
 
-- Tema: um caderno de campo astronômico e botânico: tinta escura, papel creme, carimbos, fichas de catálogo e um mundo ilustrado dentro dele. O planeta continua sendo o herói e tudo que se compra vira parte dele.
-- Paleta: tinta `#211a2d`, papel `#f4ead6`/`#fcf6e8`, espaço profundo `#090c22`→`#2a2148`, verde-musgo `#2c7556`/`#8fd9a8`, azul-céu `#3a8bc2`, coral `#db674a`, dourado `#f2bf4a`/`#ffd970`.
-- Tipografia: **Fraunces Variable** (títulos, números do contador, nomes de cartas, rótulos da janela) + **Plus Jakarta Sans Variable** (texto e controles).
-- Acabamento: contornos de tinta de 2–3px, sombras duras deslocadas (estilo adesivo/gravura), textura de grão sutil em HUD/cena/loja, fichas coloridas por gerador, medalhões dourados de conquista, moldura de latão na janela de close-up. Cena com anel de órbita, sol carimbado e terminador sincronizado ao ciclo dia/noite.
-- Ícones: SVG próprios, viewBox 48x48, contorno grosso, preenchimentos chapados.
+- Tema: cosmos saturado e brincalhão, com o planeta como palco e um "deck de comando" de vidro índigo para a loja. Sucessor do v2 "Caderno de Campo Cósmico" (bege + papel + serifa + grão), descartado após feedback e pesquisa: essa mistura virou um tell conhecido de design feito por IA em 2026.
+- Paleta: fundo `#070b24`/`#11143f`/`#1d1b5a`, painéis de vidro `rgba(27,32,100,.72)`, texto `#f7f5ff`/`#b8c2f2`; cores de ação: menta `#6ff0c0` (comprar, taxa, estágio), dourado `#ffd36e` (sementes, preço, recompensa), coral `#ff7a6b` (Renascer, badges), azul `#56b8ff`, violeta `#8d7bff`. Sem bege, sem serifa, sem grão no jogo.
+- Tipografia: **Bricolage Grotesque Variable** (títulos, contador, nomes das cartas, rótulos) + **Plus Jakarta Sans Variable** (texto e controles).
+- HUD: barra de vidro escuro com pod de essência em pílula azul (número creme, taxa em menta) e chips-pílula coloridos por função (estágio menta, sementes dourado, Renascer coral, clique gelo).
+- Cena: espaço índigo/violeta com estrelas em pontilhado discreto, planetas distantes (um rosa com anel e outro menta), sol luminoso com anel tracejado, órbita elíptica, halo ciano-esverdeado e planeta gloss com ilhas sem contorno preto (contorno azul-petróleo translúcido + sombra suave). Terminador sincronizado ao ciclo dia/noite.
+- Janela de close-up: moldura de portal (vidro azul + aro dourado), céu vivo em gradientes saturados (dia azul-turquesa → pêssego; noite índigo profundo), lua/estrelas/vagalumes, luzes quentes da vila, meteoros e eclipse; etiquetas em pílulas de vidro escuro.
+- Loja: fundo índigo com estrelas pontuais e brilhos violeta/azul; abas em pílula (ativa menta), cards de vidro com medalhões circulares coloridos por gerador (chuva azul, semente dourado, árvore verde, pássaro rosa, cabana coral), nome branco em Bricolage, pill de custo que vira botão menta quando dá para comprar (dourado/neutro quando não), barra de progresso listrada, medalhões dourados nas conquistas.
+- Ícones: SVG próprios, viewBox 48x48, preenchimentos chapados (os ícones mantêm o contorno escuro original e ficam sobre medalhões claros).
 - Sem emojis em lugar nenhum (nem no HTML renderizado).
 - Tudo em viewport fixa: a página nunca rola; só a lista da loja e o painel dev.
-- O tema v2 vive no bloco "DIREÇÃO DE ARTE v2" no fim de `src/App.css` (sobrescreve o tema pastel anterior; inclui ajustes responsivos próprios). `prefers-reduced-motion` desliga animações decorativas e mantém eventos/avisos estáticos visíveis.
+- O tema v3 vive no bloco "DIREÇÃO DE ARTE v3 — Cosmic Pop" no fim de `src/App.css` (substitui o v2; inclui ajustes responsivos próprios). `prefers-reduced-motion` desliga animações decorativas e mantém eventos/avisos estáticos visíveis.
+- Guardrails anti-slop (para não repetir o erro): nada de bege+serifa+grão como default; contorno escuro só onde ajuda a leitura (ícones), não em tudo; uma cor de ação dominante por estado; mundo/planeta como herói; tipografia display sem serifa; testar em screenshot real (desktop e mobile) contra referências antes de aprovar.
 
 ## Próximos alvos
 
 - Mais sistemas de civilização: novos geradores/upgrades (oficina, templo, fogueira ampliada) que evoluem a vila na janela interna
-- Escala visual por marcos (árvore cresce, vila expande, pássaros em bando) para os tetos visuais não congelarem a fantasia
 - Eventos espaciais com efeito mecânico (meteoro deixa cratera/buff, eclipse multiplica produção por alguns segundos, chuva de estrelas dá bônus de clique)
 - Mais opções de acessibilidade e desempenho (atualizar HUD a 10–15Hz, foco preso no modal, notação científica para números extremos)
+- Mais marcos visuais (floresta, ponte, barco no lago) e variações de eventos espaciais (cometa, aurora)

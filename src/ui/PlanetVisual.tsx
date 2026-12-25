@@ -24,6 +24,10 @@ type PlanetVisualProps = {
   bloomKey: number;
   /** quantas cabanas (gerador Cabana) aparecem na ilha (0–3) */
   hutCount: number;
+  /** 0–3: árvores crescem e ganham aura por marco (10/25/50 compradas) */
+  treeBoost: number;
+  /** 0–3: vila evolui; 3+ acende lanternas de festa no planeta */
+  villageTier: number;
 };
 
 const GLOBE_HUTS = [
@@ -38,18 +42,24 @@ type PlantGroupProps = {
   icon: IconName;
   baseSize: number;
   kind: 'tree' | 'sprout' | 'flower';
+  /** bônus de tamanho/aura das árvores por marco */
+  boost?: number;
 };
 
 /** Plantas ancoradas na base, dentro das ilhas, com sombra de contato e balanço próprio. */
-function PlantGroup({ slots, count, icon, baseSize, kind }: PlantGroupProps) {
+function PlantGroup({ slots, count, icon, baseSize, kind, boost = 0 }: PlantGroupProps) {
   if (count <= 0) return null;
   return (
     <>
       {slots.slice(0, count).map((slot, i) => {
-        const size = baseSize * slot.scale;
+        const grow = kind === 'tree' ? boost * 0.9 : 0;
+        const size = (baseSize + grow) * slot.scale;
         const swayDur = 3.2 + (i % 4) * 0.45;
         return (
           <g key={`${kind}-${i}`} transform={`translate(${slot.x} ${slot.y})`}>
+            {kind === 'tree' && boost > 0 && (
+              <ellipse className="plant-glow" cx="0" cy={-size * 0.5} rx={size * 0.7} ry={size * 0.62} />
+            )}
             <ellipse className="plant-shadow" cx="0" cy="1" rx={size * 0.34} ry={size * 0.1} />
             <g className="plant-pop" style={{ animationDelay: `${i * 0.1}s` }}>
               <g
@@ -85,6 +95,8 @@ export const PlanetVisual = memo(function PlanetVisual({
   touch,
   bloomKey,
   hutCount,
+  treeBoost,
+  villageTier,
 }: PlanetVisualProps) {
   return (
     <>
@@ -188,7 +200,7 @@ export const PlanetVisual = memo(function PlanetVisual({
           </g>
 
           {/* vida no planeta (só nas ilhas, com perspectiva por escala) */}
-          <PlantGroup slots={TREE_SLOTS} count={treeCount} icon="tree" baseSize={18} kind="tree" />
+          <PlantGroup slots={TREE_SLOTS} count={treeCount} icon="tree" baseSize={18} kind="tree" boost={treeBoost} />
           <PlantGroup slots={SPROUT_SLOTS} count={sproutCount} icon="sprout" baseSize={11} kind="sprout" />
           <PlantGroup slots={FLOWER_SLOTS} count={flowerCount} icon="flower" baseSize={11} kind="flower" />
 
@@ -203,6 +215,15 @@ export const PlanetVisual = memo(function PlanetVisual({
                 </g>
               ))}
               {hutCount >= 3 && <circle className="village-light" cx="61.5" cy="137.8" r="1.7" />}
+              {villageTier >= 3 && (
+                <g className="village-lanterns">
+                  <path d="M53.6 128.6 C 58.6 133.4 64 127.6 70 131.2" />
+                  <circle cx="57.4" cy="131.6" r="0.95" />
+                  <circle cx="61.6" cy="131.4" r="0.8" />
+                  <circle cx="65.2" cy="130.2" r="0.9" />
+                  <circle cx="68.6" cy="131.4" r="0.75" />
+                </g>
+              )}
             </g>
           )}
 

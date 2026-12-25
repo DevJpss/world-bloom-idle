@@ -22,6 +22,10 @@ type PlanetInteriorProps = {
   birdCount: number;
   /** quantas cabanas (gerador Cabana) aparecem na vila (0–3) */
   hutCount: number;
+  /** 0–3: árvores crescem por marco (10/25/50 compradas) */
+  treeBoost: number;
+  /** 0–3: 3+ acende luzes de festa na vila */
+  villageTier: number;
   /** fase do ciclo dia/noite (0..1), já quantizada pela cena */
   skyPhase: number;
   eventType: WindowEventType | null;
@@ -137,20 +141,26 @@ function GlassPlants({
   icon,
   size,
   kind,
+  boost = 0,
 }: {
   slots: Slot[];
   count: number;
   icon: 'tree' | 'sprout' | 'flower';
   size: number;
   kind: string;
+  boost?: number;
 }) {
   if (count <= 0) return null;
   return (
     <>
       {slots.slice(0, count).map((slot, i) => {
-        const s = size * slot.scale;
+        const grow = kind === 'tree' ? boost * 2.1 : 0;
+        const s = (size + grow) * slot.scale;
         return (
           <g key={`${kind}-${i}`} transform={`translate(${slot.x} ${slot.y})`}>
+            {kind === 'tree' && boost > 0 && (
+              <ellipse className="win-plant-glow" cx="0" cy={-s * 0.5} rx={s * 0.72} ry={s * 0.64} />
+            )}
             <ellipse className="win-plant-shadow" cx="0" cy="0.8" rx={s * 0.3} ry={s * 0.09} />
             <g className="win-pop" style={{ animationDelay: `${i * 0.12}s` }}>
               <g
@@ -221,6 +231,8 @@ export const PlanetInterior = memo(function PlanetInterior({
   flowerCount,
   birdCount,
   hutCount,
+  treeBoost,
+  villageTier,
   skyPhase,
   eventType,
   eventId,
@@ -410,7 +422,7 @@ export const PlanetInterior = memo(function PlanetInterior({
         )}
 
         {/* plantas (só aparecem conforme você compra) */}
-        <GlassPlants slots={WIN_TREES} count={treeCount} icon="tree" size={27} kind="tree" />
+        <GlassPlants slots={WIN_TREES} count={treeCount} icon="tree" size={27} kind="tree" boost={treeBoost} />
         <GlassPlants slots={WIN_SPROUTS} count={sproutCount} icon="sprout" size={13} kind="sprout" />
         <GlassPlants slots={WIN_FLOWERS} count={flowerCount} icon="flower" size={13} kind="flower" />
 
@@ -445,6 +457,32 @@ export const PlanetInterior = memo(function PlanetInterior({
                   d="M0.4 -10.6 C 2 -7.8 2.6 -5.4 1.8 -3.6 -0.8 -5 -1 -7.6 0.4 -10.6Z"
                   fill="#ffe27a"
                 />
+              </g>
+            )}
+            {villageTier >= 3 && (
+              <g className="win-festival">
+                <path
+                  className="win-bunting-line"
+                  d="M176 90 C 190 98 204 96 216 90 C 230 84 242 98 256 92 C 268 88 278 96 290 91"
+                />
+                <path className="win-bunting b1" d="M184 93 l4.4 0 -2.2 5.4 Z" />
+                <path className="win-bunting b2" d="M196 96 l4.4 0 -2.2 5.4 Z" />
+                <path className="win-bunting b3" d="M208 93 l4.4 0 -2.2 5.4 Z" />
+                <path className="win-bunting b1" d="M222 89 l4.4 0 -2.2 5.4 Z" />
+                <path className="win-bunting b2" d="M235 92 l4.4 0 -2.2 5.4 Z" />
+                <path className="win-bunting b3" d="M248 95 l4.4 0 -2.2 5.4 Z" />
+                <path className="win-bunting b1" d="M261 91 l4.4 0 -2.2 5.4 Z" />
+                <path className="win-bunting b2" d="M274 93 l4.4 0 -2.2 5.4 Z" />
+                <g className="win-lanterns">
+                  <ellipse cx="190" cy="97.6" rx="1.9" ry="2.7" />
+                  <ellipse cx="202" cy="96.4" rx="1.7" ry="2.5" />
+                  <ellipse cx="214" cy="92.4" rx="1.8" ry="2.6" />
+                  <ellipse cx="229" cy="88.8" rx="1.7" ry="2.5" />
+                  <ellipse cx="242" cy="96.8" rx="1.9" ry="2.7" />
+                  <ellipse cx="256" cy="93.6" rx="1.7" ry="2.5" />
+                  <ellipse cx="270" cy="91.8" rx="1.8" ry="2.6" />
+                  <ellipse cx="284" cy="92.8" rx="1.6" ry="2.4" />
+                </g>
               </g>
             )}
           </g>
@@ -522,6 +560,19 @@ export const PlanetInterior = memo(function PlanetInterior({
                 />
                 <g transform="translate(-8 -8) scale(0.8)">
                   <FlyingBird delay={0.15} />
+                </g>
+              </g>
+            )}
+            {birdCount >= 3 && (
+              <g>
+                <animateMotion
+                  dur="21s"
+                  begin="-9s"
+                  repeatCount="indefinite"
+                  path="M -30 42 C 70 74 180 28 300 52 C 350 62 402 40 430 48"
+                />
+                <g transform="translate(-8 -8) scale(0.72)">
+                  <FlyingBird delay={0.3} />
                 </g>
               </g>
             )}
