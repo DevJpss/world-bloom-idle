@@ -2202,6 +2202,21 @@ export function getAutoClickStats(upgrades: GameState['upgrades']): AutoClickSta
 }
 
 /**
+ * Ganho nominal do próximo Toque automático do Mordomo (o valor que aparece no "+X" e que é
+ * somado à essência em `generateAutoEssence`). Não depende do total atual: em estados com
+ * essência muito maior que o clique, `depois.essence - antes.essence` pode arredondar para 0
+ * no float, mas o valor nominal continua sendo o ganho real do toque.
+ */
+export function getAutoClickGain(state: GameState): number {
+  const stats = getAutoClickStats(state.upgrades);
+  const base = getClickValue(state) * stats.power;
+  if (!stats.pulso) return clampGameNumber(base);
+  const maxStacks = getClickComboMax(state.upgrades, state.trails);
+  const stackBefore = state.clickComboTime > 0 ? Math.min(maxStacks, state.clickCombo) : 0;
+  return clampGameNumber(base * (1 + CLICK_COMBO_STEP * stackBefore));
+}
+
+/**
  * Toque automático do Mordomo Estelar. Sem a "Harmonia do Mordomo" é um clique "seco":
  * valor base do clique × força ("Mãos Cósmicas" / `power`), sem Pulso e sem acumular pilhas.
  * Com a Harmonia ele vira um clique com Pulso igual ao manual: soma pilha (até o teto de
@@ -2210,9 +2225,8 @@ export function getAutoClickStats(upgrades: GameState['upgrades']): AutoClickSta
  */
 export function generateAutoEssence(state: GameState): GameState {
   const stats = getAutoClickStats(state.upgrades);
-  const base = getClickValue(state) * stats.power;
+  const amount = getAutoClickGain(state);
   if (!stats.pulso) {
-    const amount = clampGameNumber(base);
     return applyAchievements({
       ...state,
       essence: clampGameNumber(state.essence + amount),
@@ -2224,7 +2238,6 @@ export function generateAutoEssence(state: GameState): GameState {
   }
   const maxStacks = getClickComboMax(state.upgrades, state.trails);
   const stackBefore = state.clickComboTime > 0 ? Math.min(maxStacks, state.clickCombo) : 0;
-  const amount = clampGameNumber(base * (1 + CLICK_COMBO_STEP * stackBefore));
   return applyAchievements({
     ...state,
     essence: clampGameNumber(state.essence + amount),

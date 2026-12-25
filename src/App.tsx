@@ -28,6 +28,7 @@ import {
   GENERATORS,
   getActiveBuffLabel,
   getActiveContract,
+  getAutoClickGain,
   getAutoClickStats,
   getClickComboMax,
   getClickComboMultiplier,
@@ -154,25 +155,21 @@ const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.s
 const MUTED_KEY = 'world-bloom-idle:muted';
 const SETTINGS_KEY = 'world-bloom-idle:settings';
 const STEWARD_KEY = 'world-bloom-idle:steward:v1';
-/** intervalo do Mordomo Estelar (auto-compra de geradores/milagres) */
-const STEWARD_TICK_MS = 800;
 /** Resolução do relógio do Toque automático (permite 1,5s, 1,0s e futuros upgrades mais rápidos). */
 const AUTO_CLICK_TICK_MS = 100;
 
-type StewardPrefs = { generators: boolean; upgrades: boolean; autoClick: boolean };
+/** O Mordomo Estelar cuida apenas do Toque automático; compras automáticas foram removidas. */
+type StewardPrefs = { autoClick: boolean };
 
 function loadSteward(): StewardPrefs {
   try {
     const raw = localStorage.getItem(STEWARD_KEY);
-    if (!raw) return { generators: false, upgrades: false, autoClick: false };
+    if (!raw) return { autoClick: false };
+    // saves antigos podem ter generators/upgrades: são ignorados (e somem na próxima gravação)
     const data = JSON.parse(raw) as Partial<StewardPrefs>;
-    return {
-      generators: data.generators === true,
-      upgrades: data.upgrades === true,
-      autoClick: data.autoClick === true,
-    };
+    return { autoClick: data.autoClick === true };
   } catch {
-    return { generators: false, upgrades: false, autoClick: false };
+    return { autoClick: false };
   }
 }
 
@@ -882,100 +879,42 @@ function App() {
     }, 700);
   };
 
-  // Mordomo Estelar (desbloqueia no Mundo Estelar): compra sozinho geradores e milagres;
-  // no Mundo Singular, o Toque automático dá um toque a cada getAutoClickStats().intervalMs
-  // (1,5s base; 1,0s com "Mordomo Ágil"), com a mesma reação visual do clique manual.
+  // Mordomo Estelar: só o Toque automático (não compra geradores nem milagres sozinho).
+  // No Mundo Singular, dá um toque a cada getAutoClickStats().intervalMs (1,5s base;
+  // 1,0s com "Mordomo Ágil"), com a mesma reação visual do clique manual.
   useEffect(() => {
-    const canSteward = isStewardUnlocked(stage.level);
-    const buyGens = canSteward && steward.generators;
-    const buyUpgs = canSteward && steward.upgrades;
     const autoClick = isAutoClickUnlocked(stage.level) && steward.autoClick;
-    if (!buyGens && !buyUpgs && !autoClick) return;
+    if (!autoClick) return;
 
     let lastAutoClick = 0;
-    let lastTrack = 0;
-
     // Relógio próprio do Toque automático (resolução de 100ms): o intervalo efetivo vem dos
     // upgrades comprados (getAutoClickStats) e é lido do estado mais recente a cada batida.
-    const autoTimer = autoClick
-      ? window.setInterval(() => {
-          const now = performance.now();
-          const prev = stateRef.current;
-          if (now - lastAutoClick < getAutoClickStats(prev.upgrades).intervalMs) return;
-          lastAutoClick = now;
-          const after = generateAutoEssence(prev);
-          if (after === prev) return;
-          const gained = Math.max(0, after.essence - prev.essence);
-          stateRef.current = after;
-          setState(after);
-          // o Toque automático parece um clique manual: o planeta reage (feliz), solta o
-          // "+valor" flutuante e as faíscas num ponto aleatório do mundo, com som de clique
-          const rect = document.querySelector('.world-button')?.getBoundingClientRect();
-          if (gained > 0 && rect && rect.width > 0) {
-            showClickFeedback(
-              gained,
-              rect.width * (0.3 + Math.random() * 0.4),
-              rect.height * (0.28 + Math.random() * 0.36),
-            );
-          }
-        }, AUTO_CLICK_TICK_MS)
-      : null;
-
     const timer = window.setInterval(() => {
-      const prev = stateRef.current;
-      let next = prev;
-      let gens = 0;
-      let upgs = 0;
-
-      if (buyUpgs) {
-        for (const def of UPGRADES) {
-          if (!canBuyUpgrade(next, def)) continue;
-          const after = buyUpgrade(next, def.id);
-          if (after === next) continue;
-          next = after;
-          upgs++;
-        }
-      }
-      if (buyGens) {
-        for (let i = 0; i < 6; i++) {
-          let bestId: GeneratorId | null = null;
-          let bestCost = Infinity;
-          for (const def of GENERATORS) {
-            if (!isGeneratorUnlocked(next.totalEssence, def)) continue;
-            const cost = getGeneratorCost(def, next.generators[def.id] ?? 0);
-            if (cost <= next.essence && cost < bestCost) {
-              bestCost = cost;
-              bestId = def.id;
-            }
-          }
-          if (!bestId) break;
-          const after = buyGenerator(next, bestId, 1);
-          if (after === next) break;
-          next = after;
-          gens++;
-        }
-      }
       const now = performance.now();
-
-      if (next !== prev) {
-        stateRef.current = next;
-        setState(next);
-        if ((gens > 0 || upgs > 0) && now - lastTrack > 8000) {
-          lastTrack = now;
-          track('steward', {
-            generators: gens,
-            upgrades: upgs,
-            totalEssence: Math.round(next.totalEssence),
-            eps: Math.round(next.essencePerSecond * 100) / 100,
-          });
-        }
+      const prev = stateRef.current;
+      if (now - lastAutoClick < getAutoClickStats(prev.upgrades).intervalMs) return;
+      lastAutoClick = now;
+      // Ganho nominal do toque: em estados com essência muito acima do valor do clique,
+      // `depois.essence - antes.essence` pode arredondar para 0 no float — o "+valor" e as
+      // faíscas precisam aparecer mesmo assim.
+      const gained = getAutoClickGain(prev);
+      const after = generateAutoEssence(prev);
+      if (after === prev) return;
+      stateRef.current = after;
+      setState(after);
+      // o Toque automático parece um clique manual: o planeta reage (feliz), solta o
+      // "+valor" flutuante e as faíscas num ponto aleatório do mundo, com som de clique
+      const rect = document.querySelector('.world-button')?.getBoundingClientRect();
+      if (gained > 0 && rect && rect.width > 0) {
+        showClickFeedback(
+          gained,
+          rect.width * (0.3 + Math.random() * 0.4),
+          rect.height * (0.28 + Math.random() * 0.36),
+        );
       }
-    }, STEWARD_TICK_MS);
-    return () => {
-      window.clearInterval(timer);
-      if (autoTimer != null) window.clearInterval(autoTimer);
-    };
-    // o intervalo lê o estado mais recente por stateRef; só reinicia quando as opções ou a era mudam
+    }, AUTO_CLICK_TICK_MS);
+    return () => window.clearInterval(timer);
+    // o intervalo lê o estado mais recente por stateRef; só reinicia quando a opção ou a era mudam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steward, stage.level]);
 
@@ -1878,27 +1817,13 @@ function App() {
               </span>
               <div className="steward-body">
                 <span className="steward-title">Mordomo Estelar</span>
-                <span className="steward-sub">Compra sozinho enquanto você cuida do cosmos</span>
+                <span className="steward-sub">
+                  {autoClickUnlocked
+                    ? 'Dá toques automáticos no mundo por você'
+                    : `O Toque automático chega no ${STAGE_NAMES[7]}`}
+                </span>
               </div>
-              <div className="steward-toggles" role="group" aria-label="Automações do Mordomo Estelar">
-                <button
-                  type="button"
-                  className={`steward-toggle${steward.generators ? ' is-on' : ''}`}
-                  onClick={() => toggleSteward('generators')}
-                  aria-pressed={steward.generators}
-                  title="Compra sozinho o gerador mais barato que dá para pagar"
-                >
-                  Geradores
-                </button>
-                <button
-                  type="button"
-                  className={`steward-toggle${steward.upgrades ? ' is-on' : ''}`}
-                  onClick={() => toggleSteward('upgrades')}
-                  aria-pressed={steward.upgrades}
-                  title="Compra sozinho os milagres (upgrades únicos) disponíveis"
-                >
-                  Milagres
-                </button>
+              <div className="steward-toggles" role="group" aria-label="Toque automático do Mordomo Estelar">
                 <button
                   type="button"
                   className={`steward-toggle${steward.autoClick ? ' is-on' : ''}`}

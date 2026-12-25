@@ -40,6 +40,7 @@ import {
   GENERATORS,
   getActiveBuffLabel,
   getActiveContract,
+  getAutoClickGain,
   getAutoClickStats,
   getClickComboMax,
   getClickComboMultiplier,
@@ -1451,6 +1452,7 @@ describe('contratos cósmicos, Mordomo Estelar e Toque automático', () => {
     expect(strong.clickCombo).toBe(0);
     expect(strong.clickComboTime).toBe(0);
     expect(strong.totalClicks).toBe(strongState.totalClicks + 1);
+    expect(getAutoClickGain(strongState)).toBeCloseTo(getClickValue(strongState) * 2, 6);
     expect(strong.essence - strongState.essence).toBeCloseTo(getClickValue(strongState) * 2, 6);
 
     // Harmonia: o 1º toque vale como 1º clique (sem pilha anterior), soma 1 pilha e abre a janela
@@ -1491,6 +1493,20 @@ describe('contratos cósmicos, Mordomo Estelar e Toque automático', () => {
       getClickValue(first) * (1 + CLICK_COMBO_STEP * maxStacks),
       6,
     );
+
+    // ganho nominal (getAutoClickGain): vale o Pulso atual, ou o clique seco sem Harmonia
+    expect(getAutoClickGain(first)).toBeCloseTo(getClickValue(first) * (1 + CLICK_COMBO_STEP), 6);
+    expect(getAutoClickGain({ ...harmonyState, clickCombo: 4, clickComboTime: 0 })).toBeCloseTo(
+      getClickValue(harmonyState),
+      6,
+    );
+    // mesmo quando a essência é tão maior que o clique que o delta arredonda para 0 no float,
+    // o ganho nominal (usado no "+valor" / faíscas do Toque automático) continua correto
+    const rich = { ...harmonyState, essence: 1e28, totalEssence: 1e28, lifetimeEssence: 1e28 };
+    expect(getAutoClickGain(rich)).toBeCloseTo(getClickValue(rich), 6);
+    const richAfter = generateAutoEssence(rich);
+    expect(richAfter.essence - rich.essence).toBe(0);
+    expect(richAfter.totalClicks).toBe(rich.totalClicks + 1);
 
     // dano gigante nunca passa do teto do jogo
     const huge = { ...full, essence: MAX_GAME_NUMBER - 1, totalEssence: MAX_GAME_NUMBER, lifetimeEssence: MAX_GAME_NUMBER };
