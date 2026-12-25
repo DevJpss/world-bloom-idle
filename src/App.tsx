@@ -79,6 +79,7 @@ import {
   skipNamePrompt,
   submitLeaderboardScore,
 } from './leaderboard';
+import { APP_BUILD_ID, fetchRemoteBuildId, isUpdateAvailable, UPDATE_POLL_MS } from './updateCheck';
 import type {
   AchievementId,
   FloatingText,
@@ -204,6 +205,9 @@ const GENERATOR_ICONS: Record<GeneratorId, IconName> = {
   village: 'hut',
   workshop: 'workshop',
   temple: 'temple',
+  observatory: 'observatory',
+  fountain: 'fountain',
+  portal: 'portal',
 };
 const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   touch: 'pointer',
@@ -219,6 +223,10 @@ const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   tools: 'workshop',
   faith: 'temple',
   heart: 'planet',
+  lens: 'observatory',
+  waters: 'drop',
+  cosmos: 'planet',
+  alignment: 'portal',
 };
 const ACHIEVEMENT_ICONS: Record<AchievementId, IconName> = {
   first_touch: 'pointer',
@@ -248,6 +256,11 @@ const ACHIEVEMENT_ICONS: Record<AchievementId, IconName> = {
   light_250: 'seed',
   prestige_5: 'moon',
   prestige_10: 'trophy',
+  radiant_world: 'planet',
+  first_observatory: 'observatory',
+  first_fountain: 'fountain',
+  first_portal: 'portal',
+  stargazer: 'observatory',
 };
 
 function App() {
@@ -278,6 +291,7 @@ function App() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardView | null>(null);
   const [lbUnavailable, setLbUnavailable] = useState(false);
   const [lbCollapsed, setLbCollapsed] = useState(() => loadLeaderboardCollapsed());
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const [floaters, setFloaters] = useState<FloatingText[]>([]);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [shopTab, setShopTab] = useState<ShopTab>('generators');
@@ -407,6 +421,40 @@ function App() {
       window.clearTimeout(timer);
     };
   }, [playerName, lbPlayerId]);
+
+  // Aviso de nova versão: compara o build desta página com o /version.json do servidor
+  // (a cada 20s e ao voltar para a aba). Ao detectar, mostra o botão "Atualizar (F5)".
+  useEffect(() => {
+    let cancelled = false;
+    let found = false;
+    let timer = 0;
+
+    const check = async () => {
+      if (cancelled || found) return;
+      const remoteBuild = await fetchRemoteBuildId();
+      if (cancelled || found) return;
+      if (isUpdateAvailable(APP_BUILD_ID, remoteBuild)) {
+        found = true;
+        setUpdateAvailable(true);
+        return;
+      }
+      timer = window.setTimeout(check, UPDATE_POLL_MS);
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || found || cancelled) return;
+      window.clearTimeout(timer);
+      void check();
+    };
+
+    timer = window.setTimeout(check, 6000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   // Loop de produção automática.
   // O delta aceita até o teto offline (8h): quando a aba fica escondida o rAF para,
@@ -902,6 +950,9 @@ function App() {
   const ownedVillage = state.generators.village ?? 0;
   const ownedWorkshop = state.generators.workshop ?? 0;
   const ownedTemple = state.generators.temple ?? 0;
+  const ownedObservatory = state.generators.observatory ?? 0;
+  const ownedFountain = state.generators.fountain ?? 0;
+  const ownedPortal = state.generators.portal ?? 0;
   const hutCount = Math.min(3, ownedVillage);
   const villageTier = getVillageTier(ownedVillage);
   const forestLevel = getForestLevel(ownedTree);
@@ -1020,6 +1071,21 @@ function App() {
           </span>
 
           <div className="scene-notices">
+            {updateAvailable && (
+              <button
+                type="button"
+                className="update-notice"
+                onClick={() => window.location.reload()}
+                title="Recarregar com a versão nova (F5) — seu progresso é salvo antes"
+              >
+                <span className="update-icon" aria-hidden="true">
+                  <Icon name="refresh" size={15} />
+                </span>
+                <span>Nova versão disponível</span>
+                <strong>Atualizar (F5)</strong>
+              </button>
+            )}
+
             {offline && (
               <div className="offline-card" role="status">
                 <span className="offline-icon" aria-hidden="true"><Icon name="moon" size={24} /></span>
@@ -1234,6 +1300,9 @@ function App() {
             hasBoat={boatBuilt}
             hasWorkshop={ownedWorkshop > 0}
             hasTemple={ownedTemple > 0}
+            hasObservatory={ownedObservatory > 0}
+            hasFountain={ownedFountain > 0}
+            hasPortal={ownedPortal > 0}
             skyPhase={skyPhaseStep}
             eventType={spaceEvent?.type ?? null}
             eventId={spaceEvent?.id ?? 0}

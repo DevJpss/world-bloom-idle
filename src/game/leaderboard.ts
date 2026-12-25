@@ -122,7 +122,7 @@ export function normalizeLeaderboardEntry(
   );
   const essencePerSecond =
     Math.round(clampNumber(input.essencePerSecond, LEADERBOARD_MAX_EPS) * 100) / 100;
-  const stage = Math.floor(clampNumber(input.stage, 4));
+  const stage = Math.floor(clampNumber(input.stage, 5));
   const prestigeCount = Math.floor(clampNumber(input.prestigeCount, 1_000_000));
   const updatedAt =
     typeof input.updatedAt === 'number' && Number.isFinite(input.updatedAt) && input.updatedAt >= 0

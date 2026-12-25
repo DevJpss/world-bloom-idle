@@ -355,6 +355,48 @@ const ICONS = {
       <circle cx="24" cy="12.4" r="2.2" fill="#fff8dc" stroke={INK} strokeWidth="1.6" />
     </>
   ),
+  observatory: (
+    <>
+      <path d="M5 38V29c0-7.4 8.2-13.2 19-13.2S43 21.6 43 29v9Z" fill="#b9caf7" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <rect x="4" y="37" width="40" height="5.6" rx="2" fill="#9fd9d0" stroke={INK} strokeWidth="2.8" />
+      <path d="M16.6 32.6h5.2v-9.4c0-1.4-1.2-2.6-2.6-2.6s-2.6 1.2-2.6 2.6Z" fill="#3a4a86" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" />
+      <path d="M20 21.6 35.4 10.4" fill="none" stroke={INK} strokeWidth="8.6" strokeLinecap="round" />
+      <path d="M20 21.6 35.4 10.4" fill="none" stroke="#ffd36e" strokeWidth="4.2" strokeLinecap="round" />
+      <circle cx="36.8" cy="9.4" r="3.8" fill="#bdeeff" stroke={INK} strokeWidth="2.2" />
+      <path d="M40.4 20.6l1.1 2.6 2.6 1.1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1.1Z" fill="#ffe08a" />
+    </>
+  ),
+  fountain: (
+    <>
+      <ellipse cx="24" cy="39.6" rx="18" ry="4.6" fill="#9fd9d0" stroke={INK} strokeWidth="2.8" />
+      <rect x="20.6" y="32.6" width="6.8" height="8" fill="#eef3ff" stroke={INK} strokeWidth="2.6" />
+      <path d="M11.6 27.4h24.8c0 4.4-5.6 7.4-12.4 7.4s-12.4-3-12.4-7.4Z" fill="#d9e6ff" stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+      <path d="M16.6 19.4h14.8c0 3.2-3.3 5.4-7.4 5.4s-7.4-2.2-7.4-5.4Z" fill="#eef3ff" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+      <rect x="22.4" y="11.6" width="3.2" height="8" rx="1.6" fill="#56c8ff" stroke={INK} strokeWidth="2.2" />
+      <circle cx="24" cy="9.6" r="3.4" fill="#bdeeff" stroke={INK} strokeWidth="2.4" />
+      <path d="M14.4 24.2c-2.8 3.8-3.4 8-2.4 12.4M33.6 24.2c2.8 3.8 3.4 8 2.4 12.4" fill="none" stroke="#56c8ff" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="12.6" cy="17.4" r="1.7" fill="#bdeeff" stroke={INK} strokeWidth="1.6" />
+      <circle cx="35.8" cy="15.6" r="1.5" fill="#bdeeff" stroke={INK} strokeWidth="1.6" />
+    </>
+  ),
+  portal: (
+    <>
+      <rect x="12" y="37.4" width="24" height="6" rx="2" fill="#9fd9d0" stroke={INK} strokeWidth="2.8" />
+      <ellipse cx="24" cy="23" rx="11" ry="17" fill="#2a2f86" stroke="#ffd36e" strokeWidth="3.4" />
+      <ellipse cx="24" cy="23" rx="9" ry="14" fill="none" stroke="#ffd36e" strokeWidth="1.6" opacity="0.6" />
+      <ellipse cx="24" cy="23" rx="6.2" ry="11.2" fill="#6f7bff" />
+      <circle cx="21.4" cy="19" r="1.5" fill="#ffffff" />
+      <circle cx="26.7" cy="26" r="1.3" fill="#bdeeff" />
+      <path d="M24 12.8l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1Z" fill="#ffe08a" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M38.4 19.6A15.4 15.4 0 1 0 39.4 29" fill="none" stroke={INK} strokeWidth="8.4" strokeLinecap="round" />
+      <path d="M38.4 19.6A15.4 15.4 0 1 0 39.4 29" fill="none" stroke="#6ff0c0" strokeWidth="4.2" strokeLinecap="round" />
+      <path d="M36.4 8.4 40 20.8 27.6 17.4Z" fill="#6ff0c0" stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

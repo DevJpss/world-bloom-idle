@@ -200,6 +200,36 @@ export function getNextGoal(state: GameState): NextGoal {
     );
   }
 
+  // Era 5: Mundo Radiante (10M de essência na run) e sua nova linhagem de construções
+  if (stage.level < 5) return stageGoal(5, state.totalEssence);
+
+  if ((owned.observatory ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_observatory',
+      'Construa seu primeiro Observatório',
+      state.essence,
+      getGeneratorCost(generator('observatory'), 0),
+    );
+  }
+
+  if ((owned.fountain ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_fountain',
+      'Inaugure a Fonte dos Desejos',
+      state.essence,
+      getGeneratorCost(generator('fountain'), 0),
+    );
+  }
+
+  if ((owned.portal ?? 0) === 0) {
+    return buyGeneratorGoal(
+      'first_portal',
+      'Abra um Portal Estelar',
+      state.essence,
+      getGeneratorCost(generator('portal'), 0),
+    );
+  }
+
   return prestigeGoal(state);
 }
 

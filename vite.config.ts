@@ -16,6 +16,10 @@ import {
 const TELEMETRY_MAX_BODY_BYTES = 512 * 1024
 const LEADERBOARD_MAX_BODY_BYTES = 8 * 1024
 
+// Muda a cada build/servidor: embutido no bundle como __APP_BUILD__ e servido em /version.json.
+const APP_BUILD_ID = Date.now().toString(36)
+const APP_BUILT_AT = new Date().toISOString()
+
 type Next = () => void
 
 function sendJson(res: ServerResponse, status: number, data: unknown): void {
@@ -227,12 +231,56 @@ function leaderboardApi(): Plugin {
   }
 }
 
+/**
+ * Aviso de nova versão: o bundle leva `__APP_BUILD__` (define) e consulta `/version.json`.
+ * - dev: `/version.json` responde o id do servidor atual;
+ * - build: gera `dist/version.json` com o id daquele build;
+ * - preview (túnel): `/version.json` lê `dist/version.json` do disco a cada request (sem cache),
+ *   então um `npm run build` novo já faz os jogadores com a página aberta verem o aviso de F5.
+ */
+function appVersionPlugin(): Plugin {
+  const payload = JSON.stringify({ buildId: APP_BUILD_ID, builtAt: APP_BUILT_AT })
+
+  const send = (res: ServerResponse, body: string) => {
+    res.statusCode = 200
+    res.setHeader('Content-Type', 'application/json')
+    res.setHeader('Cache-Control', 'no-store')
+    res.end(body)
+  }
+
+  return {
+    name: 'world-bloom-app-version',
+    configureServer(server) {
+      server.middlewares.use('/version.json', (_req, res) => send(res, payload))
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use('/version.json', (_req, res) => {
+        void (async () => {
+          let body = payload
+          try {
+            body = await readFile(path.resolve(process.cwd(), 'dist', 'version.json'), 'utf8')
+          } catch {
+            // sem dist/version.json ainda: responde o payload atual
+          }
+          send(res, body)
+        })()
+      })
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: payload })
+    },
+  }
+}
+
 // https://vite.dev/config/
 // base './' deixa o build portátil: funciona em subpasta (GitHub Pages),
 // em domínio próprio (Netlify/Vercel/Cloudflare) e em HTML5 no itch.io.
 export default defineConfig({
   base: './',
-  plugins: [react(), telemetryCollector(), leaderboardApi()],
+  define: {
+    __APP_BUILD__: JSON.stringify(APP_BUILD_ID),
+  },
+  plugins: [react(), telemetryCollector(), leaderboardApi(), appVersionPlugin()],
   // permite abrir o preview por túnel temporário (ex.: cloudflared) para testar com amigos
   preview: {
     allowedHosts: ['.trycloudflare.com'],

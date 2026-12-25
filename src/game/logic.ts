@@ -73,6 +73,34 @@ export const GENERATORS: GeneratorDef[] = [
     baseProduction: 1400,
     minStage: 4,
   },
+  // ---- Era 5: Mundo Radiante (10M de essência na run) ----
+  {
+    id: 'observatory',
+    name: 'Observatório',
+    description: 'Telescópios e domos mirando o céu: a vila vira um observatório.',
+    baseCost: 1_600_000,
+    costMultiplier: 1.15,
+    baseProduction: 26_000,
+    minStage: 5,
+  },
+  {
+    id: 'fountain',
+    name: 'Fonte dos Desejos',
+    description: 'Águas luminosas realizam desejos e espalham essência pela praça.',
+    baseCost: 30_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 320_000,
+    minStage: 5,
+  },
+  {
+    id: 'portal',
+    name: 'Portal Estelar',
+    description: 'Uma passagem para as estrelas: o mundo radiante toca o cosmos.',
+    baseCost: 300_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 3_200_000,
+    minStage: 5,
+  },
 ];
 
 export const UPGRADES: UpgradeDef[] = [
@@ -186,6 +214,42 @@ export const UPGRADES: UpgradeDef[] = [
     cost: 12_000_000,
     target: 'global',
     multiplier: 1.5,
+  },
+  // ---- Upgrades do Mundo Radiante ----
+  {
+    id: 'lens',
+    name: 'Lentes de Cristal',
+    description: 'Observatórios produzem o dobro.',
+    cost: 35_000_000,
+    target: 'generator',
+    generatorId: 'observatory',
+    multiplier: 2,
+  },
+  {
+    id: 'waters',
+    name: 'Águas Sagradas',
+    description: 'Fontes dos Desejos produzem o dobro.',
+    cost: 350_000_000,
+    target: 'generator',
+    generatorId: 'fountain',
+    multiplier: 2,
+  },
+  {
+    id: 'cosmos',
+    name: 'Coração do Cosmos',
+    description: 'Toda produção automática aumenta em 50%.',
+    cost: 1_500_000_000,
+    target: 'global',
+    multiplier: 1.5,
+  },
+  {
+    id: 'alignment',
+    name: 'Alinhamento Estelar',
+    description: 'Portais Estelares produzem o dobro.',
+    cost: 6_000_000_000,
+    target: 'generator',
+    generatorId: 'portal',
+    multiplier: 2,
   },
 ];
 
@@ -407,6 +471,37 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: 'Renasça o mundo 10 vezes.',
     check: (s) => s.prestigeCount >= 10,
   },
+  // Conquistas do Mundo Radiante (era 5)
+  {
+    id: 'radiant_world',
+    name: 'Mundo Radiante',
+    description: 'Alcance o estágio Mundo Radiante.',
+    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[5],
+  },
+  {
+    id: 'first_observatory',
+    name: 'Olhos no céu',
+    description: 'Construa um Observatório.',
+    check: (s) => (s.generators.observatory ?? 0) >= 1,
+  },
+  {
+    id: 'first_fountain',
+    name: 'Desejos realizados',
+    description: 'Inaugure uma Fonte dos Desejos.',
+    check: (s) => (s.generators.fountain ?? 0) >= 1,
+  },
+  {
+    id: 'first_portal',
+    name: 'Passagem estelar',
+    description: 'Abra um Portal Estelar.',
+    check: (s) => (s.generators.portal ?? 0) >= 1,
+  },
+  {
+    id: 'stargazer',
+    name: 'Astrônomo do mundo',
+    description: 'Tenha 10 Observatórios.',
+    check: (s) => (s.generators.observatory ?? 0) >= 10,
+  },
 ];
 
 export const ACHIEVEMENT_IDS = ACHIEVEMENTS.map((a) => a.id);
@@ -447,6 +542,9 @@ export const INITIAL_STATE: GameState = {
     village: 0,
     workshop: 0,
     temple: 0,
+    observatory: 0,
+    fountain: 0,
+    portal: 0,
   },
   upgrades: {
     touch: false,
@@ -462,6 +560,10 @@ export const INITIAL_STATE: GameState = {
     tools: false,
     faith: false,
     heart: false,
+    lens: false,
+    waters: false,
+    cosmos: false,
+    alignment: false,
   },
   achievements: emptyAchievements(),
 };
@@ -828,16 +930,18 @@ export function tick(state: GameState, deltaSeconds: number): GameState {
 
 // ---- Estágios ----
 
-export const STAGE_THRESHOLDS = [0, 30, 200, 1000, 5000] as const;
+export const STAGE_THRESHOLDS = [0, 30, 200, 1000, 5000, 10_000_000] as const;
 export const STAGE_NAMES = [
   'Em formação',
   'Esfriando',
   'Brotando',
   'Florescendo',
   'Mundo Vivo',
+  'Mundo Radiante',
 ] as const;
 
 export function getWorldStage(totalEssence: number): { name: string; level: number } {
+  if (totalEssence >= STAGE_THRESHOLDS[5]) return { name: STAGE_NAMES[5], level: 5 };
   if (totalEssence >= STAGE_THRESHOLDS[4]) return { name: STAGE_NAMES[4], level: 4 };
   if (totalEssence >= STAGE_THRESHOLDS[3]) return { name: STAGE_NAMES[3], level: 3 };
   if (totalEssence >= STAGE_THRESHOLDS[2]) return { name: STAGE_NAMES[2], level: 2 };

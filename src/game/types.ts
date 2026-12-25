@@ -1,4 +1,14 @@
-export type GeneratorId = 'rain' | 'seed' | 'tree' | 'bird' | 'village' | 'workshop' | 'temple';
+export type GeneratorId =
+  | 'rain'
+  | 'seed'
+  | 'tree'
+  | 'bird'
+  | 'village'
+  | 'workshop'
+  | 'temple'
+  | 'observatory'
+  | 'fountain'
+  | 'portal';
 
 export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse';
 
@@ -26,7 +36,11 @@ export type UpgradeId =
   | 'cup'
   | 'tools'
   | 'faith'
-  | 'heart';
+  | 'heart'
+  | 'lens'
+  | 'waters'
+  | 'cosmos'
+  | 'alignment';
 
 export type UpgradeTarget = 'click' | 'generator' | 'global' | 'combo' | 'offlineCap';
 
@@ -68,7 +82,12 @@ export type AchievementId =
   | 'light_50'
   | 'light_250'
   | 'prestige_5'
-  | 'prestige_10';
+  | 'prestige_10'
+  | 'radiant_world'
+  | 'first_observatory'
+  | 'first_fountain'
+  | 'first_portal'
+  | 'stargazer';
 
 export type AchievementDef = {
   id: AchievementId;

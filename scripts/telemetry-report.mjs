@@ -187,6 +187,10 @@ const milestoneDefs = [
   { key: '1ª Cabana', test: (e) => e.name === 'buy_generator' && e.id === 'village' },
   { key: '1ª Oficina', test: (e) => e.name === 'buy_generator' && e.id === 'workshop' },
   { key: '1º Templo', test: (e) => e.name === 'buy_generator' && e.id === 'temple' },
+  { key: 'estágio 5 · Mundo Radiante', test: (e) => e.name === 'stage_up' && e.level === 5 },
+  { key: '1º Observatório', test: (e) => e.name === 'buy_generator' && e.id === 'observatory' },
+  { key: '1ª Fonte dos Desejos', test: (e) => e.name === 'buy_generator' && e.id === 'fountain' },
+  { key: '1º Portal Estelar', test: (e) => e.name === 'buy_generator' && e.id === 'portal' },
   { key: '1º Renascer', test: (e) => e.name === 'prestige' },
   // "platina": evento `achievement` leva o total de conquistas desbloqueadas no momento
   { key: `todas as conquistas (${totalAchievements})`, test: (e) => e.name === 'achievement' && e.total >= totalAchievements },

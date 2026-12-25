@@ -36,6 +36,12 @@ type PlanetInteriorProps = {
   hasWorkshop: boolean;
   /** Templo construído (gerador temple) */
   hasTemple: boolean;
+  /** Mundo Radiante: Observatório construído (gerador observatory) */
+  hasObservatory: boolean;
+  /** Mundo Radiante: Fonte dos Desejos construída (gerador fountain) */
+  hasFountain: boolean;
+  /** Mundo Radiante: Portal Estelar aberto (gerador portal) */
+  hasPortal: boolean;
   /** fase do ciclo dia/noite (0..1), já quantizada pela cena */
   skyPhase: number;
   eventType: WindowEventType | null;
@@ -291,6 +297,56 @@ function Temple({ x, y }: { x: number; y: number }) {
   );
 }
 
+function Observatory({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-observatory" transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.2" rx="21" ry="3.2" />
+      <rect x="-19" y="-6" width="38" height="6" rx="1.4" fill="#d9e6ff" stroke="#3d2e5e" strokeWidth="1.5" />
+      <path d="M-16 -6 C -16 -19 16 -19 16 -6 Z" fill="#b9caf7" stroke="#3d2e5e" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M-16 -8.4 H16" stroke="#3d2e5e" strokeWidth="1.1" />
+      <path d="M-4 -6 V-10 c0 -2.6 8 -2.6 8 0 V-6 Z" fill="#3a4a86" stroke="#3d2e5e" strokeWidth="1.2" />
+      <path d="M-2 -11 13 -23" fill="none" stroke="#3d2e5e" strokeWidth="5.4" strokeLinecap="round" />
+      <path d="M-2 -11 13 -23" fill="none" stroke="#ffd36e" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="14.4" cy="-24.4" r="2.3" fill="#bdeeff" stroke="#3d2e5e" strokeWidth="1.1" />
+      <path d="M17 -16.6l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8Z" fill="#ffe08a" />
+      <circle cx="-12.6" cy="-8.2" r="1.3" fill="#ffe08a" stroke="#3d2e5e" strokeWidth="0.7" />
+    </g>
+  );
+}
+
+function Fountain({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-fountain" transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.4" rx="19" ry="3.4" />
+      <ellipse cx="0" cy="0" rx="16" ry="5.2" fill="#d9e6ff" stroke="#3d2e5e" strokeWidth="1.5" />
+      <ellipse cx="0" cy="-1.2" rx="12.4" ry="3.2" fill="#56c8ff" />
+      <ellipse cx="0" cy="-1.6" rx="7" ry="1.7" fill="rgba(255,255,255,0.55)" />
+      <rect x="-2.6" y="-10" width="5.2" height="8" fill="#eef3ff" stroke="#3d2e5e" strokeWidth="1.3" />
+      <path d="M-8 -12h16c0 2.8-3.6 4.8-8 4.8s-8-2-8-4.8Z" fill="#eef3ff" stroke="#3d2e5e" strokeWidth="1.4" strokeLinejoin="round" />
+      <rect x="-1.2" y="-19.4" width="2.4" height="6" rx="1.2" fill="#56c8ff" stroke="#3d2e5e" strokeWidth="1.2" />
+      <circle cx="0" cy="-21.4" r="2.3" fill="#bdeeff" stroke="#3d2e5e" strokeWidth="1.2" />
+      <path d="M-9.6 -8.2c-3 2.6-4.2 5.4-4 8.6M9.6 -8.2c3 2.6 4.2 5.4 4 8.6" fill="none" stroke="#56c8ff" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="-12.6" cy="-13" r="1.1" fill="#bdeeff" />
+      <circle cx="12.4" cy="-14.2" r="1" fill="#bdeeff" />
+    </g>
+  );
+}
+
+function Portal({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-portal" transform={`translate(${x} ${y})`}>
+      <ellipse className="win-hut-shadow" cx="0" cy="1.6" rx="13" ry="2.8" />
+      <rect x="-10" y="-2.6" width="20" height="4.4" rx="1.4" fill="#d9e6ff" stroke="#3d2e5e" strokeWidth="1.4" />
+      <ellipse cx="0" cy="-20" rx="8.6" ry="17.4" fill="#2a2f86" stroke="#ffd36e" strokeWidth="2.2" />
+      <ellipse cx="0" cy="-20" rx="5.2" ry="12.2" fill="#6f7bff" />
+      <ellipse className="win-portal-glow" cx="0" cy="-20" rx="5.2" ry="12.2" fill="#9fe8ff" />
+      <circle cx="-1.8" cy="-24" r="1.1" fill="#ffffff" />
+      <circle cx="2" cy="-17" r="0.9" fill="#bdeeff" />
+      <path d="M0 -29l.8 1.9 1.9.8-1.9.8L0 -23.6l-.8-1.9-1.9-.8 1.9-.8Z" fill="#ffe08a" />
+    </g>
+  );
+}
+
 export const PlanetInterior = memo(function PlanetInterior({
   stageLevel,
   hasRain,
@@ -306,6 +362,9 @@ export const PlanetInterior = memo(function PlanetInterior({
   hasBoat,
   hasWorkshop,
   hasTemple,
+  hasObservatory,
+  hasFountain,
+  hasPortal,
   skyPhase,
   eventType,
   eventId,
@@ -317,6 +376,10 @@ export const PlanetInterior = memo(function PlanetInterior({
   const meteor = eventType === 'meteor' || eventType === 'shooting';
   const skyMomentLabel = eclipse ? 'Eclipse' : SKY_MOMENT_LABELS[sky.moment];
   const stageName = STAGE_NAMES[Math.max(0, Math.min(STAGE_NAMES.length - 1, stageLevel))];
+  // Quando a Fonte (praça) ou o Observatório (colina) existem, eles ocupam o lugar de uma árvore
+  const visibleTrees = WIN_TREES.filter(
+    (slot) => !(hasFountain && slot.x === 170) && !(hasObservatory && slot.x === 68),
+  );
 
   // Eclipse acontece no sol atual da janela (se ele estiver visível); à noite,
   // usa um ponto fixo no céu para o sol e a lua não aparecerem atrás das colinas.
@@ -337,6 +400,7 @@ export const PlanetInterior = memo(function PlanetInterior({
     >
       {/* céu da janela: sol, lua, estrelas, meteoros e eclipse */}
       <div className="win-sky">
+        {stageLevel >= 5 && <div className="win-aurora" aria-hidden="true" />}
         <div className="win-stars">
           {WIN_STARS.map((star, i) =>
             star.spark ? (
@@ -400,6 +464,11 @@ export const PlanetInterior = memo(function PlanetInterior({
             <stop offset="0%" stopColor="#ffe9a0" stopOpacity="0.95" />
             <stop offset="45%" stopColor="#ffb24a" stopOpacity="0.45" />
             <stop offset="100%" stopColor="#ffb24a" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="winPortalGlow">
+            <stop offset="0%" stopColor="#d6f6ff" stopOpacity="0.95" />
+            <stop offset="45%" stopColor="#7fe6ff" stopOpacity="0.5" />
+            <stop offset="100%" stopColor="#6f7bff" stopOpacity="0" />
           </radialGradient>
         </defs>
 
@@ -535,13 +604,18 @@ export const PlanetInterior = memo(function PlanetInterior({
         )}
 
         {/* plantas (só aparecem conforme você compra) */}
-        <GlassPlants slots={WIN_TREES} count={treeCount} icon="tree" size={27} kind="tree" boost={treeBoost} />
+        <GlassPlants slots={visibleTrees} count={treeCount} icon="tree" size={27} kind="tree" boost={treeBoost} />
         <GlassPlants slots={WIN_SPROUTS} count={sproutCount} icon="sprout" size={13} kind="sprout" />
         <GlassPlants slots={WIN_FLOWERS} count={flowerCount} icon="flower" size={13} kind="flower" />
 
         {/* civilização: Oficina e Templo ficam atrás das cabanas */}
         {hasWorkshop && <Workshop x={274} y={134.8} />}
         {hasTemple && <Temple x={228} y={132} />}
+
+        {/* Mundo Radiante: Observatório (colina esquerda), Fonte (praça) e Portal Estelar (direita) */}
+        {hasObservatory && <Observatory x={54} y={131} />}
+        {hasFountain && <Fountain x={181} y={131} />}
+        {hasPortal && <Portal x={374} y={139} />}
 
         {/* vila (gerador Cabana): 1–3 casinhas; 2+ solta fumaça; 3 forma a vila com fogueira */}
         {hutCount > 0 && (
@@ -703,6 +777,9 @@ export const PlanetInterior = memo(function PlanetInterior({
             <circle key={i} className="win-window-glow" cx={HUT_WINDOW_GLOW[i].x} cy={HUT_WINDOW_GLOW[i].y} r="8.5" fill="url(#winWarmGlow)" />
           ))}
           {hutCount >= 3 && <circle className="win-fire-glow" cx="239" cy="137" r="15" fill="url(#winWarmGlow)" />}
+          {hasObservatory && <circle className="win-window-glow" cx="42.4" cy="122.4" r="6" fill="url(#winWarmGlow)" />}
+          {hasPortal && <circle className="win-portal-night" cx="374" cy="119" r="17" fill="url(#winPortalGlow)" />}
+          {hasFountain && <circle className="win-fountain-glow" cx="181" cy="127" r="10" fill="url(#winPortalGlow)" />}
           {stageLevel >= 2 && (
             <g className="win-fireflies">
               <circle cx="88" cy="108" r="1.1" />

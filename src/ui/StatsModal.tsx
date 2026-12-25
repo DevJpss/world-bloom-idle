@@ -36,6 +36,9 @@ const GEN_ICONS: Record<GeneratorId, IconName> = {
   village: 'hut',
   workshop: 'workshop',
   temple: 'temple',
+  observatory: 'observatory',
+  fountain: 'fountain',
+  portal: 'portal',
 };
 
 const percent = (value: number) => `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;

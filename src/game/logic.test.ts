@@ -238,9 +238,9 @@ describe('multiplicadores e estágios', () => {
     const all = devUnlockUpgrades(state);
     // único upgrade de clique continua sendo o Toque de Vida (x2)
     expect(getClickValue(all)).toBeCloseTo(2 * (1 + CLICK_EPS_SHARE * all.essencePerSecond), 6);
-    // chuva: Nuvem Carregada x2 · globais: Canção x2, Sinfonia x1,5, Coração x1,5 (x4,5) · bônus das conquistas
+    // chuva: Nuvem Carregada x2 · globais: Canção x2, Sinfonia x1,5, Coração x1,5, Cosmos x1,5 (x6,75) · bônus das conquistas
     expect(all.essencePerSecond).toBeCloseTo(
-      0.1 * 2 * 2 * 4.5 * getGlobalMultiplier(all),
+      0.1 * 2 * 2 * 6.75 * getGlobalMultiplier(all),
       6,
     );
     expect(Object.values(all.upgrades).every(Boolean)).toBe(true);
@@ -323,13 +323,16 @@ describe('multiplicadores e estágios', () => {
     expect(getOfflineCapSeconds({ ...INITIAL_STATE.upgrades, cup: true })).toBe(24 * 3600);
   });
 
-  it('estágios do mundo por total de essência (5 eras)', () => {
+  it('estágios do mundo por total de essência (6 eras)', () => {
     expect(getWorldStage(0).level).toBe(0);
     expect(getWorldStage(30)).toEqual({ name: 'Esfriando', level: 1 });
     expect(getWorldStage(200)).toEqual({ name: 'Brotando', level: 2 });
     expect(getWorldStage(1000)).toEqual({ name: 'Florescendo', level: 3 });
     expect(getWorldStage(5000)).toEqual({ name: 'Mundo Vivo', level: 4 });
     expect(getWorldStage(25_000)).toEqual({ name: 'Mundo Vivo', level: 4 });
+    expect(getWorldStage(9_999_999)).toEqual({ name: 'Mundo Vivo', level: 4 });
+    expect(getWorldStage(10_000_000)).toEqual({ name: 'Mundo Radiante', level: 5 });
+    expect(getWorldStage(25_000_000_000)).toEqual({ name: 'Mundo Radiante', level: 5 });
   });
 
   it('geradores são desbloqueados pela era do mundo', () => {
@@ -378,9 +381,9 @@ describe('multiplicadores e estágios', () => {
     const base = makeState({ generators: { ...INITIAL_STATE.generators, rain: 25 } });
     expect(getTotalEssencePerSecond(base)).toBeCloseTo(0.1 * 25 * 2, 6);
 
-    const all = devUnlockUpgrades(base); // nuvem x2, marco x2, globais x4,5 e bônus de conquistas
+    const all = devUnlockUpgrades(base); // nuvem x2, marco x2, globais x6,75 e bônus de conquistas
     expect(all.essencePerSecond).toBeCloseTo(
-      0.1 * 25 * 2 * 2 * 4.5 * getGlobalMultiplier(all),
+      0.1 * 25 * 2 * 2 * 6.75 * getGlobalMultiplier(all),
       6,
     );
   });
@@ -403,12 +406,15 @@ describe('ferramentas de desenvolvimento', () => {
       village: 10,
       workshop: 10,
       temple: 10,
+      observatory: 10,
+      fountain: 10,
+      portal: 10,
     });
     expect(next.essencePerSecond).toBeGreaterThan(0);
   });
 
   it('devJumpStage posiciona no estágio pedido', () => {
-    for (let level = 0; level <= 4; level++) {
+    for (let level = 0; level <= 5; level++) {
       const jumped = devJumpStage(makeState({ totalEssence: 9999 }), level);
       expect(getWorldStage(jumped.totalEssence).level).toBe(level);
     }
@@ -421,8 +427,8 @@ describe('ferramentas de desenvolvimento', () => {
     expect(next.totalEssence).toBeCloseTo(60, 5);
   });
 
-  it('UPGRADES tem 13 definições únicas, ordenadas por custo e cobrindo todos os geradores + utilidades', () => {
-    expect(UPGRADES).toHaveLength(13);
+  it('UPGRADES tem 17 definições únicas, ordenadas por custo e cobrindo todos os geradores + utilidades', () => {
+    expect(UPGRADES).toHaveLength(17);
     expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
     const costs = UPGRADES.map((u) => u.cost);
     expect(costs).toEqual([...costs].sort((a, b) => a - b));
@@ -484,9 +490,9 @@ describe('conquistas', () => {
   });
 
   it('conquistas de longo prazo (pós-platina): essência 1M/100M/10B, sementes 50/250 e Renasceres 5/10', () => {
-    expect(ACHIEVEMENTS).toHaveLength(27);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(27);
-    expect(Object.keys(INITIAL_STATE.achievements)).toHaveLength(27);
+    expect(ACHIEVEMENTS).toHaveLength(32);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(32);
+    expect(Object.keys(INITIAL_STATE.achievements)).toHaveLength(32);
 
     const oneM = applyAchievements(makeState({ lifetimeEssence: 1_000_000 }));
     expect(oneM.achievements.essence_1m).toBe(true);
@@ -509,6 +515,39 @@ describe('conquistas', () => {
     expect(prestige5.achievements.prestige_5).toBe(true);
     expect(prestige5.achievements.prestige_10).toBe(false);
     expect(applyAchievements(makeState({ prestigeCount: 10 })).achievements.prestige_10).toBe(true);
+  });
+
+  it('conquistas do Mundo Radiante: estágio 5, Observatório, Fonte, Portal e 10 Observatórios', () => {
+    const radiant = applyAchievements(makeState({ totalEssence: 10_000_000 }));
+    expect(radiant.achievements.radiant_world).toBe(true);
+
+    const oneObs = buyGenerator(
+      makeState({ essence: 100_000_000, totalEssence: 10_000_000 }),
+      'observatory',
+    );
+    expect(oneObs.generators.observatory).toBe(1);
+    expect(oneObs.achievements.first_observatory).toBe(true);
+    expect(oneObs.achievements.stargazer).toBe(false);
+
+    const tenObs = buyGenerator(
+      makeState({ essence: 100_000_000_000, totalEssence: 10_000_000 }),
+      'observatory',
+      'max',
+    );
+    expect(tenObs.generators.observatory).toBeGreaterThanOrEqual(10);
+    expect(tenObs.achievements.stargazer).toBe(true);
+
+    const fountain = buyGenerator(
+      makeState({ essence: 100_000_000, totalEssence: 10_000_000 }),
+      'fountain',
+    );
+    expect(fountain.achievements.first_fountain).toBe(true);
+
+    const portal = buyGenerator(
+      makeState({ essence: 10_000_000_000, totalEssence: 10_000_000 }),
+      'portal',
+    );
+    expect(portal.achievements.first_portal).toBe(true);
   });
 
   it('cada conquista dá +1% de produção', () => {
@@ -573,7 +612,18 @@ describe('prestígio (renascer)', () => {
         essence: 12_345,
         totalEssence: 18_000,
         lifetimeEssence: 50_000,
-        generators: { rain: 30, seed: 5, tree: 2, bird: 1, village: 2, workshop: 1, temple: 1 },
+        generators: {
+          rain: 30,
+          seed: 5,
+          tree: 2,
+          bird: 1,
+          village: 2,
+          workshop: 1,
+          temple: 1,
+          observatory: 0,
+          fountain: 0,
+          portal: 0,
+        },
         upgrades: { ...INITIAL_STATE.upgrades, touch: true, cloud: true },
         achievements: { ...INITIAL_STATE.achievements, first_touch: true, first_rain: true, milestone: true },
         totalClicks: 77,
@@ -604,6 +654,9 @@ describe('prestígio (renascer)', () => {
       village: 0,
       workshop: 0,
       temple: 0,
+      observatory: 0,
+      fountain: 0,
+      portal: 0,
     });
     expect(after.upgrades).toEqual(INITIAL_STATE.upgrades);
     expect(after.lightSeeds).toBe(7);
@@ -665,7 +718,7 @@ describe('Oficina e Templo (civilização)', () => {
     expect(two.essencePerSecond).toBeGreaterThan(one.essencePerSecond);
   });
 
-  it('a lista de geradores tem 7 tipos e inclui as duas novas construções', () => {
+  it('a lista de geradores tem 10 tipos e inclui as construções do Mundo Radiante', () => {
     expect(GENERATORS.map((g) => g.id)).toEqual([
       'rain',
       'seed',
@@ -674,7 +727,22 @@ describe('Oficina e Templo (civilização)', () => {
       'village',
       'workshop',
       'temple',
+      'observatory',
+      'fountain',
+      'portal',
     ]);
+  });
+
+  it('Mundo Radiante (era 5): Observatório, Fonte e Portal só desbloqueiam com 10M de essência na run', () => {
+    for (const id of ['observatory', 'fountain', 'portal'] as const) {
+      const early = makeState({ essence: 1e15, totalEssence: 9_999_999 });
+      expect(buyGenerator(early, id)).toBe(early);
+      expect(buyGenerator(early, id).generators[id]).toBe(0);
+
+      const radiant = makeState({ essence: 1e15, totalEssence: 10_000_000 });
+      const bought = buyGenerator(radiant, id);
+      expect(bought.generators[id]).toBe(1);
+    }
   });
 });
 

@@ -124,7 +124,7 @@ describe('próximo objetivo (faixa de orientação)', () => {
     expect(goal.title).toBe('Renasça o mundo: +3 Sementes de Luz');
   });
 
-  it('em runs depois do primeiro Renascer guia Oficina → Templo → Renascer de novo', () => {
+  it('em runs depois do primeiro Renascer guia Oficina → Templo → Mundo Radiante → novas construções → Renascer de novo', () => {
     const base = {
       hasClicked: true,
       prestigeCount: 1,
@@ -145,35 +145,84 @@ describe('próximo objetivo (faixa de orientação)', () => {
     expect(templeGoal.title).toBe('Erga seu primeiro Templo');
     expect(templeGoal.progress).toBeCloseTo(0.5, 6);
 
+    // depois do Templo, ainda em Mundo Vivo: precisa alcançar o Mundo Radiante (10M) para ver as novas construções
+    const withTemple = { ...base, generators: { ...base.generators, workshop: 1, temple: 1 } };
+    const stage5Goal = getNextGoal(state({ ...withTemple, totalEssence: 400_000 }));
+    expect(stage5Goal).toMatchObject({ id: 'stage_5', title: 'Alcance o estágio Mundo Radiante' });
+    expect(stage5Goal.progress).toBeCloseTo(0.04, 6);
+
+    const obsGoal = getNextGoal(
+      state({ ...withTemple, totalEssence: 10_000_000, essence: 1_000_000 }),
+    );
+    expect(obsGoal.id).toBe('first_observatory');
+    expect(obsGoal.title).toBe('Construa seu primeiro Observatório');
+    expect(obsGoal.progress).toBeCloseTo(1_000_000 / 1_600_000, 6);
+
+    const fountainGoal = getNextGoal(
+      state({
+        ...withTemple,
+        totalEssence: 12_000_000,
+        essence: 6_000_000,
+        generators: { ...withTemple.generators, observatory: 1 },
+      }),
+    );
+    expect(fountainGoal.id).toBe('first_fountain');
+    expect(fountainGoal.title).toBe('Inaugure a Fonte dos Desejos');
+    expect(fountainGoal.progress).toBeCloseTo(6_000_000 / 30_000_000, 6);
+
+    const portalGoal = getNextGoal(
+      state({
+        ...withTemple,
+        totalEssence: 50_000_000,
+        essence: 30_000_000,
+        generators: { ...withTemple.generators, observatory: 1, fountain: 1 },
+      }),
+    );
+    expect(portalGoal.id).toBe('first_portal');
+    expect(portalGoal.title).toBe('Abra um Portal Estelar');
+    expect(portalGoal.progress).toBeCloseTo(30_000_000 / 300_000_000, 6);
+
     const prestigeAgain = getNextGoal(
       state({
-        ...base,
-        totalEssence: 400_000,
-        generators: { ...base.generators, workshop: 1, temple: 1 },
+        ...withTemple,
+        totalEssence: 400_000_000,
+        generators: { ...withTemple.generators, observatory: 1, fountain: 1, portal: 1 },
         lightSeeds: 3,
       }),
     );
-    // com prestigeCount 1 o custo dobrou: floor(sqrt(400000 / (500 * 2))) = floor(sqrt(400)) = 20
+    // com prestigeCount 1 o custo dobrou: floor(sqrt(400000000 / (500 * 2))) = floor(sqrt(400000)) = 632
     expect(prestigeAgain).toMatchObject({ id: 'prestige', ready: true, progress: 1 });
-    expect(prestigeAgain.title).toBe('Renasça o mundo: +20 Sementes de Luz');
+    expect(prestigeAgain.title).toBe('Renasça o mundo: +632 Sementes de Luz');
   });
 
   it('sem sementes suficientes no ciclo, mostra o total exigido (dobra a cada Renascer)', () => {
-    const base = {
+    // 16º Renascer (prestigeCount 15): custo = 500 × 2^15 = 16.384.000 > 12M
+    const base: StateSeed = {
       hasClicked: true,
-      prestigeCount: 4,
-      totalEssence: 6000,
+      prestigeCount: 15,
+      totalEssence: 12_000_000,
       essence: 0,
-      generators: { rain: 1, seed: 1, tree: 1, bird: 1, village: 1, workshop: 1, temple: 1 },
+      generators: {
+        rain: 1,
+        seed: 1,
+        tree: 1,
+        bird: 1,
+        village: 1,
+        workshop: 1,
+        temple: 1,
+        observatory: 1,
+        fountain: 1,
+        portal: 1,
+      },
       upgrades: { touch: true },
     };
     const goal = getNextGoal(state(base));
     expect(goal.id).toBe('prestige_locked');
     expect(goal.ready).toBe(false);
-    expect(goal.progress).toBeCloseTo(6000 / 8000, 6);
-    expect(goal.detail).toBe('6.00K / 8.00K de essência gerada nesta run');
+    expect(goal.progress).toBeCloseTo(12_000_000 / 16_384_000, 6);
+    expect(goal.detail).toBe('12.0M / 16.4M de essência gerada nesta run');
 
-    const ready = getNextGoal(state({ ...base, totalEssence: 8000 }));
+    const ready = getNextGoal(state({ ...base, totalEssence: 16_384_000 }));
     expect(ready.id).toBe('prestige');
     expect(ready.title).toBe('Renasça o mundo: +1 Semente de Luz');
   });
