@@ -33,6 +33,7 @@ type PersistentState = Pick<
   | 'playTimeSeconds'
   | 'runTimeSeconds'
   | 'eventsSeen'
+  | 'eventFlags'
   | 'lightSeeds'
   | 'totalLightSeeds'
   | 'seedUpgrades'
@@ -42,6 +43,11 @@ type PersistentState = Pick<
   | 'trails'
   | 'achievements'
   | 'contractsDone'
+  | 'missionsDay'
+  | 'missions'
+  | 'missionStreak'
+  | 'missionLastCompleteDay'
+  | 'missionsClaimedTotal'
 >;
 
 export type SaveData = {
@@ -104,6 +110,49 @@ function sanitizeUpgrades(raw: unknown): GameState['upgrades'] {
   return result;
 }
 
+function sanitizeMissionDay(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!m) return '';
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return '';
+  return raw;
+}
+
+/** Missões diárias persistidas: até 3 ids conhecidos, alvos/baselines não negativos, claimed booleano. */
+function sanitizeMissions(raw: unknown): GameState['missions'] {
+  if (!Array.isArray(raw)) return [];
+  const known = new Set(['clicks', 'essence', 'events', 'playTime', 'contracts', 'prestige']);
+  const result: GameState['missions'] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const m = item as Record<string, unknown>;
+    const id = typeof m.id === 'string' ? m.id : '';
+    if (!known.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    result.push({
+      id: id as GameState['missions'][number]['id'],
+      target: Math.max(1, toNonNegativeNumber(m.target, 1)),
+      baseline: toNonNegativeNumber(m.baseline, 0),
+      claimed: m.claimed === true,
+    });
+    if (result.length >= 3) break;
+  }
+  return result;
+}
+
+/** Contagem por tipo de evento cósmico (saves antigos ganham zeros). */
+function sanitizeEventFlags(raw: unknown): GameState['eventFlags'] {
+  const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const result = { ...INITIAL_STATE.eventFlags };
+  for (const kind of Object.keys(result) as (keyof GameState['eventFlags'])[]) {
+    result[kind] = Math.floor(toNonNegativeNumber(source[kind], 0));
+  }
+  return result;
+}
+
 /** Relíquias permanentes (Sementes de Luz): saves antigos ganham zeros; níveis presos ao máximo. */
 function sanitizeSeedUpgrades(raw: unknown): GameState['seedUpgrades'] {
   const source = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -153,6 +202,7 @@ function parseState(raw: unknown): GameState | null {
     playTimeSeconds: toNonNegativeNumber(saved.playTimeSeconds),
     runTimeSeconds: toNonNegativeNumber(saved.runTimeSeconds),
     eventsSeen: Math.floor(toNonNegativeNumber(saved.eventsSeen)),
+    eventFlags: sanitizeEventFlags(saved.eventFlags),
     lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
     // bônus passivo: total histórico de sementes nunca fica abaixo do saldo; save antigo = saldo
     totalLightSeeds: Math.max(
@@ -166,6 +216,11 @@ function parseState(raw: unknown): GameState | null {
     trails: sanitizeTrails(saved.trails),
     achievements: sanitizeAchievements(saved.achievements),
     contractsDone: Math.floor(toNonNegativeNumber(saved.contractsDone)),
+    missionsDay: sanitizeMissionDay(saved.missionsDay),
+    missions: sanitizeMissions(saved.missions),
+    missionStreak: Math.floor(toNonNegativeNumber(saved.missionStreak)),
+    missionLastCompleteDay: sanitizeMissionDay(saved.missionLastCompleteDay),
+    missionsClaimedTotal: Math.floor(toNonNegativeNumber(saved.missionsClaimedTotal)),
   });
 }
 
@@ -306,6 +361,7 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
         playTimeSeconds: state.playTimeSeconds,
         runTimeSeconds: state.runTimeSeconds,
         eventsSeen: state.eventsSeen,
+        eventFlags: state.eventFlags,
         lightSeeds: state.lightSeeds,
         totalLightSeeds: state.totalLightSeeds,
         seedUpgrades: state.seedUpgrades,
@@ -315,6 +371,11 @@ export function saveGame(state: GameState, now: number = Date.now()): void {
         trails: state.trails,
         achievements: state.achievements,
         contractsDone: state.contractsDone,
+        missionsDay: state.missionsDay,
+        missions: state.missions,
+        missionStreak: state.missionStreak,
+        missionLastCompleteDay: state.missionLastCompleteDay,
+        missionsClaimedTotal: state.missionsClaimedTotal,
       } satisfies PersistentState,
     } satisfies SaveData);
 

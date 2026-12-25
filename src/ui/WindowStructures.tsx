@@ -416,3 +416,57 @@ export function StarlightTemple({ x, y }: { x: number; y: number }) {
     </g>
   );
 }
+
+/** Quasar (era 8): núcleo brilhante com jatos e disco de acreção. */
+export function QuasarCore({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-quasar" transform={`translate(${x} ${y})`}>
+      <g className="win-hover slow">
+        <path d="M0 -19V-8M0 8v11" fill="none" stroke="#ffd36e" strokeWidth="3.6" strokeLinecap="round" opacity="0.9" />
+        <path d="M0 -16V-9M0 9v7" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" />
+        <ellipse cx="0" cy="0" rx="19" ry="6.2" transform="rotate(-22)" fill="none" stroke={INK} strokeWidth="4.6" />
+        <ellipse cx="0" cy="0" rx="19" ry="6.2" transform="rotate(-22)" fill="none" stroke="#ffb04a" strokeWidth="2.2" />
+        <ellipse cx="0" cy="0" rx="12" ry="3.8" transform="rotate(-22)" fill="none" stroke="#ffe08a" strokeWidth="1.6" opacity="0.9" />
+        <circle cx="0" cy="0" r="7" fill="#ffe08a" stroke={INK} strokeWidth="1.6" />
+        <circle cx="0" cy="0" r="3" fill="#ffffff" />
+      </g>
+    </g>
+  );
+}
+
+/** Berçário Estelar (era 8): nuvens coloridas de fundo com estrelinhas nascendo. */
+export function StellarNursery() {
+  return (
+    <g className="win-nursery">
+      <ellipse cx="58" cy="40" rx="46" ry="20" fill="#ff9fcb" opacity="0.2" />
+      <ellipse cx="122" cy="30" rx="38" ry="17" fill="#8d7bff" opacity="0.22" />
+      <ellipse cx="238" cy="28" rx="42" ry="18" fill="#6fd0ff" opacity="0.18" />
+      <ellipse cx="342" cy="44" rx="42" ry="18" fill="#ff9fcb" opacity="0.16" />
+      <g fill="#ffffff">
+        <circle className="win-star-birth" cx="92" cy="36" r="1.3" />
+        <circle className="win-star-birth" cx="150" cy="24" r="1.1" />
+        <circle className="win-star-birth" cx="222" cy="34" r="1.2" />
+        <circle className="win-star-birth" cx="286" cy="26" r="1" />
+        <circle className="win-star-birth" cx="352" cy="36" r="1.3" />
+      </g>
+    </g>
+  );
+}
+
+/** Semente do Infinito (era 8): ovo cósmico com anel em órbita. */
+export function InfinitySeed({ x, y }: { x: number; y: number }) {
+  return (
+    <g className="win-infinity" transform={`translate(${x} ${y})`}>
+      <g className="win-hover alt">
+        <ellipse cx="0" cy="0" rx="16" ry="6.4" fill="none" stroke={INK} strokeWidth="4.6" />
+        <ellipse cx="0" cy="0" rx="16" ry="6.4" fill="none" stroke="#6ff0c0" strokeWidth="2.2" />
+        <ellipse cx="0" cy="0" rx="9" ry="15" fill="#8d7bff" stroke={INK} strokeWidth="1.8" />
+        <ellipse cx="0" cy="-1" rx="5.4" ry="10" fill="#c9b8ff" opacity="0.85" />
+        <path d="M-3 -6c1.4 3 1.4 8 0 11M3 -5c-1.2 3-1.2 7 0 9" fill="none" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" opacity="0.75" />
+        <circle cx="0" cy="14" r="1.2" fill="#ffe08a" />
+        <circle cx="-15" cy="-2" r="1.1" fill="#6fd0ff" />
+        <circle cx="16" cy="1" r="1.1" fill="#ff9fcb" />
+      </g>
+    </g>
+  );
+}

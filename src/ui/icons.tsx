@@ -564,6 +564,58 @@ const ICONS = {
       <circle cx="41" cy="41" r="2.2" fill="#6fd0ff" stroke={INK} strokeWidth="1.6" />
     </>
   ),
+  quasar: (
+    <>
+      <path d="M24 4v11M24 33v11M6 24h11M31 24h11" fill="none" stroke={INK} strokeWidth="6.4" strokeLinecap="round" />
+      <path d="M24 4v11M24 33v11M6 24h11M31 24h11" fill="none" stroke="#ffd45c" strokeWidth="3" strokeLinecap="round" />
+      <ellipse cx="24" cy="24" rx="20" ry="7.4" transform="rotate(-28 24 24)" fill="none" stroke={INK} strokeWidth="6.4" />
+      <ellipse cx="24" cy="24" rx="20" ry="7.4" transform="rotate(-28 24 24)" fill="none" stroke="#6fd0ff" strokeWidth="3" />
+      <circle cx="24" cy="24" r="8" fill="#ffe08a" stroke={INK} strokeWidth="3" />
+      <circle cx="24" cy="24" r="3.2" fill="#ff7a6b" />
+    </>
+  ),
+  nebula: (
+    <>
+      <path d="M10 31c-7-11 2-22 12-17 4-9 19-7 19 3 8-1 11 10 4 15-5 8-19 9-25 3-7 3-15-1-10-4Z" fill="#ff9fcb" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M16 32c3-7 9-11 17-12" fill="none" stroke="#8d7bff" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="17" cy="23" r="2.2" fill="#ffffff" />
+      <circle cx="31" cy="22" r="1.7" fill="#ffd45c" />
+      <circle cx="29" cy="35" r="2.1" fill="#6fd0ff" />
+    </>
+  ),
+  infinity: (
+    <>
+      <path d="M24 24C17 11 6 11 6 22c0 11 11 13 18 2Zm0 0c7-13 18-13 18-2 0 11-11 13-18 2Z" fill="none" stroke={INK} strokeWidth="8.4" strokeLinejoin="round" />
+      <path d="M24 24C17 11 6 11 6 22c0 11 11 13 18 2Zm0 0c7-13 18-13 18-2 0 11-11 13-18 2Z" fill="none" stroke="#ffd45c" strokeWidth="4" strokeLinejoin="round" />
+      <circle cx="24" cy="24" r="2.6" fill="#6ff0c0" stroke={INK} strokeWidth="1.6" />
+    </>
+  ),
+  hourglass: (
+    <>
+      <path d="M12 6h24M12 42h24" fill="none" stroke={INK} strokeWidth="4.4" strokeLinecap="round" />
+      <path d="M15 7c0 9 5 12 9 17 4-5 9-8 9-17Z" fill="#b9e6ff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M15 41c0-9 5-12 9-17 4 5 9 8 9 17Z" fill="#ffd45c" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M24 24v6" fill="none" stroke="#ff9a4d" strokeWidth="3" strokeLinecap="round" />
+    </>
+  ),
+  scroll: (
+    <>
+      <path d="M11 11h22a4 4 0 0 1 4 4v19a4 4 0 0 0 4 4H15a4 4 0 0 1-4-4Z" fill="#ffe9b8" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M18 18h13M18 24h13M18 30h8" fill="none" stroke="#b57a2a" strokeWidth="2.8" strokeLinecap="round" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="7" y="10" width="34" height="31" rx="5" fill="#eef4ff" stroke={INK} strokeWidth="3" />
+      <path d="M7 19h34" fill="none" stroke={INK} strokeWidth="3" />
+      <path d="M16 6v8M32 6v8" fill="none" stroke={INK} strokeWidth="4.4" strokeLinecap="round" />
+      <rect x="13" y="23" width="6" height="5" rx="1.2" fill="#6ff0c0" />
+      <rect x="21" y="23" width="6" height="5" rx="1.2" fill="#ff9fcb" />
+      <rect x="29" y="23" width="6" height="5" rx="1.2" fill="#ffd45c" />
+      <rect x="13" y="31" width="6" height="5" rx="1.2" fill="#8d7bff" />
+      <rect x="21" y="31" width="6" height="5" rx="1.2" fill="#6fd0ff" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

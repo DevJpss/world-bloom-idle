@@ -55,6 +55,9 @@ const GEN_ICONS: Record<GeneratorId, IconName> = {
   forge: 'forge',
   dyson: 'dyson',
   singularity: 'singularity',
+  quasar: 'quasar',
+  nebula: 'nebula',
+  infinity: 'infinity',
 };
 
 const percent = (value: number) => `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`;

@@ -14,9 +14,12 @@ export type GeneratorId =
   | 'beacon'
   | 'forge'
   | 'dyson'
-  | 'singularity';
+  | 'singularity'
+  | 'quasar'
+  | 'nebula'
+  | 'infinity';
 
-export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse';
+export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse' | 'aurora' | 'comet' | 'supernova';
 
 export type GeneratorDef = {
   id: GeneratorId;
@@ -77,7 +80,12 @@ export type UpgradeId =
   | 'steward_hands'
   | 'steward_harmony'
   | 'steward_overclock'
-  | 'steward_ascendant';
+  | 'steward_ascendant'
+  // upgrades da era infinita (Mundo Infinito — era 8)
+  | 'quasar_jet'
+  | 'nebula_bloom'
+  | 'eternal_bloom'
+  | 'infinity_spark';
 
 export type UpgradeTarget =
   | 'click'
@@ -108,7 +116,17 @@ export type UpgradeDef = {
 };
 
 /** Relíquias de Luz: melhorias permanentes compradas com Sementes de Luz (não zeram no Renascer). */
-export type SeedUpgradeId = 'steward_extra' | 'titan_touch' | 'eternal_root' | 'light_harvest' | 'deep_dream';
+export type SeedUpgradeId =
+  | 'steward_extra'
+  | 'titan_touch'
+  | 'eternal_root'
+  | 'light_harvest'
+  | 'deep_dream'
+  | 'steward_mastery'
+  | 'echo_eternal'
+  | 'event_dominion'
+  | 'pulse_fountain'
+  | 'contract_star';
 
 export type SeedUpgradeDef = {
   id: SeedUpgradeId;
@@ -160,6 +178,7 @@ export type AchievementGroupId =
   | 'upgrades'
   | 'builder'
   | 'time'
+  | 'missions'
   | `gen_${GeneratorId}`;
 
 export type AchievementId = string;
@@ -204,6 +223,8 @@ export type GameState = {
   runTimeSeconds: number;
   /** total de eventos espaciais presenciados (estatística vitalícia) */
   eventsSeen: number;
+  /** contagem vitalícia por tipo de evento cósmico (meteoro, chuva, eclipse, aurora, cometa, supernova) */
+  eventFlags: Record<SpaceEventKind, number>;
   /** buff mecânico de evento cósmico ativo (transitório, não vai para o save) */
   buffKind: SpaceEventKind | null;
   buffMult: number;
@@ -226,6 +247,28 @@ export type GameState = {
   achievements: Record<AchievementId, boolean>;
   /** contratos cósmicos concluídos (progresso vitalício; desbloqueiam após o 1º Renascer) */
   contractsDone: number;
+  /** dia local (YYYY-MM-DD) das missões diárias atuais ('' = nunca geradas) */
+  missionsDay: string;
+  /** as 3 missões do dia (progresso = valor atual da métrica − baseline) */
+  missions: MissionState[];
+  /** dias seguidos completando as 3 missões do dia */
+  missionStreak: number;
+  /** último dia (YYYY-MM-DD) em que as 3 missões foram resgatadas */
+  missionLastCompleteDay: string;
+  /** total de missões diárias resgatadas (vitalício; para conquistas) */
+  missionsClaimedTotal: number;
+};
+
+/** Métricas das missões diárias (todas usam contadores vitalícios/monotônicos + baseline do dia). */
+export type MissionMetric = 'clicks' | 'essence' | 'events' | 'playTime' | 'contracts' | 'prestige';
+
+export type MissionState = {
+  id: MissionMetric;
+  /** valor que a métrica precisa atingir (alvo absoluto, não delta) */
+  target: number;
+  /** valor da métrica quando a missão nasceu (o progresso é atual − baseline) */
+  baseline: number;
+  claimed: boolean;
 };
 
 export type FloatingText = {

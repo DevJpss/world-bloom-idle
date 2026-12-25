@@ -17,6 +17,11 @@ const SEED_ICONS: Record<SeedUpgradeId, IconName> = {
   eternal_root: 'sprout',
   light_harvest: 'seed',
   deep_dream: 'moon',
+  steward_mastery: 'hourglass',
+  echo_eternal: 'wave',
+  event_dominion: 'comet',
+  pulse_fountain: 'sparkle',
+  contract_star: 'scroll',
 };
 
 type SeedShopModalProps = {

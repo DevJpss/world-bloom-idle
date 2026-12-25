@@ -67,6 +67,7 @@ const MAX_NAMED_TIER = LARGE_SCALE.length + 1;
 
 export const STAGE_THRESHOLDS = [
   0, 30, 200, 1000, 5000, 10_000_000, 100_000_000_000, 1_000_000_000_000_000_000_000_000,
+  1_000_000_000_000_000_000_000_000_000_000_000_000,
 ] as const;
 export const STAGE_NAMES = [
   'Em formação',
@@ -77,6 +78,7 @@ export const STAGE_NAMES = [
   'Mundo Radiante',
   'Mundo Estelar',
   'Mundo Singular',
+  'Mundo Infinito',
 ] as const;
 export const MAX_STAGE_LEVEL = STAGE_THRESHOLDS.length - 1;
 
@@ -94,6 +96,7 @@ export const STAGE_THEME_NAMES = [
   'Mágica',
   'Tecnológica',
   'Cósmica',
+  'Infinito',
 ] as const;
 
 export function getEraTheme(level: number): string {
@@ -110,6 +113,7 @@ export const STAGE_UNLOCK_NOTES: Record<number, string> = {
   5: 'Era Mágica: tendas, ateliê e santuário encantados + Observatório, Fonte, Portal e trilhas',
   6: 'Era Tecnológica: prédios, fábrica e catedral + Foguete, Estação Orbital, Farol e Mordomo Estelar',
   7: 'Era Cósmica: torres quânticas + Forja Estelar, Manto Solar, Singularidade e Toque automático',
+  8: 'Era Infinito: Quasar, Berçário Estelar e Semente do Infinito + espaço profundo',
 };
 
 /** Cada gerador desbloqueado numa era lista aqui o nome/plural usado em conquistas e textos. */
@@ -260,6 +264,34 @@ export const GENERATORS: GeneratorDef[] = [
     costMultiplier: 1.15,
     baseProduction: 100_000_000_000_000_000_000,
     minStage: 7,
+  },
+  // ---- Era Infinito (8) ----
+  {
+    id: 'quasar',
+    name: 'Núcleo de Quasar',
+    description: 'Um coração galáctico que jorra energia em jatos colossais.',
+    baseCost: 200_000_000_000_000_000_000_000_000_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 500_000_000_000_000_000_000_000_000_000,
+    minStage: 8,
+  },
+  {
+    id: 'nebula',
+    name: 'Berçário Estelar',
+    description: 'Nuvens gigantes onde estrelas nascem a cada instante.',
+    baseCost: 15_000_000_000_000_000_000_000_000_000_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 3_000_000_000_000_000_000_000_000_000_000_0,
+    minStage: 8,
+  },
+  {
+    id: 'infinity',
+    name: 'Semente do Infinito',
+    description: 'Um universo inteiro dobrado dentro de uma semente.',
+    baseCost: 800_000_000_000_000_000_000_000_000_000_000_000_000,
+    costMultiplier: 1.15,
+    baseProduction: 160_000_000_000_000_000_000_000_000_000_000_0,
+    minStage: 8,
   },
 ];
 
@@ -689,6 +721,43 @@ export const UPGRADES: UpgradeDef[] = [
     multiplier: 2,
     minStage: 7,
   },
+  // ---- Upgrades do Mundo Infinito (era 8) ----
+  {
+    id: 'quasar_jet',
+    name: 'Jato Relativístico',
+    description: 'Núcleos de Quasar produzem o dobro.',
+    cost: 5_000_000_000_000_000_000_000_000_000_000_000_000,
+    target: 'generator',
+    generatorId: 'quasar',
+    multiplier: 2,
+  },
+  {
+    id: 'nebula_bloom',
+    name: 'Berço de Estrelas',
+    description: 'Berçários Estelares produzem o dobro.',
+    cost: 300_000_000_000_000_000_000_000_000_000_000_000_000,
+    target: 'generator',
+    generatorId: 'nebula',
+    multiplier: 2,
+  },
+  {
+    id: 'eternal_bloom',
+    name: 'Florescer Eterno',
+    description: 'Toda produção automática dobra, para sempre.',
+    cost: 1_500_000_000_000_000_000_000_000_000_000_000_000_000,
+    target: 'global',
+    multiplier: 2,
+    minStage: 8,
+  },
+  {
+    id: 'infinity_spark',
+    name: 'Faísca do Infinito',
+    description: 'Sementes do Infinito produzem o dobro.',
+    cost: 20_000_000_000_000_000_000_000_000_000_000_000_000_000,
+    target: 'generator',
+    generatorId: 'infinity',
+    multiplier: 2,
+  },
 ];
 
 // ---- Relíquias de Luz: melhorias permanentes compradas com Sementes de Luz ----
@@ -736,10 +805,61 @@ export const SEED_UPGRADES: SeedUpgradeDef[] = [
     costs: [300, 1_000, 3_000],
     effectPerLevel: 4,
   },
+  {
+    id: 'steward_mastery',
+    name: 'Mestre dos Mordomos',
+    description: 'O Toque automático fica +20% mais rápido por nível (acumula com Mordomo Ágil; mínimo de 250ms).',
+    maxLevel: 5,
+    costs: [400, 1_200, 3_500, 9_000, 20_000],
+    effectPerLevel: 0.2,
+  },
+  {
+    id: 'echo_eternal',
+    name: 'Eco Eterno',
+    description: 'O Eco da Época fica +10% mais forte por nível (+25% por era passada vira +25% × bônus).',
+    maxLevel: 5,
+    costs: [500, 1_500, 4_000, 10_000, 24_000],
+    effectPerLevel: 0.1,
+  },
+  {
+    id: 'event_dominion',
+    name: 'Senhor dos Eventos',
+    description: 'Eventos cósmicos ficam +25% mais fortes por nível (meteoros, eclipses, auroras, supernovas).',
+    maxLevel: 4,
+    costs: [300, 900, 2_500, 6_000],
+    effectPerLevel: 0.25,
+  },
+  {
+    id: 'pulse_fountain',
+    name: 'Fonte de Pulso',
+    description: 'O Pulso ganha +2 pilhas máximas por nível.',
+    maxLevel: 4,
+    costs: [250, 800, 2_000, 5_000],
+    effectPerLevel: 2,
+  },
+  {
+    id: 'contract_star',
+    name: 'Estrela dos Contratos',
+    description: 'Cada Contrato Cósmico paga +1 Semente de Luz por nível.',
+    maxLevel: 4,
+    costs: [600, 1_800, 5_000, 12_000],
+    effectPerLevel: 1,
+  },
 ];
 
 export function emptySeedUpgrades(): Record<SeedUpgradeId, number> {
-  return { steward_extra: 0, titan_touch: 0, eternal_root: 0, light_harvest: 0, deep_dream: 0 };
+  return {
+    steward_extra: 0,
+    titan_touch: 0,
+    eternal_root: 0,
+    light_harvest: 0,
+    deep_dream: 0,
+    steward_mastery: 0,
+    echo_eternal: 0,
+    event_dominion: 0,
+    pulse_fountain: 0,
+    contract_star: 0,
+  };
 }
 
 export function getSeedUpgradeDef(id: SeedUpgradeId): SeedUpgradeDef | undefined {
@@ -830,6 +950,16 @@ export function formatSeedUpgradeEffect(def: SeedUpgradeDef, level: number): str
       const base = OFFLINE_CAP_BASE_SECONDS / 3600;
       return `+${formatSeedHours(hours)} no limite offline (total ${formatSeedHours(base + hours)})`;
     }
+    case 'steward_mastery':
+      return `+${Math.round(lv * def.effectPerLevel * 100)}% de velocidade do Toque automático`;
+    case 'echo_eternal':
+      return `Eco da Época +${Math.round(lv * def.effectPerLevel * 100)}%`;
+    case 'event_dominion':
+      return `+${Math.round(lv * def.effectPerLevel * 100)}% de força dos eventos`;
+    case 'pulse_fountain':
+      return `+${Math.round(lv * def.effectPerLevel)} pilhas máximas de Pulso`;
+    case 'contract_star':
+      return `+${Math.round(lv * def.effectPerLevel)} Semente(s) por Contrato`;
   }
 }
 
@@ -854,6 +984,9 @@ const GENERATOR_TRAILS: { def: GeneratorDef; name: string; baseCost: number; cos
   { def: GENERATORS[13], name: 'Forjas Atômicas', baseCost: 5_000_000_000_000_000_000_000_000, costMultiplier: 25 },
   { def: GENERATORS[14], name: 'Mantos Dourados', baseCost: 100_000_000_000_000_000_000_000_000, costMultiplier: 25 },
   { def: GENERATORS[15], name: 'Horizontes Infinitos', baseCost: 2_000_000_000_000_000_000_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[16], name: 'Jatos Eternos', baseCost: 5_000_000_000_000_000_000_000_000_000_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[17], name: 'Nascimento Estelar', baseCost: 400_000_000_000_000_000_000_000_000_000_000_000_000, costMultiplier: 25 },
+  { def: GENERATORS[18], name: 'Eternidade', baseCost: 20_000_000_000_000_000_000_000_000_000_000_000_000_000, costMultiplier: 25 },
 ];
 
 export const TRAIL_GENERATOR_MAX_LEVEL = 14;
@@ -964,10 +1097,18 @@ export const UPGRADE_CATALOG_SIZE = UPGRADES.length + TRAIL_LEVELS_TOTAL;
 // ---- Eco da Época: geradores de eras anteriores ficam +25% mais fortes por era passada ----
 export const ERA_ECHO_BONUS = 0.25;
 
-/** Multiplicador de eco de um gerador da era `minStage` quando o mundo está na era `eraLevel`. */
-export function getEraEchoMultiplier(minStage: number, eraLevel: number): number {
+/**
+ * Multiplicador de eco de um gerador da era `minStage` quando o mundo está na era `eraLevel`.
+ * "Eco Eterno" (relíquia): +10% no bônus por era passada por nível.
+ */
+export function getEraEchoMultiplier(
+  minStage: number,
+  eraLevel: number,
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
+): number {
   const passed = Math.max(0, Math.floor(eraLevel) - Math.max(0, Math.floor(minStage)));
-  return 1 + ERA_ECHO_BONUS * passed;
+  const bonus = ERA_ECHO_BONUS * (1 + getSeedUpgradeBonus(seedUpgrades, 'echo_eternal'));
+  return 1 + bonus * passed;
 }
 
 // ---- Formas das eras: upgrades que transformam construções/animais antigos ----
@@ -1149,6 +1290,11 @@ export const METEOR_BUFF_SECONDS = 20;
 export const ECLIPSE_BUFF_MULT = 2;
 export const ECLIPSE_BUFF_SECONDS = 15;
 export const SHOOTING_STAR_BONUS_SECONDS = 30;
+// Novos eventos (surgem conforme a era): aurora (buff longo), cometa (sementes) e supernova (jackpot).
+export const AURORA_BUFF_MULT = 1.5;
+export const AURORA_BUFF_SECONDS = 30;
+export const SUPERNOVA_BONUS_SECONDS = 120;
+export const COMET_SEEDS_BASE = 2;
 
 // ---- Ritmo dos eventos espaciais (ocasionais, não o tempo todo) ----
 // Primeiro evento ~45s após abrir o jogo; depois, um a cada 2–4 minutos.
@@ -1162,12 +1308,33 @@ export function getNextSpaceEventDelay(random: number): number {
   return Math.round(SPACE_EVENT_GAP_MIN_MS + r * (SPACE_EVENT_GAP_MAX_MS - SPACE_EVENT_GAP_MIN_MS));
 }
 
-/** Sorteio ponderado: meteoro 45%, chuva de estrelas 35%, eclipse 20% (mais raro). */
-export function pickSpaceEventKind(random: number): SpaceEventKind {
+/**
+ * Sorteio ponderado de evento espacial. As eras liberam eventos novos:
+ * - era 0-3: clássicos — meteoro 45%, chuva de estrelas 35%, eclipse 20%;
+ * - era 4-5: + aurora e cometa — meteoro 33%, chuva 25%, eclipse 17%, aurora 15%, cometa 10%;
+ * - era 6+: + supernova — meteoro 29%, chuva 22%, eclipse 14%, aurora 15%, cometa 10%, supernova 10%.
+ */
+export function pickSpaceEventKind(random: number, eraLevel = 0): SpaceEventKind {
   const r = Math.min(0.999999, Math.max(0, random));
-  if (r < 0.45) return 'meteor';
-  if (r < 0.8) return 'shooting';
-  return 'eclipse';
+  const era = Math.max(0, Math.floor(Number.isFinite(eraLevel) ? eraLevel : 0));
+  if (era < 4) {
+    if (r < 0.45) return 'meteor';
+    if (r < 0.8) return 'shooting';
+    return 'eclipse';
+  }
+  if (era < 6) {
+    if (r < 0.33) return 'meteor';
+    if (r < 0.58) return 'shooting';
+    if (r < 0.75) return 'eclipse';
+    if (r < 0.9) return 'aurora';
+    return 'comet';
+  }
+  if (r < 0.29) return 'meteor';
+  if (r < 0.51) return 'shooting';
+  if (r < 0.65) return 'eclipse';
+  if (r < 0.8) return 'aurora';
+  if (r < 0.9) return 'comet';
+  return 'supernova';
 }
 
 const totalGeneratorsOwned = (state: GameState): number =>
@@ -1418,6 +1585,7 @@ export const ACHIEVEMENT_GROUP_ORDER: AchievementGroupId[] = [
   'upgrades',
   'builder',
   'time',
+  'missions',
 ];
 
 export const ACHIEVEMENT_GROUP_TITLES: Record<AchievementGroupId, string> = {
@@ -1438,6 +1606,9 @@ export const ACHIEVEMENT_GROUP_TITLES: Record<AchievementGroupId, string> = {
   gen_forge: 'Forjas Estelares',
   gen_dyson: 'Mantos Solares',
   gen_singularity: 'Singularidades',
+  gen_quasar: 'Núcleos de Quasar',
+  gen_nebula: 'Berçários Estelares',
+  gen_infinity: 'Sementes do Infinito',
   clicks: 'Toques & Pulso',
   lifetime: 'Colheita de Essência',
   seeds: 'Sementes de Luz',
@@ -1446,6 +1617,7 @@ export const ACHIEVEMENT_GROUP_TITLES: Record<AchievementGroupId, string> = {
   upgrades: 'Milagres & Trilhas',
   builder: 'Construção',
   time: 'Jornada',
+  missions: 'Missões Diárias',
 };
 
 const ROMAN = [
@@ -1471,6 +1643,9 @@ const GENERATOR_PLURALS: Record<GeneratorId, string> = {
   forge: 'Forjas Estelares',
   dyson: 'Mantos Solares',
   singularity: 'Singularidades',
+  quasar: 'Núcleos de Quasar',
+  nebula: 'Berçários Estelares',
+  infinity: 'Sementes do Infinito',
 };
 
 /** Escada de unidades por gerador (10 níveis); níveis já cobertos por conquistas antigas são pulados. */
@@ -1491,6 +1666,9 @@ const HANDCRAFTED_GEN_TIERS: Partial<Record<GeneratorId, number[]>> = {
   forge: [1],
   dyson: [1],
   singularity: [1],
+  quasar: [1],
+  nebula: [1],
+  infinity: [1],
 };
 
 function essenceAchievementName(exponent: number): string {
@@ -1692,7 +1870,7 @@ const NEW_CORE_ACHIEVEMENTS: Omit<AchievementDef, 'group'>[] = [
   {
     id: 'all_buildings',
     name: 'Mundo completo',
-    description: 'Tenha pelo menos 1 de cada um dos 16 geradores.',
+    description: 'Tenha pelo menos 1 de cada gerador do mundo.',
     check: (s) => GENERATORS.every((g) => (s.generators[g.id] ?? 0) >= 1),
   },
   {
@@ -1700,6 +1878,90 @@ const NEW_CORE_ACHIEVEMENTS: Omit<AchievementDef, 'group'>[] = [
     name: 'Sinfonia perfeita',
     description: 'Leve todas as trilhas de aprimoramento ao nível máximo.',
     check: (s) => TRAILS.every((t) => (s.trails[t.id] ?? 0) >= t.maxLevel),
+  },
+  {
+    id: 'first_quasar',
+    name: 'Coração galáctico',
+    description: 'Acenda um Núcleo de Quasar.',
+    check: (s) => (s.generators.quasar ?? 0) >= 1,
+  },
+  {
+    id: 'first_nebula',
+    name: 'Berçário de estrelas',
+    description: 'Monte um Berçário Estelar.',
+    check: (s) => (s.generators.nebula ?? 0) >= 1,
+  },
+  {
+    id: 'first_infinity',
+    name: 'Semente do infinito',
+    description: 'Plante uma Semente do Infinito.',
+    check: (s) => (s.generators.infinity ?? 0) >= 1,
+  },
+  {
+    id: 'era_infinity',
+    name: 'Mundo Infinito',
+    description: 'Alcance o estágio Mundo Infinito.',
+    check: (s) => s.totalEssence >= STAGE_THRESHOLDS[8],
+  },
+  {
+    id: 'first_aurora',
+    name: 'Luz dançante',
+    description: 'Presencie uma aurora cósmica.',
+    check: (s) => (s.eventFlags.aurora ?? 0) >= 1,
+  },
+  {
+    id: 'first_comet',
+    name: 'Presente do céu',
+    description: 'Veja um cometa de sementes passar.',
+    check: (s) => (s.eventFlags.comet ?? 0) >= 1,
+  },
+  {
+    id: 'first_supernova',
+    name: 'Fim de uma estrela',
+    description: 'Presencie uma supernova.',
+    check: (s) => (s.eventFlags.supernova ?? 0) >= 1,
+  },
+  {
+    id: 'all_relics',
+    name: 'Colecionador de Luz',
+    description: 'Leve todas as relíquias da Loja das Sementes ao nível máximo.',
+    check: (s) => SEED_UPGRADES.every((d) => getSeedUpgradeLevel(s.seedUpgrades, d.id) >= d.maxLevel),
+  },
+  {
+    id: 'first_mission',
+    name: 'Missão cumprida',
+    description: 'Resgate sua primeira missão diária.',
+    check: (s) => s.missionsClaimedTotal >= 1,
+  },
+  {
+    id: 'missions_25',
+    name: 'Rotina cósmica',
+    description: 'Resgate 25 missões diárias.',
+    check: (s) => s.missionsClaimedTotal >= 25,
+  },
+  {
+    id: 'missions_100',
+    name: 'Centurião do dia',
+    description: 'Resgate 100 missões diárias.',
+    check: (s) => s.missionsClaimedTotal >= 100,
+  },
+  {
+    id: 'missions_streak_3',
+    name: 'Três dias de sol',
+    description: 'Complete as 3 missões diárias por 3 dias seguidos.',
+    check: (s) => s.missionStreak >= 3,
+  },
+  {
+    id: 'missions_streak_7',
+    name: 'Semana radiante',
+    description: 'Complete as 3 missões diárias por 7 dias seguidos.',
+    check: (s) => s.missionStreak >= 7,
+  },
+  {
+    id: 'missions_streak_30',
+    name: 'Mês de colheita',
+    description: 'Complete as 3 missões diárias por 30 dias seguidos.',
+    check: (s) => s.missionStreak >= 30,
   },
 ];
 
@@ -1715,6 +1977,20 @@ const NEW_CORE_GROUPS: Record<string, AchievementGroupId> = {
   era_singular: 'era',
   all_buildings: 'builder',
   all_trails: 'upgrades',
+  first_quasar: 'gen_quasar',
+  first_nebula: 'gen_nebula',
+  first_infinity: 'gen_infinity',
+  era_infinity: 'era',
+  first_aurora: 'events',
+  first_comet: 'events',
+  first_supernova: 'events',
+  all_relics: 'seeds',
+  first_mission: 'missions',
+  missions_25: 'missions',
+  missions_100: 'missions',
+  missions_streak_3: 'missions',
+  missions_streak_7: 'missions',
+  missions_streak_30: 'missions',
 };
 
 const CORE_TYPED: AchievementDef[] = [
@@ -1759,6 +2035,7 @@ export const INITIAL_STATE: GameState = {
   playTimeSeconds: 0,
   runTimeSeconds: 0,
   eventsSeen: 0,
+  eventFlags: { meteor: 0, shooting: 0, eclipse: 0, aurora: 0, comet: 0, supernova: 0 },
   buffKind: null,
   buffMult: 1,
   buffTime: 0,
@@ -1785,6 +2062,9 @@ export const INITIAL_STATE: GameState = {
     forge: 0,
     dyson: 0,
     singularity: 0,
+    quasar: 0,
+    nebula: 0,
+    infinity: 0,
   },
   upgrades: {
     touch: false,
@@ -1833,10 +2113,19 @@ export const INITIAL_STATE: GameState = {
     steward_harmony: false,
     steward_overclock: false,
     steward_ascendant: false,
+    quasar_jet: false,
+    nebula_bloom: false,
+    eternal_bloom: false,
+    infinity_spark: false,
   },
   trails: emptyTrails(),
   achievements: emptyAchievements(),
   contractsDone: 0,
+  missionsDay: '',
+  missions: [],
+  missionStreak: 0,
+  missionLastCompleteDay: '',
+  missionsClaimedTotal: 0,
 };
 
 // ---- Trilhas de aprimoramento: custo, nível e compra ----
@@ -1951,12 +2240,18 @@ export function getClickComboWindow(
 export function getClickComboMax(
   upgrades: GameState['upgrades'],
   trails?: Partial<Record<TrailId, number>>,
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
 ): number {
   let base = CLICK_COMBO_MAX;
   for (const def of UPGRADES) {
     if (def.target === 'comboCap' && upgrades[def.id]) base *= def.multiplier;
   }
-  return Math.max(1, Math.round(base)) + getTrailLevel(trails, 'comboMax');
+  // "Pulso Maior" (dobra a base) + trilha Pulso Expansivo (+1/nível) + Fonte de Pulso (+2/nível, relíquia)
+  return (
+    Math.max(1, Math.round(base)) +
+    getTrailLevel(trails, 'comboMax') +
+    Math.round(getSeedUpgradeBonus(seedUpgrades, 'pulse_fountain'))
+  );
 }
 
 /**
@@ -1993,10 +2288,14 @@ export function getEventDurationMultiplier(
   return mult;
 }
 
-/** Força dos buffs de eventos: "Ecos do Cosmos" x1,25 e trilha "Ecos do Cosmos" x1,15 por nível. */
+/**
+ * Força dos eventos: "Ecos do Cosmos" x1,25, trilha "Ecos do Cosmos" x1,15 por nível e a
+ * relíquia permanente "Senhor dos Eventos" (+25% por nível).
+ */
 export function getEventPowerMultiplier(
   upgrades: GameState['upgrades'],
   trails?: Partial<Record<TrailId, number>>,
+  seedUpgrades?: Partial<Record<SeedUpgradeId, number>>,
 ): number {
   let mult = 1;
   for (const def of UPGRADES) {
@@ -2004,7 +2303,7 @@ export function getEventPowerMultiplier(
   }
   const trail = getTrailDef('eventPower');
   if (trail) mult *= Math.pow(trail.multiplier, getTrailLevel(trails, 'eventPower'));
-  return mult;
+  return mult * (1 + getSeedUpgradeBonus(seedUpgrades, 'event_dominion'));
 }
 
 /** Multiplicador do Pulso: cada clique rápido na sequência soma +20%, até o máximo de pilhas. */
@@ -2012,9 +2311,12 @@ export function getClickComboMultiplier(
   state: Pick<GameState, 'clickCombo' | 'clickComboTime'> & {
     upgrades?: GameState['upgrades'];
     trails?: Partial<Record<TrailId, number>>;
+    seedUpgrades?: Partial<Record<SeedUpgradeId, number>>;
   },
 ): number {
-  const max = state.upgrades ? getClickComboMax(state.upgrades, state.trails) : CLICK_COMBO_MAX;
+  const max = state.upgrades
+    ? getClickComboMax(state.upgrades, state.trails, state.seedUpgrades)
+    : CLICK_COMBO_MAX;
   const stacks = state.clickComboTime > 0 ? Math.max(0, Math.min(max, state.clickCombo)) : 0;
   return 1 + CLICK_COMBO_STEP * stacks;
 }
@@ -2053,7 +2355,10 @@ export function getGlobalMultiplier(
  * (+25% por era passada desde a era do gerador), trilha do próprio gerador e trilha global.
  */
 export function getGeneratorMultiplier(
-  state: Pick<GameState, 'upgrades' | 'totalEssence'> & { trails?: Partial<Record<TrailId, number>> },
+  state: Pick<GameState, 'upgrades' | 'totalEssence'> & {
+    trails?: Partial<Record<TrailId, number>>;
+    seedUpgrades?: Partial<Record<SeedUpgradeId, number>>;
+  },
   generatorId: GeneratorId,
   owned = 0,
 ): number {
@@ -2065,7 +2370,7 @@ export function getGeneratorMultiplier(
   }
   mult *= getMilestoneMultiplier(owned);
   const genDef = GENERATORS.find((g) => g.id === generatorId);
-  mult *= getEraEchoMultiplier(genDef?.minStage ?? 0, getWorldStage(state.totalEssence ?? 0).level);
+  mult *= getEraEchoMultiplier(genDef?.minStage ?? 0, getWorldStage(state.totalEssence ?? 0).level, state.seedUpgrades);
 
   const genTrail = getTrailDef(`gen_${generatorId}` as TrailId);
   if (genTrail) mult *= Math.pow(genTrail.multiplier, getTrailLevel(state.trails, genTrail.id));
@@ -2162,6 +2467,7 @@ export function getProductionBreakdown(state: GameState): ProductionShare[] {
 export function getActiveBuffLabel(kind: SpaceEventKind | null): string {
   if (kind === 'eclipse') return 'Alinhamento cósmico';
   if (kind === 'meteor') return 'Poeira estelar';
+  if (kind === 'aurora') return 'Aurora cósmica';
   return 'Desejo realizado';
 }
 
@@ -2169,28 +2475,53 @@ export function getActiveBuffLabel(kind: SpaceEventKind | null): string {
  * Aplica o efeito mecânico de um evento espacial assim que ele começa:
  * - meteoro: buff de +30% por 20s;
  * - eclipse: buff de x2 por 15s;
- * - chuva de estrelas: ganho imediato de 30s de produção.
- * "Olhos no Céu" (x1,5) e as trilhas de evento ampliam duração/força.
- * Sempre conta em `eventsSeen` (estatística vitalícia).
+ * - chuva de estrelas: ganho imediato de 30s de produção;
+ * - aurora (era 4+): buff de x1,5 por 30s;
+ * - cometa (era 4+): presente de Sementes de Luz (2 + era/2, × força dos eventos);
+ * - supernova (era 6+): jackpot imediato de 120s de produção (× duração dos eventos).
+ * "Olhos no Céu" (x1,5) e as trilhas de evento ampliam duração; "Ecos do Cosmos", a trilha
+ * de evento e "Senhor dos Eventos" ampliam a força. Sempre conta em `eventsSeen`.
  */
 export function applySpaceEvent(state: GameState, kind: SpaceEventKind): GameState {
   const eventsSeen = state.eventsSeen + 1;
+  const eventFlags: GameState['eventFlags'] = {
+    ...state.eventFlags,
+    [kind]: (state.eventFlags?.[kind] ?? 0) + 1,
+  };
   const durationMult = getEventDurationMultiplier(state.upgrades, state.trails);
-  if (kind === 'shooting') {
-    const bonus = clampGameNumber(state.essencePerSecond * SHOOTING_STAR_BONUS_SECONDS * durationMult);
+  const powerMult = getEventPowerMultiplier(state.upgrades, state.trails, state.seedUpgrades);
+
+  if (kind === 'shooting' || kind === 'supernova') {
+    const seconds = kind === 'supernova' ? SUPERNOVA_BONUS_SECONDS : SHOOTING_STAR_BONUS_SECONDS;
+    const bonus = clampGameNumber(state.essencePerSecond * seconds * durationMult);
     return applyAchievements({
       ...state,
       essence: clampGameNumber(state.essence + bonus),
       totalEssence: clampGameNumber(state.totalEssence + bonus),
       lifetimeEssence: clampGameNumber(state.lifetimeEssence + bonus),
       eventsSeen,
+      eventFlags,
     });
   }
-  const powerMult = getEventPowerMultiplier(state.upgrades, state.trails);
-  const buffMult = (kind === 'eclipse' ? ECLIPSE_BUFF_MULT : METEOR_BUFF_MULT) * powerMult;
-  const buffTime = (kind === 'eclipse' ? ECLIPSE_BUFF_SECONDS : METEOR_BUFF_SECONDS) * durationMult;
+  if (kind === 'comet') {
+    const eraLevel = getWorldStage(state.totalEssence).level;
+    const seeds = Math.max(1, Math.floor((COMET_SEEDS_BASE + Math.floor(eraLevel / 2)) * powerMult));
+    return applyAchievements(
+      recalcDerived({
+        ...state,
+        eventsSeen,
+        eventFlags,
+        lightSeeds: clampGameNumber(state.lightSeeds + seeds),
+        totalLightSeeds: clampGameNumber(getLifetimeSeeds(state) + seeds),
+      }),
+    );
+  }
+  const baseMult = kind === 'eclipse' ? ECLIPSE_BUFF_MULT : kind === 'aurora' ? AURORA_BUFF_MULT : METEOR_BUFF_MULT;
+  const baseSeconds = kind === 'eclipse' ? ECLIPSE_BUFF_SECONDS : kind === 'aurora' ? AURORA_BUFF_SECONDS : METEOR_BUFF_SECONDS;
+  const buffMult = baseMult * powerMult;
+  const buffTime = baseSeconds * durationMult;
   return applyAchievements(
-    recalcDerived({ ...state, eventsSeen, buffKind: kind, buffMult, buffTime }),
+    recalcDerived({ ...state, eventsSeen, eventFlags, buffKind: kind, buffMult, buffTime }),
   );
 }
 
@@ -2293,7 +2624,8 @@ export function getActiveContract(state: GameState): ContractView {
     target,
     progress: Math.min(1, Math.max(0, current / target)),
     ready: current >= target,
-    rewardSeeds: 1 + Math.floor(index / 15),
+    rewardSeeds:
+      1 + Math.floor(index / 15) + getSeedUpgradeBonus(state.seedUpgrades, 'contract_star'),
     rewardSeconds: CONTRACT_REWARD_SECONDS,
   };
 }
@@ -2394,6 +2726,8 @@ export function getAutoClickStats(
     else if (def.target === 'autoClickPulso') pulso = true;
     else if (def.target === 'autoClickExtra') toques += Math.max(0, Math.round(def.multiplier));
   }
+  // "Mestre dos Mordomos" (relíquia): +20% de velocidade por nível (divide o intervalo de novo)
+  intervalMs /= 1 + getSeedUpgradeBonus(seedUpgrades, 'steward_mastery');
   return {
     intervalMs: Math.max(AUTO_CLICK_MIN_INTERVAL_MS, Math.round(intervalMs)),
     power,
@@ -2412,7 +2746,7 @@ export function getAutoClickGain(state: GameState): number {
   const stats = getAutoClickStats(state.upgrades, state.seedUpgrades);
   const base = getClickValue(state) * stats.power;
   if (!stats.pulso) return clampGameNumber(base);
-  const maxStacks = getClickComboMax(state.upgrades, state.trails);
+  const maxStacks = getClickComboMax(state.upgrades, state.trails, state.seedUpgrades);
   const stackBefore = state.clickComboTime > 0 ? Math.min(maxStacks, state.clickCombo) : 0;
   return clampGameNumber(base * (1 + CLICK_COMBO_STEP * stackBefore));
 }
@@ -2437,7 +2771,7 @@ export function generateAutoEssence(state: GameState): GameState {
       hasClicked: true,
     });
   }
-  const maxStacks = getClickComboMax(state.upgrades, state.trails);
+  const maxStacks = getClickComboMax(state.upgrades, state.trails, state.seedUpgrades);
   const stackBefore = state.clickComboTime > 0 ? Math.min(maxStacks, state.clickCombo) : 0;
   return applyAchievements({
     ...state,
@@ -2572,7 +2906,7 @@ export function buyUpgrade(state: GameState, id: UpgradeId): GameState {
 }
 
 export function generateEssence(state: GameState): GameState {
-  const maxStacks = getClickComboMax(state.upgrades, state.trails);
+  const maxStacks = getClickComboMax(state.upgrades, state.trails, state.seedUpgrades);
   const stackBefore = state.clickComboTime > 0 ? Math.min(maxStacks, state.clickCombo) : 0;
   const amount = clampGameNumber(getClickValue(state) * (1 + CLICK_COMBO_STEP * stackBefore));
   const next: GameState = {

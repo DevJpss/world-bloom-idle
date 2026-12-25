@@ -43,6 +43,9 @@ type PlanetVisualProps = {
   hasForge: boolean;
   hasDyson: boolean;
   hasSingularity: boolean;
+  hasQuasar: boolean;
+  hasNebula: boolean;
+  hasInfinity: boolean;
   /** formas das eras no globo: vila (casinhas → tendas → prédios → torres), pássaros e árvores */
   villageForm: string;
   birdForm: string;
@@ -244,6 +247,9 @@ export const PlanetVisual = memo(function PlanetVisual({
   hasForge,
   hasDyson,
   hasSingularity,
+  hasQuasar,
+  hasNebula,
+  hasInfinity,
   villageForm,
   birdForm,
   treeForm,
@@ -583,7 +589,7 @@ export const PlanetVisual = memo(function PlanetVisual({
       {/* coisas do mundo que fazem sentido no espaço: a Estação Orbital orbita o planeta, a Forja
           Estelar e a Singularidade flutuam ao redor e o Manto Solar forma um arco de painéis no alto —
           tudo isso aparece também na tela de cima, não só na visualização da superfície. */}
-      {(hasStation || hasForge || hasDyson || hasSingularity) && (
+      {(hasStation || hasForge || hasDyson || hasSingularity || hasQuasar || hasNebula || hasInfinity) && (
         <span className="space-layer" aria-hidden="true">
           {hasDyson && (
             <svg className="space-dyson" viewBox="0 0 200 200">
@@ -604,6 +610,21 @@ export const PlanetVisual = memo(function PlanetVisual({
           {hasForge && (
             <span className="space-item space-forge">
               <Icon name="forge" size={34} />
+            </span>
+          )}
+          {hasQuasar && (
+            <span className="space-item space-quasar">
+              <Icon name="quasar" size={36} />
+            </span>
+          )}
+          {hasNebula && (
+            <span className="space-item space-nebula">
+              <Icon name="nebula" size={34} />
+            </span>
+          )}
+          {hasInfinity && (
+            <span className="space-item space-infinity">
+              <Icon name="infinity" size={34} />
             </span>
           )}
           {hasSingularity && (

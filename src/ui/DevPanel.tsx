@@ -7,7 +7,9 @@ import { Icon } from './icons';
  * a menos que a URL tenha ?dev=1). Atalho: F2.
  */
 
-export type SpaceEventKind = 'meteor' | 'shooting' | 'eclipse';
+import type { SpaceEventKind } from '../game/types';
+
+export type { SpaceEventKind };
 
 type DevPanelProps = {
   onAddEssence: (amount: number) => void;
@@ -32,6 +34,9 @@ const EVENTS: { type: SpaceEventKind; label: string }[] = [
   { type: 'meteor', label: 'Meteoro' },
   { type: 'shooting', label: 'Chuva de estrelas' },
   { type: 'eclipse', label: 'Eclipse' },
+  { type: 'aurora', label: 'Aurora' },
+  { type: 'comet', label: 'Cometa' },
+  { type: 'supernova', label: 'Supernova' },
 ];
 
 const SKY_PHASES: { label: string; phase: number }[] = [

@@ -11,11 +11,14 @@ import {
   LaunchPad,
   MagicTent,
   OrbitalStation,
+  QuasarCore,
   QuantumSpire,
   Singularity,
   StarFactory,
   StarForge,
   StarlightTemple,
+  StellarNursery,
+  InfinitySeed,
   TechBuilding,
 } from './WindowStructures';
 
@@ -27,7 +30,7 @@ import {
  * (meteoros, chuva de estrelas e eclipse) aparecem aqui também.
  */
 
-type WindowEventType = 'meteor' | 'shooting' | 'eclipse';
+type WindowEventType = 'meteor' | 'shooting' | 'eclipse' | 'aurora' | 'comet' | 'supernova';
 
 type PlanetInteriorProps = {
   stageLevel: number;
@@ -70,6 +73,10 @@ type PlanetInteriorProps = {
   hasDyson: boolean;
   /** Mundo Singular: Singularidade no céu (gerador singularity) */
   hasSingularity: boolean;
+  /** Mundo Infinito (era 8): Quasar, Berçário Estelar e Semente do Infinito no céu */
+  hasQuasar: boolean;
+  hasNebula: boolean;
+  hasInfinity: boolean;
   /** forma ativa da vila (era 4: 'base'; era 5: village_tents; era 6: village_towers; era 7: village_spires) */
   villageForm: string;
   /** forma ativa da Oficina (base | workshop_arcane | workshop_reactor) */
@@ -412,6 +419,9 @@ export const PlanetInterior = memo(function PlanetInterior({
   hasForge,
   hasDyson,
   hasSingularity,
+  hasQuasar,
+  hasNebula,
+  hasInfinity,
   villageForm,
   workshopForm,
   templeForm,
@@ -447,7 +457,7 @@ export const PlanetInterior = memo(function PlanetInterior({
   const visibleSprouts = filterWindowDecor(WIN_SPROUTS, 'sprout', blocks);
   const visibleFlowers = filterWindowDecor(WIN_FLOWERS, 'flower', blocks);
   const visibleForest = filterWindowDecor(WIN_FOREST_SLOTS, 'forest', blocks);
-  const hasSkyStructures = hasStation || hasForge || hasSingularity || hasDyson;
+  const hasSkyStructures = hasStation || hasForge || hasSingularity || hasDyson || hasQuasar || hasNebula || hasInfinity;
 
   // Eclipse acontece no sol atual da janela (se ele estiver visível); à noite,
   // usa um ponto fixo no céu para o sol e a lua não aparecerem atrás das colinas.
@@ -507,6 +517,18 @@ export const PlanetInterior = memo(function PlanetInterior({
         <span className="win-cloudlet c1" />
         <span className="win-cloudlet c2" />
 
+        {eventType === 'aurora' && (
+          <span className="win-event-aurora" key={`wea-${eventId}`} aria-hidden="true">
+            <i /><i /><i />
+          </span>
+        )}
+        {eventType === 'comet' && <span className="win-event-comet" key={`wec-${eventId}`} aria-hidden="true" />}
+        {eventType === 'supernova' && (
+          <span className="win-event-supernova" key={`wes-${eventId}`} aria-hidden="true">
+            <i className="win-sn-core" /><i className="win-sn-ring r1" /><i className="win-sn-ring r2" />
+          </span>
+        )}
+
         {meteor && (
           <span className="win-meteors" key={`wm-${eventId}`}>
             {(eventType === 'meteor' ? [WIN_METEOR_BIG] : WIN_METEOR_SHOWER).map((m, i) => (
@@ -550,6 +572,9 @@ export const PlanetInterior = memo(function PlanetInterior({
             {hasStation && <OrbitalStation x={86} y={38} />}
             {hasSingularity && <Singularity x={200} y={36} />}
             {hasForge && <StarForge x={312} y={40} />}
+            {hasNebula && <StellarNursery />}
+            {hasQuasar && <QuasarCore x={150} y={44} />}
+            {hasInfinity && <InfinitySeed x={262} y={40} />}
           </g>
         )}
 
@@ -911,6 +936,8 @@ export const PlanetInterior = memo(function PlanetInterior({
           {hasRocket && <circle className="win-window-glow" cx="388" cy="129.4" r="6" fill="url(#winWarmGlow)" />}
           {hasStation && <circle className="win-portal-night" cx="86" cy="34" r="13" fill="url(#winPortalGlow)" />}
           {hasForge && <circle className="win-window-glow" cx="312" cy="33" r="12" fill="url(#winWarmGlow)" />}
+          {hasQuasar && <circle className="win-window-glow" cx="150" cy="42" r="14" fill="url(#winWarmGlow)" />}
+          {hasInfinity && <circle className="win-portal-night" cx="262" cy="36" r="12" fill="url(#winPortalGlow)" />}
           {stageLevel >= 2 && (
             <g className="win-fireflies">
               <circle cx="88" cy="108" r="1.1" />

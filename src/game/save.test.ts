@@ -313,6 +313,7 @@ describe('save/load', () => {
         playTimeSeconds: 0,
         runTimeSeconds: 0,
         eventsSeen: 0,
+        eventFlags: { ...INITIAL_STATE.eventFlags },
         lightSeeds: 0,
         totalLightSeeds: 0,
         seedUpgrades: { ...INITIAL_STATE.seedUpgrades },
@@ -322,6 +323,11 @@ describe('save/load', () => {
         trails: { ...INITIAL_STATE.trails },
         achievements: { ...INITIAL_STATE.achievements },
         contractsDone: 0,
+        missionsDay: '',
+        missions: [],
+        missionStreak: 0,
+        missionLastCompleteDay: '',
+        missionsClaimedTotal: 0,
       },
     };
     const migrations = {
@@ -556,5 +562,81 @@ describe('save/load', () => {
     expect(tooLate.offline!.capped).toBe(true);
     expect(tooLate.offline!.capSeconds).toBe(capSeconds);
     expect(tooLate.offline!.gained).toBeCloseTo(2 * 36 * 3600, 3);
+  });
+
+  it('persiste eventFlags por tipo de evento e sanitiza lixo em saves antigos', () => {
+    const flags = { meteor: 3, shooting: 1, eclipse: 2, aurora: 4, comet: 5, supernova: 6 };
+    saveGame(makeState({ eventFlags: flags }), 1000);
+    const loaded = loadGame(1000 + 1000);
+    expect(loaded.state.eventFlags).toEqual(flags);
+
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: 100,
+        state: {
+          essence: 5,
+          totalEssence: 10,
+          generators: { rain: 1 },
+          eventFlags: { meteor: 2, comet: -3, aurora: 'x' },
+        },
+      }),
+    );
+    const old = loadGame(200);
+    expect(old.state.eventFlags).toEqual({ meteor: 2, shooting: 0, eclipse: 0, aurora: 0, comet: 0, supernova: 0 });
+  });
+
+  it('persiste missões diárias, sequência e total resgatado; save antigo ganha campos vazios', () => {
+    const state = makeState({
+      missionsDay: '2026-12-25',
+      missions: [
+        { id: 'clicks', target: 120, baseline: 40, claimed: false },
+        { id: 'essence', target: 150, baseline: 0, claimed: true },
+        { id: 'events', target: 2, baseline: 3, claimed: false },
+      ],
+      missionStreak: 4,
+      missionLastCompleteDay: '2026-12-24',
+      missionsClaimedTotal: 17,
+    });
+    saveGame(state, 1000);
+    const loaded = loadGame(1000 + 1000);
+    expect(loaded.state.missionsDay).toBe('2026-12-25');
+    expect(loaded.state.missions).toEqual(state.missions);
+    expect(loaded.state.missionStreak).toBe(4);
+    expect(loaded.state.missionLastCompleteDay).toBe('2026-12-24');
+    expect(loaded.state.missionsClaimedTotal).toBe(17);
+
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 1,
+        savedAt: 100,
+        state: {
+          essence: 5,
+          totalEssence: 10,
+          generators: { rain: 1 },
+          missionsDay: 'ontem',
+          missions: [
+            { id: 'clicks', target: 'muitos', baseline: -5, claimed: 'sim' },
+            { id: 'voar', target: 10, baseline: 0, claimed: false },
+            { id: 'events', target: 3, baseline: 2, claimed: true },
+            { id: 'events', target: 9, baseline: 0, claimed: false },
+          ],
+          missionStreak: -3,
+          missionLastCompleteDay: '2026-13-99',
+          missionsClaimedTotal: 'x',
+        },
+      }),
+    );
+    const old = loadGame(200);
+    expect(old.state.missionsDay).toBe('');
+    expect(old.state.missions).toEqual([
+      { id: 'clicks', target: 1, baseline: 0, claimed: false },
+      { id: 'events', target: 3, baseline: 2, claimed: true },
+    ]);
+    expect(old.state.missionStreak).toBe(0);
+    expect(old.state.missionLastCompleteDay).toBe('');
+    expect(old.state.missionsClaimedTotal).toBe(0);
   });
 });

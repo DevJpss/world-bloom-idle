@@ -32,6 +32,9 @@ const GROUP_ICONS: Record<AchievementGroupId, IconName> = {
   gen_forge: 'forge',
   gen_dyson: 'dyson',
   gen_singularity: 'singularity',
+  gen_quasar: 'quasar',
+  gen_nebula: 'nebula',
+  gen_infinity: 'infinity',
   clicks: 'pointer',
   lifetime: 'leaf',
   seeds: 'seed',
@@ -40,6 +43,7 @@ const GROUP_ICONS: Record<AchievementGroupId, IconName> = {
   upgrades: 'sparkle',
   builder: 'hut',
   time: 'save',
+  missions: 'calendar',
 };
 
 type Group = {

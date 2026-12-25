@@ -6,6 +6,8 @@ import {
   applyAchievements,
   applySpaceEvent,
   AUTO_CLICK_MIN_INTERVAL_MS,
+  AURORA_BUFF_MULT,
+  AURORA_BUFF_SECONDS,
   buyGenerator,
   buySeedUpgrade,
   buyTrail,
@@ -84,6 +86,7 @@ import {
   INITIAL_STATE,
   isAutoClickUnlocked,
   isContractsUnlocked,
+  isGeneratorUnlocked,
   isStewardUnlocked,
   isTrailUnlocked,
   isUpgradeUnlocked,
@@ -99,6 +102,7 @@ import {
   SPACE_EVENT_FIRST_DELAY_MS,
   SPACE_EVENT_GAP_MAX_MS,
   STAGE_THEME_NAMES,
+  SUPERNOVA_BONUS_SECONDS,
   SPACE_EVENT_GAP_MIN_MS,
   prestige,
   recalcDerived,
@@ -393,7 +397,7 @@ describe('multiplicadores e estágios', () => {
     // chuva: Nuvem Carregada x2 · globais: Canção x2, Sinfonia/Coração do Mundo/Cosmos/Constelação x1,5^4,
     // Despertar do Cosmos x2 = x20,25 · bônus das conquistas (totalEssence 0 = era 0, sem eco)
     expect(all.essencePerSecond).toBeCloseTo(
-      0.1 * 2 * 2 * 20.25 * getGlobalMultiplier(all),
+      0.1 * 2 * 2 * 40.5 * getGlobalMultiplier(all),
       6,
     );
     expect(Object.values(all.upgrades).every(Boolean)).toBe(true);
@@ -489,7 +493,9 @@ describe('multiplicadores e estágios', () => {
     expect(getWorldStage(100_000_000_000)).toEqual({ name: 'Mundo Estelar', level: 6 });
     expect(getWorldStage(1e21)).toEqual({ name: 'Mundo Estelar', level: 6 });
     expect(getWorldStage(1e24)).toEqual({ name: 'Mundo Singular', level: 7 });
-    expect(getWorldStage(1e40)).toEqual({ name: 'Mundo Singular', level: 7 });
+    expect(getWorldStage(1e35)).toEqual({ name: 'Mundo Singular', level: 7 });
+    expect(getWorldStage(1e36)).toEqual({ name: 'Mundo Infinito', level: 8 });
+    expect(getWorldStage(1e40)).toEqual({ name: 'Mundo Infinito', level: 8 });
   });
 
   it('geradores são desbloqueados pela era do mundo', () => {
@@ -540,7 +546,7 @@ describe('multiplicadores e estágios', () => {
 
     const all = devUnlockUpgrades(base); // nuvem x2, marco x2, globais x20,25 e bônus de conquistas (era 0, sem eco)
     expect(all.essencePerSecond).toBeCloseTo(
-      0.1 * 25 * 2 * 2 * 20.25 * getGlobalMultiplier(all),
+      0.1 * 25 * 2 * 2 * 40.5 * getGlobalMultiplier(all),
       6,
     );
   });
@@ -556,12 +562,12 @@ describe('ferramentas de desenvolvimento', () => {
   it('devAddGenerators soma e recalcula a produção', () => {
     const next = devAddGenerators(makeState(), 10);
     expect(next.generators).toEqual({ ...INITIAL_STATE.generators, ...Object.fromEntries(GENERATORS.map((g) => [g.id, 10])) });
-    expect(Object.keys(next.generators)).toHaveLength(16);
+    expect(Object.keys(next.generators)).toHaveLength(19);
     expect(next.essencePerSecond).toBeGreaterThan(0);
   });
 
   it('devJumpStage posiciona no estágio pedido (0..7)', () => {
-    for (let level = 0; level <= 7; level++) {
+    for (let level = 0; level <= 8; level++) {
       const jumped = devJumpStage(makeState({ totalEssence: 9999 }), level);
       expect(getWorldStage(jumped.totalEssence).level).toBe(level);
     }
@@ -575,7 +581,7 @@ describe('ferramentas de desenvolvimento', () => {
   });
 
   it('UPGRADES tem 46 definições únicas, ordenadas por custo, cobrindo todos os 16 geradores (com as formas das eras) + utilidades', () => {
-    expect(UPGRADES).toHaveLength(46);
+    expect(UPGRADES).toHaveLength(50);
     expect(new Set(UPGRADES.map((u) => u.id)).size).toBe(UPGRADES.length);
     const costs = UPGRADES.map((u) => u.cost);
     expect(costs).toEqual([...costs].sort((a, b) => a - b));
@@ -923,6 +929,9 @@ describe('Oficina e Templo (civilização)', () => {
       'forge',
       'dyson',
       'singularity',
+      'quasar',
+      'nebula',
+      'infinity',
     ]);
     expect(GENERATORS.filter((g) => g.minStage === 6).map((g) => g.id)).toEqual(['rocket', 'station', 'beacon']);
     expect(GENERATORS.filter((g) => g.minStage === 7).map((g) => g.id)).toEqual(['forge', 'dyson', 'singularity']);
@@ -1093,7 +1102,7 @@ describe('ritmo dos eventos espaciais', () => {
     expect(pickSpaceEventKind(0.8)).toBe('eclipse');
     expect(pickSpaceEventKind(0.999999)).toBe('eclipse');
     // distribuição aproximada em 1000 sorteios
-    const counts = { meteor: 0, shooting: 0, eclipse: 0 };
+    const counts: Record<string, number> = { meteor: 0, shooting: 0, eclipse: 0 };
     for (let i = 0; i < 1000; i++) counts[pickSpaceEventKind((i + 0.5) / 1000)]++;
     expect(counts).toEqual({ meteor: 450, shooting: 350, eclipse: 200 });
   });
@@ -1119,7 +1128,7 @@ describe('eras 6 e 7: geradores, eco da época e trilhas', () => {
   });
 
   it('catálogo de upgrades: 30 únicos + trilhas repetíveis = 300+ upgrades', () => {
-    expect(TRAILS.length).toBe(23);
+    expect(TRAILS.length).toBe(26);
     expect(TRAIL_LEVELS_TOTAL).toBeGreaterThanOrEqual(250);
     expect(UPGRADE_CATALOG_SIZE).toBeGreaterThanOrEqual(300);
     expect(UPGRADE_CATALOG_SIZE).toBe(UPGRADES.length + TRAIL_LEVELS_TOTAL);
@@ -1336,8 +1345,8 @@ describe('formas das eras (construções e animais antigos evoluem nas eras nova
   });
 
   it('temas das eras: Origem → Natureza → Primitiva → Mágica → Tecnológica → Cósmica', () => {
-    expect(STAGE_THEME_NAMES).toHaveLength(8);
-    expect([0, 1, 2, 3, 4, 5, 6, 7].map(getEraTheme)).toEqual([
+    expect(STAGE_THEME_NAMES).toHaveLength(9);
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map(getEraTheme)).toEqual([
       'Origem',
       'Origem',
       'Natureza',
@@ -1346,8 +1355,9 @@ describe('formas das eras (construções e animais antigos evoluem nas eras nova
       'Mágica',
       'Tecnológica',
       'Cósmica',
+      'Infinito',
     ]);
-    expect(getEraTheme(99)).toBe('Cósmica');
+    expect(getEraTheme(99)).toBe('Infinito');
     expect(getEraTheme(-5)).toBe('Origem');
   });
 
@@ -1567,6 +1577,11 @@ describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múlti
       'eternal_root',
       'light_harvest',
       'deep_dream',
+      'steward_mastery',
+      'echo_eternal',
+      'event_dominion',
+      'pulse_fountain',
+      'contract_star',
     ]);
     expect(new Set(SEED_UPGRADES.map((d) => d.id)).size).toBe(SEED_UPGRADES.length);
     for (const def of SEED_UPGRADES) {
@@ -1581,7 +1596,7 @@ describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múlti
     }
     // maximizar tudo é alvo de muito longo prazo: 61.200 sementes
     const totalMax = SEED_UPGRADES.reduce((sum, def) => sum + def.costs.reduce((a, b) => a + b, 0), 0);
-    expect(totalMax).toBe(61_200);
+    expect(totalMax).toBe(172_450);
     // níveis são tolerantes a lixo e limitados ao máximo
     expect(getSeedUpgradeLevel(undefined, 'steward_extra')).toBe(0);
     expect(getSeedUpgradeLevel({ steward_extra: 99 }, 'steward_extra')).toBe(5);
@@ -1763,5 +1778,134 @@ describe('Relíquias de Luz (Loja das Sementes), Mordomos extras e toques múlti
     // saldo menor que o total nunca reduz o total usado no bônus
     expect(getLifetimeSeeds({ lightSeeds: 10, totalLightSeeds: 300 })).toBe(300);
     expect(getLifetimeSeeds({ lightSeeds: 10 })).toBe(10);
+  });
+});
+
+
+describe('Era Infinito (8), relíquias novas e eventos novos', () => {
+  it('era 8: geradores, upgrades e trilhas exigem 1e36 (Mundo Infinito) e são liberados juntos', () => {
+    expect(getWorldStage(1e36)).toEqual({ name: 'Mundo Infinito', level: 8 });
+    for (const id of ['quasar', 'nebula', 'infinity'] as const) {
+      const def = GENERATORS.find((g) => g.id === id)!;
+      expect(def.minStage).toBe(8);
+      expect(isGeneratorUnlocked(1e35, def)).toBe(false);
+      expect(isGeneratorUnlocked(1e36, def)).toBe(true);
+      const poorYoung = makeState({ essence: 1e45, totalEssence: 1e35 });
+      expect(buyGenerator(poorYoung, id)).toEqual(poorYoung); // ainda não desbloqueado
+      const bought = buyGenerator(makeState({ essence: 1e45, totalEssence: 1e36 }), id);
+      expect(bought.generators[id]).toBe(1);
+    }
+    const era8 = makeState({ totalEssence: 1e36 });
+    const era7 = makeState({ totalEssence: 1e35 });
+    for (const id of ['quasar_jet', 'nebula_bloom', 'eternal_bloom', 'infinity_spark'] as const) {
+      const def = UPGRADES.find((u) => u.id === id)!;
+      expect(getUpgradeUnlockStage(def)).toBe(8);
+      expect(isUpgradeUnlocked(era8, def)).toBe(true);
+      expect(isUpgradeUnlocked(era7, def)).toBe(false);
+    }
+    for (const tid of ['gen_quasar', 'gen_nebula', 'gen_infinity'] as const) {
+      const trail = TRAILS.find((t) => t.id === tid)!;
+      expect(trail.minStage).toBe(8);
+      expect(trail.baseCost).toBeGreaterThan(1e36);
+    }
+    // os 3 geradores novos têm upgrade x2 próprio; Florescer Eterno dobra a produção global (2x)
+    expect(
+      UPGRADES.filter((u) => u.target === 'generator' && ['quasar', 'nebula', 'infinity'].includes(u.generatorId ?? '')),
+    ).toHaveLength(3);
+    const base = recalcDerived(makeState({ totalEssence: 1e36, generators: { ...INITIAL_STATE.generators, quasar: 2 } }));
+    const bloom = recalcDerived({ ...base, upgrades: { ...INITIAL_STATE.upgrades, eternal_bloom: true } });
+    expect(bloom.essencePerSecond).toBeCloseTo(base.essencePerSecond * 2, 6);
+  });
+
+  it('relíquias novas: Mestre dos Mordomos, Eco Eterno, Senhor dos Eventos, Fonte de Pulso e Estrela dos Contratos', () => {
+    const ups = { ...INITIAL_STATE.upgrades, steward_wind: true };
+    const seed = {
+      ...emptySeedUpgrades(),
+      steward_mastery: 2,
+      echo_eternal: 2,
+      event_dominion: 2,
+      pulse_fountain: 2,
+      contract_star: 2,
+    };
+    // Mestre dos Mordomos: 1500 ÷ 1,5 (Ágil) ÷ 1,4 (2 níveis) = 714ms; trava no mínimo de 250ms
+    expect(getAutoClickStats(ups, seed).intervalMs).toBe(Math.round(1500 / 1.5 / 1.4));
+    // nível acima do máximo é limitado a 5: 1500 ÷ (1 + 0,2 × 5) = 750ms (sempre ≥ mínimo de 250ms)
+    expect(getAutoClickStats(INITIAL_STATE.upgrades, { ...emptySeedUpgrades(), steward_mastery: 20 }).intervalMs).toBe(750);
+    expect(getAutoClickStats(INITIAL_STATE.upgrades, { ...emptySeedUpgrades(), steward_mastery: 20 }).intervalMs).toBeGreaterThanOrEqual(AUTO_CLICK_MIN_INTERVAL_MS);
+    // Eco Eterno: +25% × 1,2 por era passada (2 níveis)
+    expect(getEraEchoMultiplier(0, 5, seed)).toBeCloseTo(1 + 0.25 * 1.2 * 5, 10);
+    expect(getEraEchoMultiplier(4, 5, seed)).toBeCloseTo(1 + 0.25 * 1.2, 10);
+    // Senhor dos Eventos: força ×1,5 (2 níveis)
+    expect(getEventPowerMultiplier(INITIAL_STATE.upgrades, undefined, seed)).toBeCloseTo(1.5, 10);
+    // Fonte de Pulso: +4 pilhas máximas (2 níveis × 2) → 9 (ou 14 com Pulso Maior)
+    expect(getClickComboMax(INITIAL_STATE.upgrades, undefined, seed)).toBe(9);
+    expect(getClickComboMax({ ...INITIAL_STATE.upgrades, pulse_max: true }, undefined, seed)).toBe(14);
+    // Estrela dos Contratos: +2 sementes por contrato
+    expect(getActiveContract(makeState({ prestigeCount: 1, seedUpgrades: seed })).rewardSeeds).toBe(3);
+    expect(getActiveContract(makeState({ prestigeCount: 1 })).rewardSeeds).toBe(1);
+    const def = (id: string) => SEED_UPGRADES.find((d) => d.id === id)!;
+    expect(formatSeedUpgradeEffect(def('steward_mastery'), 5)).toBe('+100% de velocidade do Toque automático');
+    expect(formatSeedUpgradeEffect(def('echo_eternal'), 5)).toBe('Eco da Época +50%');
+    expect(formatSeedUpgradeEffect(def('event_dominion'), 4)).toBe('+100% de força dos eventos');
+    expect(formatSeedUpgradeEffect(def('pulse_fountain'), 4)).toBe('+8 pilhas máximas de Pulso');
+    expect(formatSeedUpgradeEffect(def('contract_star'), 4)).toBe('+4 Semente(s) por Contrato');
+  });
+
+  it('eventos novos: sorteio por era, aurora (buff), cometa (sementes), supernova (jackpot) e eventFlags', () => {
+    for (let i = 0; i < 50; i++) {
+      expect(['meteor', 'shooting', 'eclipse']).toContain(pickSpaceEventKind((i + 0.5) / 50, 3));
+    }
+    const kinds45 = Array.from({ length: 100 }, (_, i) => pickSpaceEventKind((i + 0.5) / 100, 4));
+    expect(kinds45).toContain('aurora');
+    expect(kinds45).toContain('comet');
+    expect(kinds45).not.toContain('supernova');
+    const kinds6 = Array.from({ length: 100 }, (_, i) => pickSpaceEventKind((i + 0.5) / 100, 6));
+    expect(kinds6).toContain('supernova');
+    expect(kinds6).toContain('aurora');
+    expect(kinds6).toContain('comet');
+    expect(kinds6.filter((k) => k === 'supernova')).toHaveLength(10);
+
+    // era 5 (10M): produção 100 chuvas; eps lido do estado recalculado
+    const base = recalcDerived(
+      makeState({ totalEssence: 1e7, generators: { ...INITIAL_STATE.generators, rain: 100 } }),
+    );
+    expect(getWorldStage(base.totalEssence).level).toBe(5);
+    const eps = base.essencePerSecond;
+    // aurora: ×1,5 por 30s, conta em eventsSeen e eventFlags
+    const aurora = applySpaceEvent(base, 'aurora');
+    expect(aurora.buffKind).toBe('aurora');
+    expect(aurora.buffMult).toBeCloseTo(AURORA_BUFF_MULT, 8);
+    expect(aurora.buffTime).toBeCloseTo(AURORA_BUFF_SECONDS, 8);
+    expect(getActiveBuffLabel('aurora')).toBe('Aurora cósmica');
+    expect(aurora.eventFlags.aurora).toBe(1);
+    expect(aurora.eventsSeen).toBe(base.eventsSeen + 1);
+    // cometa: 2 + era/2 sementes (era 5 → 4), no saldo e no total histórico
+    const comet = applySpaceEvent(base, 'comet');
+    expect(comet.lightSeeds).toBe(base.lightSeeds + 4);
+    expect(comet.totalLightSeeds).toBe(4);
+    expect(comet.eventFlags.comet).toBe(1);
+    // cometa em era 7 com Senhor dos Eventos nível 4 (força ×2): (2 + 3) × 2 = 10 sementes
+    const cometLate = applySpaceEvent(
+      recalcDerived(
+        makeState({
+          totalEssence: 1e24,
+          lightSeeds: 5,
+          totalLightSeeds: 5,
+          seedUpgrades: { ...emptySeedUpgrades(), event_dominion: 4 },
+        }),
+      ),
+      'comet',
+    );
+    expect(cometLate.lightSeeds).toBe(15);
+    expect(cometLate.totalLightSeeds).toBe(15);
+    // supernova: +120s de produção (jackpot), sem buff, e conta o tipo
+    const supernova = applySpaceEvent(base, 'supernova');
+    expect(supernova.essence - base.essence).toBeCloseTo(eps * SUPERNOVA_BONUS_SECONDS, 6);
+    expect(supernova.buffKind).toBeNull();
+    expect(supernova.eventFlags.supernova).toBe(1);
+    // conquistas dos eventos novos
+    const unlocked = applyAchievements(comet);
+    expect(unlocked.achievements.first_comet).toBe(true);
+    expect(unlocked.achievements.first_aurora).toBe(false);
   });
 });

@@ -96,7 +96,7 @@ describe('entradas do ranking', () => {
       lifetimeEssence: 1234,
       totalEssence: 1234,
       essencePerSecond: 12.35,
-      stage: 7,
+      stage: 8,
       prestigeCount: 2,
       updatedAt: NOW,
     });

@@ -117,6 +117,13 @@ describe('novidades das abas (selos que somem ao clicar)', () => {
         trails: ['gen_forge', 'gen_dyson', 'gen_singularity'],
         ups: ['village_spires', 'bellows', 'swarm', 'awakening', 'horizon', 'steward_wind', 'steward_hands', 'steward_harmony', 'steward_overclock', 'steward_ascendant'],
       },
+      {
+        total: 1e36,
+        era: 8,
+        gens: ['quasar', 'nebula', 'infinity'],
+        trails: ['gen_quasar', 'gen_nebula', 'gen_infinity'],
+        ups: ['quasar_jet', 'nebula_bloom', 'eternal_bloom', 'infinity_spark'],
+      },
     ];
     let seen = emptyNoveltySeen();
     let totalSeenUps = 0;

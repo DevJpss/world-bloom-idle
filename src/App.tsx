@@ -64,6 +64,7 @@ import {
   SEED_UPGRADES,
   SHOOTING_STAR_BONUS_SECONDS,
   SPACE_EVENT_FIRST_DELAY_MS,
+  SUPERNOVA_BONUS_SECONDS,
   STAGE_NAMES,
   STAGE_UNLOCK_NOTES,
   tick,
@@ -130,11 +131,19 @@ import type {
   SpaceEventKind,
   TrailDef,
   SeedUpgradeId,
+  MissionMetric,
   TrailId,
   UpgradeId,
 } from './game/types';
+import {
+  canClaimMission,
+  claimDailyMission,
+  ensureDailyMissions,
+  missionDayKey,
+} from './game/missions';
 import { Icon, type IconName } from './ui/icons';
 import { AchievementsPanel } from './ui/AchievementsPanel';
+import { MissionsModal } from './ui/MissionsModal';
 import { DevPanel } from './ui/DevPanel';
 import { Leaderboard } from './ui/Leaderboard';
 import { NameModal } from './ui/NameModal';
@@ -266,6 +275,9 @@ const SPACE_EVENT_DURATION: Record<SpaceEventKind, number> = {
   meteor: 3000,
   shooting: 3400,
   eclipse: 6600,
+  aurora: 5200,
+  comet: 4400,
+  supernova: 5200,
 };
 
 const METEOR_BIG: MeteorSpec = { sx: -12, sy: 2, ex: 108, ey: 68, dur: 2.6, delay: 0 };
@@ -338,6 +350,9 @@ const GENERATOR_ICONS: Record<GeneratorId, IconName> = {
   forge: 'forge',
   dyson: 'dyson',
   singularity: 'singularity',
+  quasar: 'quasar',
+  nebula: 'nebula',
+  infinity: 'infinity',
 };
 const TRAIL_ICONS: Record<TrailId, IconName> = {
   global: 'note',
@@ -363,6 +378,9 @@ const TRAIL_ICONS: Record<TrailId, IconName> = {
   gen_forge: 'forge',
   gen_dyson: 'dyson',
   gen_singularity: 'singularity',
+  gen_quasar: 'quasar',
+  gen_nebula: 'nebula',
+  gen_infinity: 'infinity',
 };
 /** Ícone do card do gerador quando ele está em uma forma de era (senão usa GENERATOR_ICONS). */
 const FORM_ICONS: Record<string, IconName> = {
@@ -445,6 +463,10 @@ const UPGRADE_ICONS: Record<UpgradeId, IconName> = {
   steward_harmony: 'harmony',
   steward_overclock: 'wind',
   steward_ascendant: 'harmony',
+  quasar_jet: 'quasar',
+  nebula_bloom: 'nebula',
+  eternal_bloom: 'flower',
+  infinity_spark: 'infinity',
 };
 
 function App() {
@@ -499,6 +521,7 @@ function App() {
   const [cosmetic, setCosmetic] = useState<CosmeticId>(loadCosmetic);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [seedShopOpen, setSeedShopOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
   const [steward, setSteward] = useState<StewardPrefs>(loadSteward);
   const [contractFlash, setContractFlash] = useState<{ id: number; text: string } | null>(null);
   // "novidades" das abas: noveltySeen = o que já foi visto (persistido); noveltyHighlight = o que
@@ -718,6 +741,28 @@ function App() {
       persistIfVisible();
     };
   }, [saveBlocked]);
+
+  // Missões do Dia: garante as 3 missões de hoje ao abrir e confere a virada do dia a cada 20s
+  // (e ao voltar para a aba). ensureDailyMissions é idempotente: no mesmo dia devolve a mesma referência.
+  useEffect(() => {
+    const sync = () => {
+      const prev = stateRef.current;
+      const next = ensureDailyMissions(prev, missionDayKey(new Date()));
+      if (next === prev) return;
+      stateRef.current = next;
+      setState(next);
+    };
+    sync();
+    const id = window.setInterval(sync, 20000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
 
   // Som: sincroniza mudo e persiste a preferência
   useEffect(() => {
@@ -1043,6 +1088,33 @@ function App() {
     playSfx('upgrade');
   };
 
+  /** Resgata uma missão diária concluída (paga sementes; a 3ª do dia paga bônus e rende sequência). */
+  const handleClaimMission = (id: MissionMetric) => {
+    const prev = stateRef.current;
+    const next = claimDailyMission(prev, id, missionDayKey(new Date()));
+    if (next === prev) return;
+    stateRef.current = next;
+    setState(next);
+    track('mission_claim', {
+      id,
+      reward: next.lightSeeds - prev.lightSeeds,
+      streak: next.missionStreak,
+      claimedTotal: next.missionsClaimedTotal,
+    });
+    playSfx('upgrade');
+  };
+
+  /** Abre o modal já sincronizado com o dia local (se virou o dia, gera as missões novas antes). */
+  const openMissions = () => {
+    const prev = stateRef.current;
+    const next = ensureDailyMissions(prev, missionDayKey(new Date()));
+    if (next !== prev) {
+      stateRef.current = next;
+      setState(next);
+    }
+    setMissionsOpen(true);
+  };
+
   const handlePrestige = () => {
     const prev = stateRef.current;
     const next = prestige(prev);
@@ -1097,6 +1169,7 @@ function App() {
     setPrestigeOpen(false);
     setStatsOpen(false);
     setSeedShopOpen(false);
+    setMissionsOpen(false);
     setSpaceEvent(null);
     setEventFlash(null);
     setContractFlash(null);
@@ -1180,7 +1253,8 @@ function App() {
   };
 
   const triggerSpaceEvent = (type?: SpaceEventKind, dir?: 'left' | 'right') => {
-    const kind = type ?? pickSpaceEventKind(Math.random());
+    const eraLevelNow = getWorldStage(stateRef.current.totalEssence).level;
+    const kind = type ?? pickSpaceEventKind(Math.random(), eraLevelNow);
     const direction: 'left' | 'right' = dir ?? (Math.random() < 0.5 ? 'left' : 'right');
 
     // Efeito mecânico do evento (buff de produção ou ganho imediato) + estatística.
@@ -1199,6 +1273,24 @@ function App() {
       setEventFlash({
         id: ++eventFlashId.current,
         text: `Desejo realizado: +${formatNumber(bonus)} essência`,
+      });
+      eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3200);
+    }
+    if (kind === 'comet') {
+      const seeds = Math.max(0, next.lightSeeds - prev.lightSeeds);
+      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
+      setEventFlash({
+        id: ++eventFlashId.current,
+        text: `Cometa de sementes: +${seeds} ${seeds === 1 ? 'Semente de Luz' : 'Sementes de Luz'}`,
+      });
+      eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3200);
+    }
+    if (kind === 'supernova') {
+      const bonus = prev.essencePerSecond * SUPERNOVA_BONUS_SECONDS;
+      if (eventFlashTimer.current != null) window.clearTimeout(eventFlashTimer.current);
+      setEventFlash({
+        id: ++eventFlashId.current,
+        text: `Supernova: +${formatNumber(bonus)} de essência`,
       });
       eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), 3200);
     }
@@ -1250,7 +1342,7 @@ function App() {
   const sky = getSkyState(clock + skyOffset);
   const skyPhaseStep = Math.round(sky.phase * 180) / 180;
   const comboStacks = state.clickComboTime > 0 ? state.clickCombo : 0;
-  const comboMax = getClickComboMax(state.upgrades, state.trails);
+  const comboMax = getClickComboMax(state.upgrades, state.trails, state.seedUpgrades);
   const clickGain = getClickGain(state);
   const comboMultiplier = getClickComboMultiplier(state);
   // cosméticos: o escolhido só vale se estiver desbloqueado pelo progresso vitalício
@@ -1277,7 +1369,7 @@ function App() {
   }, [stage.level, stage.name]);
 
   const reactionClass = spaceEvent
-    ? spaceEvent.type === 'eclipse'
+    ? spaceEvent.type === 'eclipse' || spaceEvent.type === 'aurora' || spaceEvent.type === 'supernova'
       ? 'look-up'
       : spaceEvent.dir === 'left'
         ? 'look-right'
@@ -1342,6 +1434,8 @@ function App() {
   const seedsWalletUnlocked =
     state.prestigeCount > 0 || state.lightSeeds > 0 || state.totalLightSeeds > 0;
   const affordableSeedUpgrades = SEED_UPGRADES.filter((def) => canBuySeedUpgrade(state, def)).length;
+  const missionsReady = state.missions.filter((m) => canClaimMission(state, m)).length;
+  const missionsClaimedToday = state.missions.filter((m) => m.claimed).length;
   // mecânicas novas: Contratos Cósmicos (após o 1º Renascer), Mordomo Estelar (era 6) e Toque automático (era 7)
   const contractsUnlocked = isContractsUnlocked(state);
   const activeContract = getActiveContract(state);
@@ -1382,6 +1476,9 @@ function App() {
   const ownedForge = state.generators.forge ?? 0;
   const ownedDyson = state.generators.dyson ?? 0;
   const ownedSingularity = state.generators.singularity ?? 0;
+  const ownedQuasar = state.generators.quasar ?? 0;
+  const ownedNebula = state.generators.nebula ?? 0;
+  const ownedInfinity = state.generators.infinity ?? 0;
   const hutCount = Math.min(3, ownedVillage);
   const villageTier = getVillageTier(ownedVillage);
   const forestLevel = getForestLevel(ownedTree);
@@ -1453,6 +1550,20 @@ function App() {
             title="Estatísticas do mundo"
           >
             <Icon name="chart" size={18} />
+          </button>
+          <button
+            type="button"
+            className={`hud-icon-btn missions-btn${missionsReady > 0 ? ' has-reward' : ''}`}
+            onClick={openMissions}
+            aria-label={`Missões do dia: ${missionsClaimedToday}/3 resgatadas hoje${missionsReady > 0 ? `, ${missionsReady} para resgatar` : ''}`}
+            title={`Missões do Dia — ${missionsClaimedToday}/3 resgatadas hoje${missionsReady > 0 ? ` · ${missionsReady} ${missionsReady === 1 ? 'recompensa esperando' : 'recompensas esperando'}` : ''}${state.missionStreak > 0 ? ` · sequência de ${state.missionStreak} ${state.missionStreak === 1 ? 'dia' : 'dias'}` : ''}`}
+          >
+            <Icon name="calendar" size={18} />
+            {missionsReady > 0 && (
+              <span className="hud-dot" aria-hidden="true">
+                {missionsReady}
+              </span>
+            )}
           </button>
           {seedsWalletUnlocked && (
             <button
@@ -1654,6 +1765,21 @@ function App() {
               <span className="eclipse-corona" />
             </span>
           )}
+          {spaceEvent?.type === 'aurora' && (
+            <span className="sky-aurora" key={`aurora-${spaceEvent.id}`} aria-hidden="true">
+              <i /><i /><i />
+            </span>
+          )}
+          {spaceEvent?.type === 'comet' && (
+            <span className="sky-comet-layer" key={`comet-${spaceEvent.id}`} aria-hidden="true">
+              <span className={`sky-comet ${spaceEvent.dir === 'right' ? 'rev' : ''}`} />
+            </span>
+          )}
+          {spaceEvent?.type === 'supernova' && (
+            <span className="sky-supernova" key={`supernova-${spaceEvent.id}`} aria-hidden="true">
+              <i className="sn-core" /><i className="sn-ring r1" /><i className="sn-ring r2" /><i className="sn-ring r3" />
+            </span>
+          )}
           {(spaceEvent?.type === 'meteor' || spaceEvent?.type === 'shooting') && (
             <span className="meteor-layer" key={`meteor-${spaceEvent.id}`} aria-hidden="true">
               {spaceEvent.type === 'meteor' ? (
@@ -1710,6 +1836,9 @@ function App() {
                   hasForge={ownedForge > 0}
                   hasDyson={ownedDyson > 0}
                   hasSingularity={ownedSingularity > 0}
+                  hasQuasar={ownedQuasar > 0}
+                  hasNebula={ownedNebula > 0}
+                  hasInfinity={ownedInfinity > 0}
                   villageForm={villageForm.form}
                   birdForm={birdForm.form}
                   treeForm={treeForm.form}
@@ -1803,6 +1932,9 @@ function App() {
             hasForge={ownedForge > 0}
             hasDyson={ownedDyson > 0}
             hasSingularity={ownedSingularity > 0}
+            hasQuasar={ownedQuasar > 0}
+            hasNebula={ownedNebula > 0}
+            hasInfinity={ownedInfinity > 0}
             villageForm={villageForm.form}
             workshopForm={workshopForm.form}
             templeForm={templeForm.form}
@@ -2011,7 +2143,7 @@ function App() {
                       const icon = FORM_ICONS[form.form] ?? GENERATOR_ICONS[def.id];
                       const isNewGen = highlight.generators.includes(def.id);
                       const each = def.baseProduction * getGeneratorMultiplier(state, def.id, owned);
-                      const echo = getEraEchoMultiplier(def.minStage, stage.level);
+                      const echo = getEraEchoMultiplier(def.minStage, stage.level, state.seedUpgrades);
                       const msMult = getMilestoneMultiplier(owned);
                       const nextMs = getNextMilestone(owned);
                       let amount = 1;
@@ -2326,6 +2458,14 @@ function App() {
           seedUpgrades={state.seedUpgrades}
           onBuy={handleBuySeedUpgrade}
           onClose={() => setSeedShopOpen(false)}
+        />
+      )}
+
+      {missionsOpen && (
+        <MissionsModal
+          state={state}
+          onClaim={handleClaimMission}
+          onClose={() => setMissionsOpen(false)}
         />
       )}
 

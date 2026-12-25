@@ -6326,3 +6326,564 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
   button.seeds-chip:hover { transform: none; }
   .seed-card.can-buy:hover { transform: none; }
 }
+
+/* ============================================================
+   v7 — Era Infinito (era 8), estruturas novas no céu/espaço e
+   eventos cósmicos novos (aurora, cometa, supernova)
+   ============================================================ */
+.stage-chip-8 {
+  color: #0b2540;
+  background: linear-gradient(180deg, #c9fff3 0%, #7fe9ff 55%, #c7b6ff 100%);
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 3px 0 rgba(10, 60, 90, 0.55), 0 0 16px rgba(127, 233, 255, 0.45);
+}
+.planet-stage-8 {
+  --surface: linear-gradient(180deg, #c8fff4 0%, #6fe0ff 48%, #9d8cff 100%);
+  --rim: #2a5a9e;
+  --base: #1f2c80;
+  --land-a: #7ff0c8;
+  --land-b: #8fd0ff;
+  --land-c: #ffe3a6;
+  --lava-opacity: 0;
+  --halo: rgba(150, 255, 240, 0.9);
+}
+.planet-stage-8 .world {
+  box-shadow:
+    0 14px 0 var(--base),
+    0 26px 38px rgba(10, 30, 90, 0.42),
+    0 0 56px rgba(120, 240, 255, 0.6),
+    0 0 104px rgba(160, 120, 255, 0.4);
+}
+.planet-stage-8 .mouth-smile { opacity: 0; }
+.planet-stage-8 .mouth-big { opacity: 1; }
+
+.gen-icon-quasar { background: radial-gradient(circle at 35% 28%, #fffbe8 0%, #ffd36e 52%, #ff8a5c 100%); }
+.gen-icon-nebula { background: radial-gradient(circle at 35% 28%, #ffeaf6 0%, #ff9fcb 52%, #9c8cff 100%); }
+.gen-icon-infinity { background: radial-gradient(circle at 35% 28%, #eefffa 0%, #8ff0e0 52%, #b9a6ff 100%); }
+.seed-icon-steward_mastery { background: radial-gradient(circle at 35% 28%, #eef8ff 0%, #b6dcff 58%, #7fb6ff 100%); }
+.seed-icon-echo_eternal { background: radial-gradient(circle at 35% 28%, #f3f0ff 0%, #c9b8ff 58%, #8d7bff 100%); }
+.seed-icon-event_dominion { background: radial-gradient(circle at 35% 28%, #fff1e8 0%, #ffc6a6 58%, #ff9a7a 100%); }
+.seed-icon-pulse_fountain { background: radial-gradient(circle at 35% 28%, #f1fff6 0%, #a5f0c4 58%, #5fe3a1 100%); }
+.seed-icon-contract_star { background: radial-gradient(circle at 35% 28%, #fffbea 0%, #ffe08a 58%, #ffc857 100%); }
+
+/* coisas da era 8 no espaço ao redor do globo */
+.space-quasar { left: -4%; top: 18%; animation-delay: -0.9s; filter: drop-shadow(0 0 14px rgba(255, 200, 110, 0.85)); }
+.space-nebula { left: -5%; bottom: 17%; width: 44px; height: 44px; animation-duration: 6.4s; animation-delay: -2.2s; filter: drop-shadow(0 0 14px rgba(255, 150, 210, 0.75)); opacity: 0.95; }
+.space-infinity { left: 43%; top: -10%; animation-duration: 5.6s; animation-delay: -1.4s; filter: drop-shadow(0 0 12px rgba(140, 250, 225, 0.85)); }
+
+/* janela: céu e cenário da era 8 */
+.window-stage-8, .window-village.window-stage-8 { background: linear-gradient(180deg, #070d3c 0%, #2a2a8c 40%, #ff9fcb 100%); }
+.window-stage-8 .win-sky { background: linear-gradient(180deg, #060c3a 0%, #252684 38%, #7d5ad6 72%, #ffb0d0 100%); }
+.window-stage-8 .win-ground { fill: #7fe6d0; }
+.window-stage-8 .win-hill { fill: #5a9fe0; }
+.window-stage-8 .win-ridge-far { fill: #9a86f0; }
+.window-stage-8 .win-pond { fill: #7ad8ff; }
+.window-stage-8 .win-aurora {
+  opacity: 0.8;
+  background:
+    radial-gradient(46% 56% at 22% 40%, rgba(127, 240, 200, 0.8), transparent 70%),
+    radial-gradient(38% 52% at 55% 26%, rgba(111, 208, 255, 0.7), transparent 72%),
+    radial-gradient(42% 50% at 82% 46%, rgba(255, 159, 203, 0.7), transparent 70%);
+}
+.window-stage-8 .win-cloudlet { background: rgba(255, 205, 230, 0.42); opacity: calc((1 - var(--sky-night, 0) * 0.7) * 0.7); }
+.window-stage-8 .win-cloudlet.c2 { opacity: calc((1 - var(--sky-night, 0) * 0.7) * 0.38); }
+
+.win-quasar, .win-infinity { filter: drop-shadow(0 3px 6px rgba(8, 10, 44, 0.4)); }
+.win-nursery { pointer-events: none; }
+.win-star-birth { animation: winStarBirth 2.6s ease-in-out infinite alternate; }
+.win-star-birth:nth-of-type(2n) { animation-delay: -0.8s; }
+.win-star-birth:nth-of-type(3n) { animation-delay: -1.5s; }
+@keyframes winStarBirth {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+
+/* ---------------- eventos novos: aurora, cometa e supernova (cena principal) ---------------- */
+.sky-aurora {
+  position: absolute;
+  left: 2%;
+  top: 6%;
+  width: 62%;
+  height: 34%;
+  z-index: 1;
+  pointer-events: none;
+  filter: blur(2px);
+  animation: auroraFade 5.2s ease-in-out forwards;
+}
+.sky-aurora i {
+  position: absolute;
+  top: -8%;
+  width: 30%;
+  height: 118%;
+  border-radius: 50% 50% 42% 42%;
+  background: linear-gradient(180deg, rgba(120, 255, 220, 0) 0%, rgba(120, 255, 220, 0.55) 34%, rgba(120, 190, 255, 0.42) 64%, rgba(190, 140, 255, 0) 100%);
+  filter: blur(8px);
+  animation: auroraRibbon 2.8s ease-in-out infinite alternate;
+}
+.sky-aurora i:nth-child(1) { left: 2%; rotate: -9deg; animation-delay: -0.3s; }
+.sky-aurora i:nth-child(2) { left: 30%; rotate: 5deg; height: 126%; animation-delay: -1.1s; background: linear-gradient(180deg, rgba(255, 160, 220, 0) 0%, rgba(255, 160, 220, 0.5) 36%, rgba(150, 200, 255, 0.4) 66%, rgba(120, 255, 220, 0) 100%); }
+.sky-aurora i:nth-child(3) { left: 58%; rotate: -4deg; height: 108%; animation-delay: -1.8s; }
+@keyframes auroraFade {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  78% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+@keyframes auroraRibbon {
+  from { translate: -10px 0; opacity: 0.55; }
+  to { translate: 16px 0; opacity: 0.95; }
+}
+
+.sky-comet-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.sky-comet {
+  position: absolute;
+  left: 82%;
+  top: 2%;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #b8fff0 45%, #6fd0ff 85%);
+  box-shadow: 0 0 18px 6px rgba(127, 233, 255, 0.78);
+  animation: cometFly 4.4s cubic-bezier(0.25, 0.6, 0.5, 1) forwards;
+}
+.sky-comet::before {
+  content: '';
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: clamp(90px, 16vw, 210px);
+  height: 8px;
+  translate: 0 -50%;
+  border-radius: 999px;
+  background: linear-gradient(270deg, rgba(210, 255, 246, 0.95) 0%, rgba(120, 210, 255, 0.55) 45%, rgba(140, 140, 255, 0) 100%);
+  filter: drop-shadow(0 0 6px rgba(140, 230, 255, 0.8));
+}
+@keyframes cometFly {
+  0% { transform: translate(10vw, -8vh) scale(0.55); opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translate(-96vw, 66vh) scale(1.2); opacity: 0; }
+}
+
+.sky-supernova {
+  position: absolute;
+  top: 8%;
+  right: 9%;
+  width: clamp(74px, 12vh, 126px);
+  aspect-ratio: 1;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.sky-supernova .sn-core {
+  grid-area: 1 / 1;
+  width: 38%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #ffffff 0%, #fff3b0 35%, #ffb04a 70%, rgba(255, 120, 90, 0) 100%);
+  box-shadow: 0 0 34px 12px rgba(255, 210, 120, 0.85), 0 0 90px 30px rgba(255, 140, 120, 0.45);
+  animation: snCore 5.2s ease-out forwards;
+}
+.sky-supernova .sn-ring {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 225, 160, 0.85);
+  opacity: 0;
+  animation: snRing 5.2s ease-out forwards;
+}
+.sky-supernova .sn-ring.r2 { animation-delay: 0.25s; border-color: rgba(160, 220, 255, 0.8); }
+.sky-supernova .sn-ring.r3 { animation-delay: 0.5s; border-color: rgba(255, 160, 210, 0.75); }
+@keyframes snCore {
+  0% { opacity: 0; transform: scale(0.2); }
+  8% { opacity: 1; transform: scale(1.7); }
+  22% { transform: scale(1.05); }
+  60% { opacity: 0.95; }
+  100% { opacity: 0; transform: scale(0.7); }
+}
+@keyframes snRing {
+  0% { opacity: 0; transform: scale(0.2); }
+  10% { opacity: 0.95; }
+  100% { opacity: 0; transform: scale(2.6); }
+}
+
+/* ---------------- eventos novos dentro da janela ---------------- */
+.win-event-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  animation: auroraFade 5.2s ease-in-out forwards;
+}
+.win-event-aurora i {
+  position: absolute;
+  top: 0;
+  width: 28%;
+  height: 70%;
+  border-radius: 50% 50% 42% 42%;
+  background: linear-gradient(180deg, rgba(120, 255, 220, 0) 0%, rgba(120, 255, 220, 0.6) 34%, rgba(120, 190, 255, 0.44) 64%, rgba(190, 140, 255, 0) 100%);
+  filter: blur(5px);
+  animation: auroraRibbon 2.8s ease-in-out infinite alternate;
+}
+.win-event-aurora i:nth-child(1) { left: 8%; rotate: -7deg; animation-delay: -0.3s; }
+.win-event-aurora i:nth-child(2) { left: 35%; rotate: 5deg; height: 78%; animation-delay: -1.1s; background: linear-gradient(180deg, rgba(255, 160, 220, 0) 0%, rgba(255, 160, 220, 0.55) 36%, rgba(150, 200, 255, 0.4) 66%, rgba(120, 255, 220, 0) 100%); }
+.win-event-aurora i:nth-child(3) { left: 62%; rotate: -4deg; height: 64%; animation-delay: -1.8s; }
+
+.win-event-comet {
+  position: absolute;
+  left: 84%;
+  top: 6%;
+  width: 10px;
+  height: 10px;
+  z-index: 2;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #b8fff0 45%, #6fd0ff 85%);
+  box-shadow: 0 0 12px 4px rgba(127, 233, 255, 0.8);
+  animation: winCometFly 4.4s cubic-bezier(0.25, 0.6, 0.5, 1) forwards;
+}
+.win-event-comet::before {
+  content: '';
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  width: 86px;
+  height: 5px;
+  translate: 0 -50%;
+  border-radius: 999px;
+  background: linear-gradient(270deg, rgba(210, 255, 246, 0.95) 0%, rgba(120, 210, 255, 0.55) 45%, rgba(140, 140, 255, 0) 100%);
+}
+@keyframes winCometFly {
+  0% { transform: translate(28px, -14px) scale(0.55); opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translate(-330px, 150px) scale(1.2); opacity: 0; }
+}
+
+.win-event-supernova {
+  position: absolute;
+  top: 6%;
+  right: 10%;
+  width: 54px;
+  height: 54px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.win-event-supernova .win-sn-core {
+  grid-area: 1 / 1;
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #ffffff 0%, #fff3b0 35%, #ffb04a 70%, rgba(255, 120, 90, 0) 100%);
+  box-shadow: 0 0 22px 8px rgba(255, 210, 120, 0.85), 0 0 50px 16px rgba(255, 140, 120, 0.45);
+  animation: snCore 5.2s ease-out forwards;
+}
+.win-event-supernova .win-sn-ring {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 225, 160, 0.85);
+  opacity: 0;
+  animation: snRing 5.2s ease-out forwards;
+}
+.win-event-supernova .win-sn-ring.r2 { animation-delay: 0.25s; border-color: rgba(160, 220, 255, 0.8); }
+
+@media (prefers-reduced-motion: reduce) {
+  .win-star-birth { animation: none !important; opacity: 0.9; }
+  .sky-aurora, .win-event-aurora { animation: none !important; opacity: 0.85 !important; }
+  .sky-aurora i, .win-event-aurora i { animation: none !important; opacity: 0.85 !important; }
+  .sky-comet { animation: none !important; opacity: 1 !important; transform: translate(-46vw, 30vh) !important; }
+  .win-event-comet { animation: none !important; opacity: 1 !important; transform: translate(-160px, 74px) !important; }
+  .sky-supernova .sn-core, .win-event-supernova .win-sn-core { animation: none !important; opacity: 0.95 !important; transform: none !important; }
+  .sky-supernova .sn-ring, .win-event-supernova .win-sn-ring { animation: none !important; }
+  .sky-supernova .sn-ring.r1 { opacity: 0.8; transform: scale(1.3); }
+  .win-event-supernova .win-sn-ring.r1 { opacity: 0.8; transform: scale(1.3); }
+}
+
+/* ============================================================
+   v7 — Missões do Dia (modal + botão no HUD com badge)
+   ============================================================ */
+.hud-icon-btn { position: relative; }
+.missions-btn.has-reward {
+  border-color: rgba(255, 211, 110, 0.85);
+  box-shadow: 0 3px 0 rgba(8, 10, 40, 0.55), 0 0 16px rgba(255, 200, 90, 0.45);
+}
+.hud-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffd36e 0%, #ff9f4a 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  color: #2a1204;
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.missions-modal {
+  width: min(680px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 17px 20px 17px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(111, 208, 255, 0.26) 0%, transparent 60%),
+    radial-gradient(90% 50% at 50% 110%, rgba(255, 211, 110, 0.16) 0%, transparent 60%),
+    linear-gradient(180deg, #1a2060 0%, #0f123c 100%);
+  border: 1.5px solid rgba(160, 220, 255, 0.5);
+  border-radius: 26px;
+  box-shadow: 0 0 0 5px rgba(111, 208, 255, 0.14), 0 26px 60px rgba(1, 3, 18, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 190, 255, 0.45) transparent;
+}
+.missions-modal:focus { outline: none; }
+.missions-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.missions-orb {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #f2fbff 0%, #a9e2ff 55%, #6fb8ff 100%);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.16), 0 0 20px rgba(111, 200, 255, 0.42);
+}
+.missions-heading { flex: 1 1 auto; min-width: 0; }
+.missions-heading h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+.missions-sub {
+  margin: 3px 0 0;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #c3cdf6;
+}
+.missions-sub strong { color: #ffe08a; }
+.missions-close {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.missions-close:hover { background: rgba(255, 255, 255, 0.2); }
+.missions-close:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+
+.missions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.mission-card {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 104px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(150, 200, 255, 0.18);
+  background: linear-gradient(180deg, rgba(56, 64, 152, 0.55) 0%, rgba(33, 38, 106, 0.66) 100%);
+  box-shadow: 0 3px 0 rgba(6, 8, 32, 0.5);
+}
+.mission-card.can-claim {
+  border-color: rgba(255, 214, 120, 0.68);
+  background: linear-gradient(180deg, rgba(84, 76, 158, 0.62) 0%, rgba(46, 44, 118, 0.72) 100%);
+  box-shadow: inset 4px 0 0 var(--gold), 0 3px 0 rgba(34, 20, 6, 0.55), 0 0 20px rgba(255, 190, 90, 0.14);
+}
+.mission-card.is-claimed {
+  border-color: rgba(111, 240, 192, 0.32);
+  background: linear-gradient(180deg, rgba(40, 104, 104, 0.42) 0%, rgba(26, 72, 86, 0.55) 100%);
+  box-shadow: inset 4px 0 0 rgba(111, 240, 192, 0.6), 0 3px 0 rgba(5, 22, 24, 0.5);
+}
+.mission-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #f2fbff 0%, #a9e2ff 58%, #7fb6ff 100%);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.26), 0 4px 10px rgba(0, 0, 0, 0.28), inset 0 -3px 0 rgba(60, 80, 160, 0.22);
+}
+.mission-icon-essence { background: radial-gradient(circle at 35% 28%, #f1fff6 0%, #a5f0c4 58%, #5fe3a1 100%); }
+.mission-icon-events { background: radial-gradient(circle at 35% 28%, #fffbe8 0%, #ffe08a 55%, #ffb84d 100%); }
+.mission-icon-playTime { background: radial-gradient(circle at 35% 28%, #f4f1ff 0%, #c9b8ff 58%, #9c8cff 100%); }
+.mission-icon-contracts { background: radial-gradient(circle at 35% 28%, #fff3e0 0%, #ffd9a0 58%, #ffb86b 100%); }
+.mission-icon-prestige { background: radial-gradient(circle at 35% 28%, #fffbe8 0%, #ffe08a 45%, #ffc857 85%); }
+.mission-icon svg { display: block; }
+.mission-card.is-claimed .mission-icon { filter: saturate(0.8); opacity: 0.85; }
+.mission-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mission-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mission-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mission-reward {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, #ffe08a 0%, #ffc857 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+}
+.mission-desc {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #b8c2f2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mission-bar {
+  display: block;
+  height: 7px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(160, 200, 255, 0.14);
+  overflow: hidden;
+}
+.mission-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #56b8ff, #6ff0c0);
+  /* sem transition de width: o progresso só sobe (contadores vitalícios) e aparece na hora */
+}
+.mission-card.can-claim .mission-bar i { background: linear-gradient(90deg, #ffe08a, #ffb84d); }
+.mission-card.is-claimed .mission-bar i { background: linear-gradient(90deg, #6ff0c0, #3ad6a4); }
+.mission-meta {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #a9b6e8;
+  font-variant-numeric: tabular-nums;
+}
+.mission-meta.is-ready { color: #ffe08a; font-weight: 700; }
+.mission-card.is-claimed .mission-meta { color: #9af8d6; }
+.mission-claim {
+  min-width: 86px;
+  padding: 8px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(150, 200, 255, 0.24);
+  background: rgba(10, 16, 52, 0.5);
+  color: #a9b6e8;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: default;
+}
+.mission-card.can-claim .mission-claim {
+  cursor: pointer;
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, #ffe08a 0%, #ffc857 100%);
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 2.5px 0 rgba(120, 80, 20, 0.6), 0 0 14px rgba(255, 190, 90, 0.25);
+}
+.mission-card.can-claim .mission-claim:hover { filter: brightness(1.06); }
+.mission-card.is-claimed .mission-claim {
+  color: var(--mint-ink);
+  background: linear-gradient(180deg, #9af8d6 0%, #5fe8bc 100%);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.mission-claim:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.mission-empty {
+  margin: 0;
+  padding: 14px;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: #a9b6e8;
+}
+.missions-foot {
+  margin: 0 2px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #a9b6e8;
+}
+.missions-foot strong { color: #ffe08a; }
+
+@media (max-width: 560px) {
+  .mission-card { grid-template-columns: 36px minmax(0, 1fr); }
+  .mission-claim { grid-column: 2; justify-self: start; }
+}
+
+/* HUD apertado (janelas ~840-1100px): com o botão de Missões do Dia o lado direito cresceu;
+   esconde o texto da marca e compacta chips/botões para o pod de essência não cobrir a marca */
+@media (max-width: 1100px) {
+  .brand-text { display: none; }
+  .hud { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .hud-side { gap: 5px; }
+  .hud-icon-btn { width: 32px; height: 32px; }
+  .hud-chip { padding: 5px 8px; font-size: 11px; }
+  .hud-resource { gap: 5px; }
+  .hud-resource .resource-icon { width: 30px; height: 30px; }
+}
