@@ -31,7 +31,7 @@ src/
     types.ts          # tipos do estado e das definições
     logic.ts          # geradores, upgrades, custos, tick, estágios, ferramentas dev
     save.ts           # localStorage, save/load, progresso offline (100% até 8h)
-    *.test.ts         # testes (64)
+    *.test.ts         # testes (67)
   ui/
     icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
@@ -74,7 +74,7 @@ src/
 - **Escala visual por marcos** (`ui/planetProgression.ts`, puro e testado): as 4 árvores do planeta e da janela **crescem e ganham aura** com 10, 25 e 50 Árvores Anciãs compradas; a vila ganha **bandeirinhas e lanternas de festa** com 25+ Cabanas. Com **100+/250+ Árvores** surge uma **floresta** de árvores extras no planeta e na janela; com **50+ Cabanas** nasce uma **ponte** de madeira sobre o lago e com **100+ Cabanas** um **barquinho à vela**; até **3 pássaros** voam (a terceira rota aparece com 3+ ninhos); flores surgem também com 10+ Sementes Mágicas (além do Adubo e das eras Florescendo/Mundo Vivo).
 - **Céu dia/noite (ciclo de 2 min)**: a janela tem sol, lua, estrelas, nuvens, fogueiras e janelinhas acesas à noite, vagalumes e véu noturno; o terminador do planeta na cena gira sincronizado com a mesma fase (`dayCycle.ts`: 0 = amanhecer, 0.25 = meio-dia, 0.5 = anoitecer, 0.75 = meia-noite). O rótulo no canto da janela mostra a era e o momento (Dia/Noite/Amanhecer/Anoitecer/Eclipse).
 - **Orbes de essência**: saem dos elementos comprados e voam até o contador; quanto maior a produção por segundo, mais rápido saem e mais rápido chegam (`ui/orbPacing.ts`).
-- **Eventos espaciais com efeito mecânico** (`applySpaceEvent`, testado): 
+- **Eventos espaciais com efeito mecânico** (`applySpaceEvent`, testado) — **ocasionais**: o primeiro acontece ~45s após abrir o jogo e depois um a cada **2–4 minutos** (`getNextSpaceEventDelay`), com sorteio ponderado (`pickSpaceEventKind`): meteoro 45%, chuva de estrelas 35%, eclipse 20%. Os buffs duram 15–20s, então não ficam sobrepostos:
   - **Meteoro** → *Poeira estelar*: +30% de produção por 20s.
   - **Eclipse** → *Alinhamento cósmico*: x2 de produção por 15s.
   - **Chuva de estrelas** → *Desejo realizado*: ganho imediato de 30s de produção.
@@ -101,6 +101,14 @@ src/
   - Apagar progresso
 - O painel aparece em `npm run dev`; em build de produção, use `?dev=1` na URL.
 - As ações são funções puras em `src/game/logic.ts` (`devAddEssence`, `devAddGenerators`, `devUnlockUpgrades`, `devJumpStage`, `devSimulate`, `devAddSeeds`).
+
+## Publicar para testar com alguém
+
+- `npm run build` gera `dist/` (site 100% estático; `base: './'` no `vite.config.ts` já deixa o build portátil para subpasta ou domínio próprio).
+- Opções de hospedagem gratuita: **Netlify Drop** (arrastar a pasta `dist/` em app.netlify.com/drop), **Cloudflare Pages / Vercel** (build `npm run build`, saída `dist`), **GitHub Pages** ou **itch.io** (zipar o conteúdo de `dist/` como projeto HTML5).
+- O painel dev aparece só em `npm run dev` ou com `?dev=1` na URL; para amigos, compartilhe o link sem `?dev=1`.
+- O save fica no `localStorage` do navegador de quem joga (cada domínio tem seu próprio save).
+- Alternativa temporária sem conta: `npm run preview -- --host 127.0.0.1 --port 4173` + um túnel (ex.: `npx cloudflared tunnel --url http://127.0.0.1:4173`) enquanto o PC estiver ligado.
 
 ## Direção de arte (v3 — "Cosmic Pop")
 

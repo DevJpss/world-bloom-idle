@@ -33,8 +33,13 @@ import {
   getMaxAffordable,
   getMilestoneMultiplier,
   getNextMilestone,
+  getNextSpaceEventDelay,
   getPrestigeGain,
   getProductionBreakdown,
+  pickSpaceEventKind,
+  SPACE_EVENT_FIRST_DELAY_MS,
+  SPACE_EVENT_GAP_MAX_MS,
+  SPACE_EVENT_GAP_MIN_MS,
   getTotalEssencePerSecond,
   getWorldStage,
   INITIAL_STATE,
@@ -614,9 +619,41 @@ describe('estatísticas e produção', () => {
     expect(after.runTimeSeconds).toBeCloseTo(2.5, 6);
   });
 
-  it('formatDuration passa a mostrar dias', () => {
+  it('formata duração longa com dias', () => {
     expect(formatDuration(3600)).toBe('1h 0m');
     expect(formatDuration(90_000)).toBe('1d 1h');
     expect(formatDuration(172_800)).toBe('2d 0h');
+  });
+});
+
+describe('ritmo dos eventos espaciais', () => {
+  it('primeiro evento é ocasional (~45s) e o intervalo fica entre 2 e 4 minutos', () => {
+    expect(SPACE_EVENT_FIRST_DELAY_MS).toBe(45_000);
+    expect(SPACE_EVENT_GAP_MIN_MS).toBe(120_000);
+    expect(SPACE_EVENT_GAP_MAX_MS).toBe(240_000);
+    expect(getNextSpaceEventDelay(0)).toBe(120_000);
+    expect(getNextSpaceEventDelay(0.5)).toBe(180_000);
+    expect(getNextSpaceEventDelay(1)).toBe(240_000);
+    // valores fora de 0..1 são limitados
+    expect(getNextSpaceEventDelay(-3)).toBe(120_000);
+    expect(getNextSpaceEventDelay(9)).toBe(240_000);
+  });
+
+  it('o intervalo mínimo é bem maior que a duração dos buffs (não fica evento o tempo todo)', () => {
+    expect(SPACE_EVENT_GAP_MIN_MS).toBeGreaterThan(METEOR_BUFF_SECONDS * 1000 * 3);
+    expect(SPACE_EVENT_GAP_MIN_MS).toBeGreaterThan(ECLIPSE_BUFF_SECONDS * 1000 * 3);
+  });
+
+  it('sorteia eclipse com menos frequência (meteoro 45%, chuva 35%, eclipse 20%)', () => {
+    expect(pickSpaceEventKind(0)).toBe('meteor');
+    expect(pickSpaceEventKind(0.44)).toBe('meteor');
+    expect(pickSpaceEventKind(0.45)).toBe('shooting');
+    expect(pickSpaceEventKind(0.79)).toBe('shooting');
+    expect(pickSpaceEventKind(0.8)).toBe('eclipse');
+    expect(pickSpaceEventKind(0.999999)).toBe('eclipse');
+    // distribuição aproximada em 1000 sorteios
+    const counts = { meteor: 0, shooting: 0, eclipse: 0 };
+    for (let i = 0; i < 1000; i++) counts[pickSpaceEventKind((i + 0.5) / 1000)]++;
+    expect(counts).toEqual({ meteor: 450, shooting: 350, eclipse: 200 });
   });
 });

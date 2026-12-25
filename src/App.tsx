@@ -29,12 +29,15 @@ import {
   getMaxAffordable,
   getMilestoneMultiplier,
   getNextMilestone,
+  getNextSpaceEventDelay,
   getPrestigeGain,
   getWorldStage,
   INITIAL_STATE,
   isGeneratorUnlocked,
+  pickSpaceEventKind,
   prestige,
   SHOOTING_STAR_BONUS_SECONDS,
+  SPACE_EVENT_FIRST_DELAY_MS,
   STAGE_NAMES,
   tick,
   UPGRADES,
@@ -506,8 +509,7 @@ function App() {
   };
 
   const triggerSpaceEvent = (type?: SpaceEventKind, dir?: 'left' | 'right') => {
-    const kinds: SpaceEventKind[] = ['meteor', 'shooting', 'eclipse'];
-    const kind = type ?? kinds[Math.floor(Math.random() * kinds.length)];
+    const kind = type ?? pickSpaceEventKind(Math.random());
     const direction: 'left' | 'right' = dir ?? (Math.random() < 0.5 ? 'left' : 'right');
 
     // Efeito mecânico do evento (buff de produção ou ganho imediato) + estatística.
@@ -533,13 +535,15 @@ function App() {
       window.setTimeout(() => setSpaceEvent(null), SPACE_EVENT_DURATION[kind]),
     );
     eventTimers.current.push(
-      window.setTimeout(() => triggerSpaceEvent(), 17000 + Math.random() * 17000),
+      window.setTimeout(() => triggerSpaceEvent(), getNextSpaceEventDelay(Math.random())),
     );
   };
 
-  // Eventos espaciais ocasionais (meteoro, chuva de estrelas, eclipse)
+  // Eventos espaciais ocasionais: primeiro por volta de 45s, depois a cada 2–4 min.
   useEffect(() => {
-    eventTimers.current.push(window.setTimeout(() => triggerSpaceEvent(), 14000));
+    eventTimers.current.push(
+      window.setTimeout(() => triggerSpaceEvent(), SPACE_EVENT_FIRST_DELAY_MS),
+    );
     return () => {
       eventTimers.current.forEach((t) => window.clearTimeout(t));
       eventTimers.current = [];

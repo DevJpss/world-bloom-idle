@@ -141,6 +141,26 @@ export const ECLIPSE_BUFF_MULT = 2;
 export const ECLIPSE_BUFF_SECONDS = 15;
 export const SHOOTING_STAR_BONUS_SECONDS = 30;
 
+// ---- Ritmo dos eventos espaciais (ocasionais, não o tempo todo) ----
+// Primeiro evento ~45s após abrir o jogo; depois, um a cada 2–4 minutos.
+export const SPACE_EVENT_FIRST_DELAY_MS = 45_000;
+export const SPACE_EVENT_GAP_MIN_MS = 120_000;
+export const SPACE_EVENT_GAP_MAX_MS = 240_000;
+
+/** Intervalo até o próximo evento (random 0..1), entre 2 e 4 minutos. */
+export function getNextSpaceEventDelay(random: number): number {
+  const r = Math.min(1, Math.max(0, random));
+  return Math.round(SPACE_EVENT_GAP_MIN_MS + r * (SPACE_EVENT_GAP_MAX_MS - SPACE_EVENT_GAP_MIN_MS));
+}
+
+/** Sorteio ponderado: meteoro 45%, chuva de estrelas 35%, eclipse 20% (mais raro). */
+export function pickSpaceEventKind(random: number): SpaceEventKind {
+  const r = Math.min(0.999999, Math.max(0, random));
+  if (r < 0.45) return 'meteor';
+  if (r < 0.8) return 'shooting';
+  return 'eclipse';
+}
+
 const totalGeneratorsOwned = (state: GameState): number =>
   GENERATORS.reduce((sum, def) => sum + (state.generators[def.id] ?? 0), 0);
 
