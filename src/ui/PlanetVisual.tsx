@@ -21,6 +21,7 @@ type PlanetVisualProps = {
   birdCount: number;
   song: boolean;
   touch: boolean;
+  bloomKey: number;
 };
 
 type PlantGroupProps = {
@@ -74,6 +75,7 @@ export const PlanetVisual = memo(function PlanetVisual({
   birdCount,
   song,
   touch,
+  bloomKey,
 }: PlanetVisualProps) {
   return (
     <>
@@ -240,6 +242,15 @@ export const PlanetVisual = memo(function PlanetVisual({
 
         {/* sombra do terminador (dia/noite) girando ao redor do planeta */}
         <span className="world-night" aria-hidden="true" />
+
+        {/* onda de vida quando o mundo evolui de estágio */}
+        {bloomKey > 0 && (
+          <span className="bloom-layer" key={bloomKey} aria-hidden="true">
+            <span className="bloom-flash" />
+            <span className="bloom-ring" />
+            <span className="bloom-ring ring-2" />
+          </span>
+        )}
       </span>
 
       {song && (

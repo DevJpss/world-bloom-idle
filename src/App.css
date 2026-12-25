@@ -1318,3 +1318,104 @@
 .dev-btn:focus-visible { outline: 3px solid #cbb8ff; outline-offset: 2px; }
 .dev-danger { color: #a14b4b; border-color: #f0dada; box-shadow: 0 2px 0 #f0dada; }
 .dev-danger:hover { background: #fff1f1; border-color: #e7bcbc; }
+
+/* ---------------- marcos de geradores ---------------- */
+
+.gen-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.gen-ms {
+  font-size: 11px;
+  font-weight: 700;
+  color: #2f7a4d;
+  background: #e9f9ee;
+  border: 1px solid #c8e9d2;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.gen-next-ms {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2f7a4d;
+}
+
+/* ---------------- evolução de estágio: aviso + onda de vida ---------------- */
+
+.stage-toast {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 13;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #effbf1;
+  color: #22633f;
+  border: 3px solid #bfe6cb;
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 4px 0 #a9d8b8;
+  white-space: nowrap;
+  animation: toastIn 320ms ease-out;
+}
+.stage-toast strong { font-weight: 700; }
+@keyframes toastIn {
+  from { opacity: 0; translate: 0 -8px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.bloom-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 50%;
+}
+.bloom-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(232, 255, 220, 0.85) 0%,
+    rgba(190, 255, 200, 0.35) 45%,
+    transparent 75%
+  );
+  animation: bloomFlash 850ms ease-out forwards;
+}
+@keyframes bloomFlash {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.bloom-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10%;
+  aspect-ratio: 1;
+  margin: -5% 0 0 -5%;
+  border-radius: 50%;
+  border: 5px solid rgba(225, 255, 205, 0.95);
+  box-shadow: 0 0 18px rgba(150, 255, 170, 0.8);
+  animation: bloomRing 1000ms ease-out forwards;
+}
+.bloom-ring.ring-2 {
+  animation-delay: 170ms;
+  border-color: rgba(255, 250, 180, 0.9);
+  box-shadow: 0 0 18px rgba(255, 240, 140, 0.8);
+}
+@keyframes bloomRing {
+  0% { scale: 0.2; opacity: 0; }
+  15% { opacity: 1; }
+  100% { scale: 22; opacity: 0; }
+}

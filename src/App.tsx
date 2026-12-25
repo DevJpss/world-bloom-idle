@@ -17,6 +17,8 @@ import {
   getGeneratorCost,
   getGeneratorMultiplier,
   getMaxAffordable,
+  getMilestoneMultiplier,
+  getNextMilestone,
   getWorldStage,
   INITIAL_STATE,
   tick,
@@ -101,6 +103,8 @@ function App() {
   const [buyMode, setBuyMode] = useState<BuyAmount>(1);
   const [orbs, setOrbs] = useState<EssenceOrb[]>([]);
   const [happy, setHappy] = useState(false);
+  const [stageUp, setStageUp] = useState<{ level: number; key: number } | null>(null);
+  const prevStageRef = useRef<number | null>(null);
   const nextId = useRef(0);
   const nextBurstId = useRef(0);
   const orbId = useRef(0);
@@ -239,6 +243,19 @@ function App() {
   };
 
   const stage = getWorldStage(state.totalEssence);
+
+  // Transição de estágio: dispara a "onda de vida" + aviso quando o mundo evolui
+  useEffect(() => {
+    const prev = prevStageRef.current;
+    if (prev != null && stage.level > prev) {
+      setStageUp({ level: stage.level, key: Date.now() });
+      prevStageRef.current = stage.level;
+      const timer = window.setTimeout(() => setStageUp(null), 2200);
+      return () => window.clearTimeout(timer);
+    }
+    prevStageRef.current = stage.level;
+  }, [stage.level]);
+
   const affordableGenerators = GENERATORS.filter(
     (def) => state.essence >= getGeneratorCost(def, state.generators[def.id] ?? 0),
   ).length;
@@ -329,6 +346,13 @@ function App() {
             </div>
           )}
 
+          {stageUp && (
+            <div className="stage-toast" key={stageUp.key} role="status">
+              <Icon name="sparkle" size={18} />
+              O mundo evoluiu: <strong>{stage.name}</strong>
+            </div>
+          )}
+
           <button
             className={`world-button ${!state.hasClicked ? 'is-new' : ''}`}
             onClick={handleGenerate}
@@ -347,6 +371,7 @@ function App() {
                 birdCount={birdCount}
                 song={state.upgrades.song}
                 touch={state.upgrades.touch}
+                bloomKey={stageUp?.key ?? 0}
               />
 
               {floaters.map((f) => (
@@ -439,7 +464,9 @@ function App() {
             {shopTab === 'generators'
               ? GENERATORS.map((def) => {
                   const owned = state.generators[def.id] ?? 0;
-                  const each = def.baseProduction * getGeneratorMultiplier(state, def.id);
+                  const each = def.baseProduction * getGeneratorMultiplier(state, def.id, owned);
+                  const msMult = getMilestoneMultiplier(owned);
+                  const nextMs = getNextMilestone(owned);
                   let amount = 1;
                   let cost = getGeneratorCost(def, owned);
                   if (buyMode === 10) {
@@ -473,7 +500,14 @@ function App() {
                       <span className="gen-body">
                         <span className="gen-top">
                           <span className="gen-name">{def.name}</span>
-                          <span className="gen-owned">x{owned}</span>
+                          <span className="gen-tags">
+                            {msMult > 1 && (
+                              <span className="gen-ms" title={`Multiplicador de marco x${msMult}`}>
+                                marco x{msMult}
+                              </span>
+                            )}
+                            <span className="gen-owned">x{owned}</span>
+                          </span>
                         </span>
                         <span className="gen-desc">{def.description}</span>
                         <span className="gen-meta">
@@ -489,6 +523,12 @@ function App() {
                         {!canBuy && (
                           <span className="buy-missing">
                             Faltam {formatNumber(cost - state.essence)} de essência
+                          </span>
+                        )}
+                        {nextMs && (
+                          <span className="gen-next-ms">
+                            Próximo marco: x{nextMs.multiplier} com {nextMs.threshold} un. (faltam{' '}
+                            {nextMs.threshold - owned})
                           </span>
                         )}
                       </span>

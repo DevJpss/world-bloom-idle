@@ -14,6 +14,8 @@ import {
   getGeneratorBulkCost,
   getGeneratorCost,
   getMaxAffordable,
+  getMilestoneMultiplier,
+  getNextMilestone,
   getTotalEssencePerSecond,
   getWorldStage,
   INITIAL_STATE,
@@ -138,6 +140,31 @@ describe('multiplicadores e estágios', () => {
     expect(getWorldStage(200)).toEqual({ name: 'Brotando', level: 2 });
     expect(getWorldStage(1000)).toEqual({ name: 'Florescendo', level: 3 });
     expect(getWorldStage(5000)).toEqual({ name: 'Mundo Vivo', level: 4 });
+  });
+
+  it('marcos: x2 a cada 25/50/100/200... unidades', () => {
+    expect(getMilestoneMultiplier(0)).toBe(1);
+    expect(getMilestoneMultiplier(24)).toBe(1);
+    expect(getMilestoneMultiplier(25)).toBe(2);
+    expect(getMilestoneMultiplier(49)).toBe(2);
+    expect(getMilestoneMultiplier(50)).toBe(4);
+    expect(getMilestoneMultiplier(100)).toBe(8);
+    expect(getMilestoneMultiplier(199)).toBe(8);
+    expect(getMilestoneMultiplier(200)).toBe(16);
+  });
+
+  it('getNextMilestone aponta o próximo limiar e multiplicador', () => {
+    expect(getNextMilestone(0)).toEqual({ threshold: 25, multiplier: 2 });
+    expect(getNextMilestone(25)).toEqual({ threshold: 50, multiplier: 4 });
+    expect(getNextMilestone(80)).toEqual({ threshold: 100, multiplier: 8 });
+  });
+
+  it('produção inclui o multiplicador de marco', () => {
+    const base = makeState({ generators: { ...INITIAL_STATE.generators, rain: 25 } });
+    expect(getTotalEssencePerSecond(base)).toBeCloseTo(0.1 * 25 * 2, 6);
+
+    const all = devUnlockUpgrades(base); // nuvem x2 e canção x2 também
+    expect(all.essencePerSecond).toBeCloseTo(0.1 * 25 * 2 * 2 * 2, 6);
   });
 });
 

@@ -102,19 +102,50 @@ export function getClickValue(state: Pick<GameState, 'upgrades'>): number {
   return value;
 }
 
-export function getGeneratorMultiplier(state: Pick<GameState, 'upgrades'>, generatorId: GeneratorId): number {
+export function getGeneratorMultiplier(
+  state: Pick<GameState, 'upgrades'>,
+  generatorId: GeneratorId,
+  owned = 0,
+): number {
   let mult = 1;
   if (state.upgrades.song) mult *= 2;
   if (generatorId === 'rain' && state.upgrades.cloud) mult *= 2;
   if (generatorId === 'seed' && state.upgrades.fertilizer) mult *= 2;
+  mult *= getMilestoneMultiplier(owned);
   return mult;
+}
+
+// ---- Marcos de geradores (a cada 25/50/100/200... unidades: x2) ----
+
+export const MILESTONE_BASE = 25;
+export const MILESTONE_MAX_LEVELS = 10;
+
+export function getMilestoneMultiplier(owned: number): number {
+  let mult = 1;
+  let threshold = MILESTONE_BASE;
+  for (let i = 0; i < MILESTONE_MAX_LEVELS && owned >= threshold; i++) {
+    mult *= 2;
+    threshold *= 2;
+  }
+  return mult;
+}
+
+export function getNextMilestone(owned: number): { threshold: number; multiplier: number } | null {
+  let threshold = MILESTONE_BASE;
+  let mult = 1;
+  for (let i = 0; i < MILESTONE_MAX_LEVELS; i++) {
+    if (owned < threshold) return { threshold, multiplier: mult * 2 };
+    threshold *= 2;
+    mult *= 2;
+  }
+  return null;
 }
 
 export function getTotalEssencePerSecond(state: Pick<GameState, 'generators' | 'upgrades'>): number {
   let total = 0;
   for (const def of GENERATORS) {
     const owned = state.generators[def.id] ?? 0;
-    total += def.baseProduction * owned * getGeneratorMultiplier(state, def.id);
+    total += def.baseProduction * owned * getGeneratorMultiplier(state, def.id, owned);
   }
   return total;
 }

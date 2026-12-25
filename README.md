@@ -30,7 +30,7 @@ src/
     types.ts          # tipos do estado e das definições
     logic.ts          # geradores, upgrades, custos, tick, estágios, ferramentas dev
     save.ts           # localStorage, save/load, progresso offline (100% até 8h)
-    *.test.ts         # testes (25)
+    *.test.ts         # testes (28)
   ui/
     icons.tsx         # sistema de ícones SVG próprios (48x48, contorno #3a3056)
     planetLayout.ts   # geografia do planeta: ilhas, encaixes de plantas, rotas de pássaros
@@ -52,6 +52,8 @@ src/
   | tree | Árvore Anciã | 250 | 2/s |
   | bird | Ninho de Pássaros | 1200 | 8/s |
 - **Custo**: `ceil(baseCost * 1.15^owned)`. Compra em lote (`x1`, `x10`, `Máx`) soma os custos individuais.
+- **Marcos de gerador**: a cada 25 / 50 / 100 / 200 / 400... unidades (dobra o limiar) o multiplicador daquele gerador **dobra** (x2, x4, x8...). O card mostra o multiplicador atual e quanto falta pro próximo marco.
+- **Transição de estágio**: ao subir de estágio toca um aviso “O mundo evoluiu” e uma onda de vida (anéis + clarão) atravessa o planeta.
 - **Upgrades** (compra única): `touch` (clique x2, 100), `cloud` (chuva x2, 250), `fertilizer` (sementes x2, 750), `song` (produção global x2, 2000).
 - **Estágios do mundo** (por `totalEssence`): 0 Em formação → 1 Esfriando (30) → 2 Brotando (200) → 3 Florescendo (1000) → 4 Mundo Vivo (5000).
 - **Offline**: 100% da produção por até 8h; aviso de boas-vindas com o ganho.
@@ -79,8 +81,7 @@ src/
 
 ## Próximos alvos
 
-- Transição de estágio com “onda de vida” no planeta
 - Micro-vida: borboletas/abelhas nas flores, peixinhos no oceano
 - Conquistas e prestígio (reset com bônus permanente)
 - Som/feedback de compra
-- Mais geradores/upgrades e balanceamento
+- Mais geradores/upgrades e balanceamento (curvas de marco por gerador)
