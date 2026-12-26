@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
 import mascotPoster from '../assets/art/mascot-poster.jpg';
 import mascotLoopWebm from '../assets/art/mascot-loop.webm';
 import mascotLoopMp4 from '../assets/art/mascot-loop.mp4';
+
+/** Link público do jogo (GitHub Pages) usado no botão Compartilhar. */
+const SHARE_URL = 'https://devjpss.github.io/world-bloom-idle/';
 
 type AboutModalProps = {
   /** com movimento reduzido o loop 3D vira uma imagem estática */
@@ -28,6 +31,29 @@ const ABOUT_CHIPS = [
 export function AboutModal({ reducedMotion, onClose }: AboutModalProps) {
   const dialogRef = useModalFocus<HTMLDivElement>();
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
+
+  /** Web Share API quando disponível (celular/Edge); senão copia o link para a área de transferência. */
+  const handleShare = async () => {
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({
+          title: 'World Bloom Idle',
+          text: 'Um planeta inteiro para florescer — idle clicker grátis no navegador',
+          url: SHARE_URL,
+        });
+        return;
+      }
+    } catch (err) {
+      if ((err as DOMException | null)?.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(SHARE_URL);
+      setShareMsg('Link copiado!');
+    } catch {
+      setShareMsg(SHARE_URL);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -100,6 +126,10 @@ export function AboutModal({ reducedMotion, onClose }: AboutModalProps) {
           <Icon name="sparkle" size={13} /> Mascote e cenário animado feitos no Blender · arte em SVG artesanal ·
           seu progresso fica salvo neste navegador.
         </p>
+        <button type="button" className="about-share" onClick={() => void handleShare()}>
+          <Icon name="sparkle" size={14} />
+          {shareMsg ?? 'Compartilhar o jogo'}
+        </button>
       </div>
     </div>
   );

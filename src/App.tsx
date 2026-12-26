@@ -215,6 +215,12 @@ const AUTO_CLICK_TICK_MS = 100;
 /** O HUD é repintado no máximo a cada 100ms; o estado lógico (stateRef) anda em todo frame do rAF. */
 const TICK_FLUSH_MS = 100;
 
+/** Evento não padronizado do Chromium para instalar o PWA (beforeinstallprompt). */
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+};
+
 /** O Mordomo Estelar cuida apenas do Toque automático; compras automáticas e Renascer automático não existem. */
 type StewardPrefs = { autoClick: boolean };
 
@@ -647,6 +653,7 @@ function App() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupCode, setBackupCode] = useState('');
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   // Álbum de Eras (postais 3D): aberto/fechado, eras já vistas (selo "novo") e o postal recém-liberado
   const [albumOpen, setAlbumOpen] = useState(false);
   const [postcardsSeen, setPostcardsSeen] = useState(loadPostcardsSeen);
@@ -1054,6 +1061,34 @@ function App() {
   useEffect(() => {
     setMusicMood(musicPulse ? 'pulse' : 'calm');
   }, [musicPulse]);
+
+  // PWA: o Chromium dispara `beforeinstallprompt` quando o app é instalável; guardamos o evento
+  // para oferecer "Instalar aplicativo" nas Configurações (iOS não tem esse evento: por lá o
+  // caminho é Compartilhar → Adicionar à Tela de Início).
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as InstallPromptEvent);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstall = () => {
+    const prompt = installPrompt;
+    if (!prompt) return;
+    void prompt.prompt();
+    void prompt.userChoice
+      .then((choice) => {
+        if (choice.outcome === 'accepted') setInstallPrompt(null);
+      })
+      .catch(() => {});
+  };
 
   // Preferências de exibição (números abreviados) e de movimento (Animações e vídeos 3D):
   // mescla com o que já estiver salvo para nunca apagar a outra preferência.
@@ -2081,6 +2116,8 @@ function App() {
             onToggleMuted={() => setMuted((m) => !m)}
             music={music}
             onToggleMusic={() => setMusic((m) => !m)}
+            canInstall={installPrompt !== null}
+            onInstall={handleInstall}
             volume={volume}
             onVolumeChange={setVolume}
             shareStats={shareStats}

@@ -1,3 +1,4 @@
+import { readdirSync, writeFileSync } from 'node:fs'
 import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
@@ -281,6 +282,107 @@ function appVersionPlugin(): Plugin {
   }
 }
 
+/**
+ * PWA (v16): depois do build, gera `dist/sw.js` com a lista de TODOS os arquivos do site
+ * (precache completo — o jogo abre offline depois da primeira visita). Navegação e version.json
+ * vão sempre à rede primeiro (para o aviso de nova versão e F5 pegarem o build novo); assets
+ * com hash saem do cache primeiro. O nome do cache inclui o APP_BUILD_ID: cada build novo
+ * instala um cache novo e apaga os antigos no activate.
+ */
+function pwaPlugin(): Plugin {
+  return {
+    name: 'world-bloom-pwa',
+    apply: 'build',
+    closeBundle() {
+      try {
+        const outDir = path.resolve(process.cwd(), 'dist')
+        const files: string[] = []
+        const walk = (dir: string, prefix: string) => {
+          for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            if (entry.isDirectory()) walk(path.join(dir, entry.name), `${prefix}${entry.name}/`)
+            else files.push(`${prefix}${entry.name}`)
+          }
+        }
+        walk(outDir, '')
+        const precache = [
+          './',
+          ...files.filter((f) => f !== 'sw.js' && f !== 'version.json').map((f) => `./${f}`),
+        ]
+        const sw = `/* World Bloom Idle — service worker gerado no build ${APP_BUILD_ID} (não editar à mão) */
+const VERSION = ${JSON.stringify(APP_BUILD_ID)};
+const CACHE = 'world-bloom-' + VERSION;
+const PRECACHE = ${JSON.stringify(precache)};
+const SCOPE = self.registration.scope;
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => Promise.all(PRECACHE.map((u) => cache.add(new Request(new URL(u, SCOPE).href, { cache: 'reload' })).catch(() => null))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('world-bloom-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(new URL('./index.html', SCOPE).href, copy)).catch(() => null);
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match(new URL('./index.html', SCOPE).href) || caches.match(SCOPE)))
+    );
+    return;
+  }
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(req).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || Response.error())));
+    return;
+  }
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((hit) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => null);
+        }
+        return res;
+      });
+    })
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'world-bloom:version' && event.source) {
+    event.source.postMessage({ type: 'world-bloom:version', version: VERSION });
+  }
+});
+`
+        writeFileSync(path.join(outDir, 'sw.js'), sw, 'utf8')
+        console.log(`[pwa] dist/sw.js gerado com ${precache.length} arquivos no precache (build ${APP_BUILD_ID})`)
+      } catch (error) {
+        console.warn('[pwa] falha ao gerar dist/sw.js:', error)
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 // base './' deixa o build portátil: funciona em subpasta (GitHub Pages),
 // em domínio próprio (Netlify/Vercel/Cloudflare) e em HTML5 no itch.io.
@@ -289,7 +391,7 @@ export default defineConfig({
   define: {
     __APP_BUILD__: JSON.stringify(APP_BUILD_ID),
   },
-  plugins: [react(), telemetryCollector(), leaderboardApi(), appVersionPlugin()],
+  plugins: [react(), telemetryCollector(), leaderboardApi(), appVersionPlugin(), pwaPlugin()],
   // permite abrir o preview por túnel temporário (ex.: cloudflared) para testar com amigos
   preview: {
     allowedHosts: ['.trycloudflare.com'],

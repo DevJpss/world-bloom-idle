@@ -15,6 +15,9 @@ type SettingsMenuProps = {
   /** música de fundo (trilha calma/pulso) */
   music: boolean;
   onToggleMusic: () => void;
+  /** o navegador ofereceu instalar o app (PWA); true = mostra "Instalar aplicativo" */
+  canInstall: boolean;
+  onInstall: () => void;
   /** volume geral de sons e música (0 a 1) */
   volume: number;
   onVolumeChange: (value: number) => void;
@@ -32,6 +35,8 @@ export function SettingsMenu({
   onToggleMuted,
   music,
   onToggleMusic,
+  canInstall,
+  onInstall,
   volume,
   onVolumeChange,
   shareStats,
@@ -189,6 +194,20 @@ export function SettingsMenu({
               aria-label="Volume geral de sons e música"
             />
           </label>
+
+          {canInstall && (
+            <button
+              type="button"
+              className="settings-row settings-install"
+              onClick={onInstall}
+            >
+              <span className="settings-text">
+                <strong>Instalar aplicativo</strong>
+                <span>Adicione o World Bloom à tela inicial e jogue offline como um app</span>
+              </span>
+              <Icon name="install" size={18} />
+            </button>
+          )}
 
           <button
             type="button"

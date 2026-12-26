@@ -670,6 +670,13 @@ const ICONS = {
       <path d="M24 32.5v4" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />
     </>
   ),
+  install: (
+    <>
+      <rect x="9" y="5" width="30" height="38" rx="7" fill="#7fe3ff" stroke={INK} strokeWidth="3" />
+      <path d="M24 12v15M17.5 21l6.5 6.5L30.5 21" fill="none" stroke={INK} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M17 36h14" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

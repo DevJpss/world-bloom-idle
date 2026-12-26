@@ -8298,3 +8298,29 @@ video.scene-art { pointer-events: none; background: #070b24; }
   to { transform: translate3d(18px, 8px, 0) scale(1.1); }
 }
 :where(html[data-motion="reduced"]) .world-scene .scene-wisp { animation: none !important; opacity: 0.1; }
+
+/* ============================================================
+   v16 — PWA instalável (manifest + service worker) e compartilhar
+   ============================================================ */
+.settings-install { cursor: pointer; }
+.settings-install > svg { color: #9fe8ff; filter: none; }
+.about-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(160, 215, 255, 0.42);
+  background: rgba(255, 255, 255, 0.08);
+  color: #edf3ff;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 90ms ease, background 120ms ease, border-color 120ms ease;
+}
+.about-share:hover { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 225, 150, 0.62); }
+.about-share:active { transform: translateY(1px); }
+.about-share:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.about-share svg { filter: none; }

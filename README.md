@@ -458,3 +458,11 @@ Aproveitando o que havia de melhor no projeto irmão **Ponto Cego** (`C:\Games\p
 - **Configurações:** nova opção **Música** (ligada por padrão; começa no primeiro clique/toque por causa da política de autoplay, pausa quando a aba fica oculta) e o slider virou **Volume geral** (sons + música).
 - **Partículas e cena:** as faíscas do clique agora usam o sprite procedural `glow_dot.png` (brilho suave em vez de bolinha dura) e a cena ganhou três camadas de névoa (`smoke_puff.png`) que derivam devagar — os dois sprites também vieram do Ponto Cego (`tools/textures/gen_textures.py` e `gen_vfx_textures.py`).
 - Tudo respeita movimento reduzido e o save/regras do jogo não mudaram.
+
+
+## v16 — Instalável (PWA) e jogável offline
+
+- **Aplicativo instalável:** o World Bloom Idle agora é um PWA completo — `manifest.webmanifest` (nome, ícones 192/512, ícone maskable e cor do tema), service worker gerado a cada build e botão **Instalar aplicativo** nas Configurações (aparece quando o navegador oferece a instalação; no celular o jogo fica na tela inicial como app em tela cheia).
+- **Jogue offline:** depois da primeira visita, o service worker guarda todo o build (HTML, JS, CSS, fontes, vídeos, músicas e os 10 postais 3D — 54 arquivos) em cache: sem internet o jogo abre e roda normalmente, com o save local. Quando sai uma versão nova, a navegação busca o HTML na rede (o aviso “Nova versão disponível · Atualizar (F5)” continua funcionando) e os caches antigos são apagados sozinhos.
+- **Compartilhar:** o modal “Sobre” (clique na marca no topo) ganhou o botão **Compartilhar o jogo** — usa o compartilhamento nativo do celular/Edge quando existe e, se não, copia o link do GitHub Pages.
+- Em `npm run dev` o service worker não é registrado (para não atrapalhar o HMR); no build de produção (`dist/`, GitHub Pages) sim.
