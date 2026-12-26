@@ -448,3 +448,13 @@ A ferramenta de imagem integrada está sem saldo, então o projeto ganhou um pip
 - **Com chaves grátis (recomendado):** copie `scripts/art/.imagegen.env.example` para `scripts/art/.imagegen.env` (ignorado no git) e preencha o que tiver: **Cloudflare Workers AI** (≈170 imagens FLUX por dia, sem cartão), **Pollinations** (≈125 imagens no primeiro key), **Agnes AI**, **BigModel CogView-3-Flash**, **Stability** (25 créditos), além de Gemini/OpenAI pagos. O pipeline usa na ordem, pula quem está em cooldown e espera/rotaciona automaticamente.
 - **Ferramentas sem API pública** (Gemini web/Nano Banana, Meta AI, Bing Image Creator, Canva, Adobe Firefly, Pixlr, Felo, Raphael AI): gere no navegador, salve em `scripts/art/ai/inbox/` e rode `npm run image -- --post arquivo --out destino.webp --cover 1600x900 --webp 86`.
 - **Exemplo real:** o emblema ilustrado no topo deste README foi gerado pelo pipeline (OVHcloud SDXL, 1024×1024) e convertido com `--post` para `docs/ai-cover.webp` (1200×675, 56 KB).
+
+
+## v15 — Trilha sonora (do Ponto Cego) + partículas suaves
+
+Aproveitando o que havia de melhor no projeto irmão **Ponto Cego** (`C:\Games\ponto-cego`), que é arte original gerada por código:
+
+- **Música de fundo em loop contínuo (Web Audio, sem emendas):** **“Jardim Estelar”** (24 s, pads Am9 → Fmaj7 → Dm9 → Em7, sinos esparsos e um pulso grave suave) é o tema calmo; **“Pulso do Jardim”** (20 s, mais rítmica, ~96 BPM) entra em crossfade quando há **Frenesi ou evento cósmico ativo** (Aurora, eclipse, meteoro…) e volta à calma quando o buff termina. As duas faixas foram compostas/sintetizadas no `tools/audio/gen_audio.py` do Ponto Cego (`music_menu` e `music_range`) e recodificadas para WebM/Opus + MP3.
+- **Configurações:** nova opção **Música** (ligada por padrão; começa no primeiro clique/toque por causa da política de autoplay, pausa quando a aba fica oculta) e o slider virou **Volume geral** (sons + música).
+- **Partículas e cena:** as faíscas do clique agora usam o sprite procedural `glow_dot.png` (brilho suave em vez de bolinha dura) e a cena ganhou três camadas de névoa (`smoke_puff.png`) que derivam devagar — os dois sprites também vieram do Ponto Cego (`tools/textures/gen_textures.py` e `gen_vfx_textures.py`).
+- Tudo respeita movimento reduzido e o save/regras do jogo não mudaram.

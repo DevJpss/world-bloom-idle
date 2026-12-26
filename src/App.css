@@ -8229,3 +8229,72 @@ video.scene-art { pointer-events: none; background: #070b24; }
 :where(html[data-motion="reduced"]) .offline-ceremony,
 :where(html[data-motion="reduced"]) .hud-kick,
 :where(html[data-motion="reduced"]) .prestige-btn { animation: none !important; }
+
+/* ============================================================
+   v15 — Trilha sonora (música do Ponto Cego) + sprites de partícula procedurais
+   ============================================================ */
+
+/* Configurações agora têm 7 linhas: rola por dentro se a tela for baixa */
+.settings-panel { max-height: calc(100vh - 92px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(120, 140, 255, 0.45) transparent; }
+
+/* partículas do clique: brilho suave (glow_dot.png procedural do Ponto Cego) em vez de bolinha dura */
+.burst-dot {
+  -webkit-mask-image: url('./assets/art/fx/glow-dot.png');
+  mask-image: url('./assets/art/fx/glow-dot.png');
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* névoa suave na cena (smoke_puff.png procedural do Ponto Cego): camadas que derivam devagar */
+.world-scene .scene-wisp {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  background: url('./assets/art/fx/smoke-puff.png') center / contain no-repeat;
+  mix-blend-mode: screen;
+  opacity: 0.2;
+  filter: blur(3px) sepia(0.55) saturate(2.2) hue-rotate(115deg);
+  will-change: transform;
+}
+.world-scene .scene-wisp.w1 {
+  left: 2%;
+  top: 14%;
+  width: min(34vw, 460px);
+  aspect-ratio: 1.35;
+  animation: wispDriftA 30s ease-in-out infinite alternate;
+}
+.world-scene .scene-wisp.w2 {
+  right: 3%;
+  bottom: 8%;
+  width: min(30vw, 420px);
+  aspect-ratio: 1.3;
+  opacity: 0.16;
+  filter: blur(4px) sepia(0.55) saturate(2.4) hue-rotate(225deg);
+  animation: wispDriftB 36s ease-in-out infinite alternate;
+  animation-delay: -9s;
+}
+.world-scene .scene-wisp.w3 {
+  left: 32%;
+  top: 3%;
+  width: min(22vw, 300px);
+  aspect-ratio: 1.4;
+  opacity: 0.12;
+  filter: blur(5px) sepia(0.5) saturate(2) hue-rotate(165deg);
+  animation: wispDriftC 42s ease-in-out infinite alternate;
+  animation-delay: -17s;
+}
+@keyframes wispDriftA {
+  from { transform: translate3d(-18px, 10px, 0) scale(0.95) rotate(-5deg); }
+  to { transform: translate3d(24px, -14px, 0) scale(1.08) rotate(5deg); }
+}
+@keyframes wispDriftB {
+  from { transform: translate3d(16px, -8px, 0) scale(1.04) rotate(4deg); }
+  to { transform: translate3d(-22px, 12px, 0) scale(0.94) rotate(-4deg); }
+}
+@keyframes wispDriftC {
+  from { transform: translate3d(-12px, -6px, 0); }
+  to { transform: translate3d(18px, 8px, 0) scale(1.1); }
+}
+:where(html[data-motion="reduced"]) .world-scene .scene-wisp { animation: none !important; opacity: 0.1; }

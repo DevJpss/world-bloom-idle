@@ -29,6 +29,11 @@ export function setSfxVolume(value: number): void {
   volume = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
 }
 
+/** Compartilha o AudioContext com a trilha sonora (ui/music.ts). */
+export function getAudioContext(): AudioContext | null {
+  return getContext();
+}
+
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!ctx) {

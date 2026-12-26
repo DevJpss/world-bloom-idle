@@ -175,6 +175,7 @@ import {
   hasBridge,
 } from './ui/planetProgression';
 import { playSfx, setSfxMuted, setSfxVolume } from './ui/sfx';
+import { setMusicEnabled, setMusicHidden, setMusicMood, setMusicVolume, unlockMusic } from './ui/music';
 import { WardrobeModal } from './ui/WardrobeModal';
 import sceneSky from './assets/art/scene-sky.jpg';
 import sceneLoopWebm from './assets/art/scene-loop.webm';
@@ -205,6 +206,7 @@ const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.s
 const MUTED_KEY = 'world-bloom-idle:muted';
 const STEWARD_KEY = 'world-bloom-idle:steward:v1';
 const VOLUME_KEY = 'world-bloom-idle:volume';
+const MUSIC_KEY = 'world-bloom-idle:music:v1';
 const BUY_MODE_KEY = 'world-bloom-idle:buy-mode:v1';
 /** Última era cujos postais do Álbum o jogador já abriu (controla o selo "novo" no HUD). */
 const POSTCARDS_SEEN_KEY = 'world-bloom-idle:postcards-seen:v1';
@@ -225,6 +227,15 @@ function loadSteward(): StewardPrefs {
     return { autoClick: data.autoClick === true };
   } catch {
     return { autoClick: false };
+  }
+}
+
+/** Música de fundo (padrão: ligada; começa no primeiro clique/toque por causa do autoplay). */
+function loadMusicSetting(): boolean {
+  try {
+    return localStorage.getItem(MUSIC_KEY) !== '0';
+  } catch {
+    return true;
   }
 }
 
@@ -620,6 +631,7 @@ function App() {
     }
   });
   const [abbreviate, setAbbreviate] = useState(loadAbbreviateSetting);
+  const [music, setMusic] = useState(loadMusicSetting);
   const [achToasts, setAchToasts] = useState<{ id: AchievementId; key: number }[]>([]);
   const [prestigeOpen, setPrestigeOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -1005,6 +1017,43 @@ function App() {
       // storage indisponível: ignora
     }
   }, [muted]);
+
+  // Música (trilha do Ponto Cego): preferência persistida, volume geral compartilhado, pausa com
+  // a aba oculta, destrave no primeiro gesto (autoplay) e crossfade calma ↔ pulso durante buffs.
+  useEffect(() => {
+    setMusicEnabled(music);
+    try {
+      localStorage.setItem(MUSIC_KEY, music ? '1' : '0');
+    } catch {
+      // storage indisponível: ignora
+    }
+  }, [music]);
+
+  useEffect(() => {
+    setMusicVolume(volume);
+  }, [volume]);
+
+  useEffect(() => {
+    const syncVisibility = () => setMusicHidden(document.visibilityState === 'hidden');
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => document.removeEventListener('visibilitychange', syncVisibility);
+  }, []);
+
+  useEffect(() => {
+    const unlock = () => unlockMusic();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  const musicPulse = state.buffTime > 0 && state.buffKind !== null;
+  useEffect(() => {
+    setMusicMood(musicPulse ? 'pulse' : 'calm');
+  }, [musicPulse]);
 
   // Preferências de exibição (números abreviados) e de movimento (Animações e vídeos 3D):
   // mescla com o que já estiver salvo para nunca apagar a outra preferência.
@@ -2030,6 +2079,8 @@ function App() {
             onToggleMotion={handleToggleMotion}
             muted={muted}
             onToggleMuted={() => setMuted((m) => !m)}
+            music={music}
+            onToggleMusic={() => setMusic((m) => !m)}
             volume={volume}
             onVolumeChange={setVolume}
             shareStats={shareStats}
@@ -2136,6 +2187,9 @@ function App() {
             </video>
           )}
           <span className="scene-climate" aria-hidden="true" />
+          <span className="scene-wisp w1" aria-hidden="true" />
+          <span className="scene-wisp w2" aria-hidden="true" />
+          <span className="scene-wisp w3" aria-hidden="true" />
           <span className="space-nebula neb-a" aria-hidden="true" />
           <span className="space-nebula neb-b" aria-hidden="true" />
           <span className="space-swirl" aria-hidden="true" />

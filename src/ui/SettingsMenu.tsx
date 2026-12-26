@@ -12,7 +12,10 @@ type SettingsMenuProps = {
   onToggleMotion: () => void;
   muted: boolean;
   onToggleMuted: () => void;
-  /** volume geral dos efeitos sonoros (0 a 1) */
+  /** música de fundo (trilha calma/pulso) */
+  music: boolean;
+  onToggleMusic: () => void;
+  /** volume geral de sons e música (0 a 1) */
   volume: number;
   onVolumeChange: (value: number) => void;
   shareStats: boolean;
@@ -27,6 +30,8 @@ export function SettingsMenu({
   onToggleMotion,
   muted,
   onToggleMuted,
+  music,
+  onToggleMusic,
   volume,
   onVolumeChange,
   shareStats,
@@ -137,17 +142,41 @@ export function SettingsMenu({
           >
             <span className="settings-text">
               <strong>Sons</strong>
-              <span>{muted ? 'Desligados' : 'Ligados'}</span>
+              <span>{muted ? 'Efeitos sonoros desligados' : 'Efeitos sonoros ligados'}</span>
             </span>
             <span className={`switch ${!muted ? 'on' : ''}`} aria-hidden="true">
               <i />
             </span>
           </button>
 
-          <label className={`settings-row settings-volume${muted ? ' is-disabled' : ''}`}>
+          <button
+            type="button"
+            className="settings-row"
+            role="switch"
+            aria-checked={music}
+            onClick={onToggleMusic}
+          >
             <span className="settings-text">
-              <strong>Volume dos sons</strong>
-              <span>{muted ? 'Sons desligados' : `${Math.round(volume * 100)}% do volume`}</span>
+              <strong>Música</strong>
+              <span>
+                {music
+                  ? 'Ligada: Jardim Estelar (fica mais rítmica no Frenesi e nos eventos)'
+                  : 'Desligada'}
+              </span>
+            </span>
+            <span className={`switch ${music ? 'on' : ''}`} aria-hidden="true">
+              <i />
+            </span>
+          </button>
+
+          <label className="settings-row settings-volume">
+            <span className="settings-text">
+              <strong>Volume geral</strong>
+              <span>
+                {volume <= 0
+                  ? 'Mudo'
+                  : `${Math.round(volume * 100)}% — sons e música${muted ? ' (só música)' : ''}`}
+              </span>
             </span>
             <input
               type="range"
@@ -156,9 +185,8 @@ export function SettingsMenu({
               max={100}
               step={5}
               value={Math.round(volume * 100)}
-              disabled={muted}
               onChange={(e) => onVolumeChange(Number(e.target.value) / 100)}
-              aria-label="Volume dos sons"
+              aria-label="Volume geral de sons e música"
             />
           </label>
 
