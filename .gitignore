@@ -18,3 +18,8 @@ __pycache__/
 
 # renders intermediários do Blender (frames/PNGs grandes; arte final vai para src/assets/art e public/)
 scripts/art/renders/
+
+# geração de imagens por IA: chaves locais, estado de cota e saídas brutas (nunca versionar)
+scripts/art/.imagegen.env
+scripts/art/.imagegen-state.json
+scripts/art/ai/

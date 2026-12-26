@@ -14,7 +14,9 @@
     "telemetry:report": "node scripts/telemetry-report.mjs",
     "balance:sim": "node scripts/balance-sim.mjs",
     "art": "python scripts/art/make_art.py",
-    "art:3d": "python scripts/art/blender_post.py"
+    "art:3d": "python scripts/art/blender_post.py",
+    "art:postcards": "python scripts/art/postcards_post.py",
+    "image": "python scripts/art/imagegen.py"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",

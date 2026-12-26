@@ -642,6 +642,34 @@ const ICONS = {
       <rect x="21" y="31" width="6" height="5" rx="1.2" fill="#6fd0ff" />
     </>
   ),
+  album: (
+    <>
+      <path
+        d="M8 12c5-2.5 10.5-2.5 16 0 5.5-2.5 11-2.5 16 0v24c-5-2.5-10.5-2.5-16 0-5.5-2.5-11-2.5-16 0V12Z"
+        fill="#ffe08a"
+        stroke={INK}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M24 12v24" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      <path d="M13 19.5c1.8-.6 3.8-.7 5.8-.4M13 25c1.8-.6 3.8-.7 5.8-.4" stroke="#b98a2e" strokeWidth="2.6" strokeLinecap="round" />
+      <path
+        d="M32.5 24.5l1.7 3.1 3.4.6-2.4 2.5.5 3.4-3.2-1.6-3.2 1.6.5-3.4-2.4-2.5 3.4-.6Z"
+        fill="#ff9ad0"
+        stroke={INK}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
+  lock: (
+    <>
+      <path d="M15 22v-5a9 9 0 0 1 18 0v5" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+      <rect x="10" y="21" width="28" height="20" rx="6" fill="#ffd45c" stroke={INK} strokeWidth="3" />
+      <circle cx="24" cy="30" r="3.4" fill={INK} />
+      <path d="M24 32.5v4" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

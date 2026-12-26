@@ -319,6 +319,7 @@ describe('save/load', () => {
         eventsSeen: 0,
         eventFlags: { ...INITIAL_STATE.eventFlags },
         wishesCaught: 0,
+        maxEraReached: 0,
         lightSeeds: 0,
         totalLightSeeds: 0,
         seedUpgrades: { ...INITIAL_STATE.seedUpgrades },

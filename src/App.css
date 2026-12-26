@@ -7760,3 +7760,472 @@ video.scene-art { pointer-events: none; background: #070b24; }
 .world-scene:has(.motion-notice):has(.offline-card) .scene-badges { top: 140px; }
 .world-scene:has(.update-notice):has(.motion-notice) .scene-badges { top: 108px; }
 .world-scene:has(.update-notice):has(.motion-notice):has(.offline-card) .scene-badges { top: 182px; }
+
+
+/* ============================================================
+   v14 — Álbum de Eras (postais 3D), cerimônia de retorno offline, juice e profundidade
+   Baseado na pesquisa de game feel/juice, "design of waiting" e collection logs:
+   - recompensa de retorno como cerimônia (contador que rola + brilho + faíscas)
+   - 5–8 respostas curtas no clique (onda, squash & stretch, faíscas, número, som)
+   - silhueta + cadeado + dica nos postais ainda bloqueados; "Novo" até abrir
+   - borda gradiente animada só no hover das compras (custo de pintura controlado)
+   - paralaxe de profundidade e luz do dia/noite na cena
+   ============================================================ */
+
+/* ---------- HUD: selo do Álbum + pulo do pod de essência + números tabulares ---------- */
+.album-btn.has-new {
+  color: #ffe08a;
+  border-color: rgba(255, 211, 110, 0.7);
+  box-shadow: 0 3px 0 rgba(8, 10, 40, 0.55), 0 0 18px rgba(255, 200, 90, 0.4);
+}
+.album-btn .hud-dot { background: linear-gradient(180deg, #ffb0c8 0%, #ff7a9c 100%); color: #33081a; }
+.resource-value { font-variant-numeric: tabular-nums; }
+.hud-kick { animation: hudKick 560ms cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+@keyframes hudKick {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.1); box-shadow: 0 0 0 4px rgba(255, 211, 110, 0.3), 0 0 34px rgba(255, 200, 90, 0.55); }
+  62% { transform: scale(0.985); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- cena: paralaxe de profundidade + luz suave do ciclo dia/noite ---------- */
+.world-scene { --par-x: 0; --par-y: 0; }
+.scene-art {
+  scale: 1.035;
+  translate: calc(var(--par-x) * -10px) calc(var(--par-y) * -7px);
+  transition: translate 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: translate;
+}
+.world-scene .scene-climate {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(56% 50% at 82% 8%, rgba(255, 226, 166, 0.7) 0%, transparent 68%),
+    radial-gradient(70% 60% at 16% 98%, rgba(110, 200, 255, 0.22) 0%, transparent 70%);
+  opacity: calc(var(--sky-daylight, 0) * 0.5 + var(--sky-night, 0) * 0.06);
+  mix-blend-mode: screen;
+  transition: opacity 0.9s linear;
+}
+.world-scene .scene-mini-planet {
+  translate: calc(var(--par-x) * 16px) calc(var(--par-y) * 10px);
+  transition: translate 520ms ease-out;
+}
+.world-scene .scene-stars {
+  translate: calc(var(--par-x) * -5px) calc(var(--par-y) * -3px);
+  transition: translate 900ms ease-out;
+}
+.world-scene .scene-sun {
+  translate: calc(var(--par-x) * 8px) calc(var(--par-y) * 6px);
+  transition: translate 700ms ease-out;
+}
+.world-scene .scene-stage {
+  translate: calc(var(--par-x) * 7px) calc(var(--par-y) * 5px);
+  transition: translate 450ms ease-out;
+}
+
+/* ---------- clique: onda de choque no planeta (squash & stretch vem do WAAPI no App) ---------- */
+.tap-ripple {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 14px rgba(160, 235, 255, 0.7), inset 0 0 10px rgba(160, 235, 255, 0.45);
+  pointer-events: none;
+  z-index: 8;
+  animation: tapRipple 520ms cubic-bezier(0.16, 0.8, 0.3, 1) forwards;
+}
+@keyframes tapRipple {
+  0% { transform: scale(0.35); opacity: 0.95; border-width: 3px; }
+  60% { opacity: 0.55; }
+  100% { transform: scale(2.9); opacity: 0; border-width: 1px; }
+}
+
+/* ---------- "Bem-vindo de volta!": cerimônia offline ---------- */
+.offline-card.offline-ceremony {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(255, 211, 110, 0.62);
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(255, 211, 110, 0.26) 0%, transparent 56%),
+    radial-gradient(100% 130% at 100% 100%, rgba(111, 240, 192, 0.2) 0%, transparent 62%),
+    linear-gradient(180deg, #232a72 0%, #141844 100%);
+  box-shadow:
+    0 5px 0 rgba(6, 8, 32, 0.6),
+    0 16px 34px rgba(2, 4, 20, 0.5),
+    0 0 30px rgba(255, 200, 90, 0.22),
+    inset 4px 0 0 var(--gold);
+  animation: offlinePop 420ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+@keyframes offlinePop {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.94); }
+  100% { opacity: 1; transform: none; }
+}
+.offline-ceremony .offline-icon { color: #ffe08a; filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.55)); }
+.offline-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.16) 48%, transparent 64%);
+  transform: translateX(-130%);
+  animation: offlineShine 1.7s ease-out 220ms both;
+}
+@keyframes offlineShine { to { transform: translateX(130%); } }
+.offline-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffe08a;
+  box-shadow: 0 0 10px 2px rgba(255, 211, 110, 0.8);
+  pointer-events: none;
+  animation: offlineSpark 1.5s ease-out infinite;
+}
+.offline-spark.s1 { top: 12px; right: 56px; animation-delay: 0.1s; }
+.offline-spark.s2 { top: 30px; right: 24px; width: 4px; height: 4px; animation-delay: 0.55s; }
+.offline-spark.s3 { bottom: 14px; right: 88px; width: 5px; height: 5px; animation-delay: 0.9s; }
+@keyframes offlineSpark {
+  0% { transform: translateY(6px) scale(0.4); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: translateY(-22px) scale(1); opacity: 0; }
+}
+.offline-roll {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 3px 0 1px;
+  font-family: var(--font-display);
+  line-height: 1.1;
+}
+.offline-plus { color: var(--mint); font-size: 20px; font-weight: 800; }
+.offline-gain {
+  color: #ffe08a;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px rgba(255, 200, 90, 0.55), 0 2px 0 rgba(7, 10, 40, 0.55);
+}
+.offline-unit { color: #ffe9b8; font-family: var(--font-body); font-size: 12.5px; font-weight: 700; }
+.offline-detail { margin: 0; font-family: var(--font-body); font-size: 11.5px; line-height: 1.4; color: var(--text-soft); }
+
+/* ---------- aviso de nova era: mini postal 3D no toast ---------- */
+.stage-toast { padding-left: 7px; }
+.stage-toast-card {
+  width: 48px;
+  height: 31px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 2px 0 rgba(10, 80, 60, 0.4), 0 0 12px rgba(255, 255, 255, 0.35);
+}
+
+/* ---------- compras: borda gradiente (giro só no hover) + brilho lento do Renascer ---------- */
+@property --shine-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes shineSpin { to { --shine-angle: 360deg; } }
+.generator-card.can-buy,
+.upgrade-card.can-buy {
+  border-color: transparent;
+  background:
+    linear-gradient(180deg, rgba(64, 88, 168, 0.74) 0%, rgba(36, 50, 122, 0.84) 100%) padding-box,
+    conic-gradient(
+      from var(--shine-angle, 0deg),
+      rgba(111, 240, 192, 0.92),
+      rgba(255, 211, 110, 0.86) 26%,
+      rgba(141, 123, 255, 0.9) 52%,
+      rgba(255, 122, 150, 0.78) 74%,
+      rgba(111, 240, 192, 0.92) 100%
+    ) border-box;
+  animation: shineSpin 5.5s linear infinite;
+  animation-play-state: paused;
+}
+.generator-card.can-buy:hover,
+.upgrade-card.can-buy:hover {
+  border-color: transparent;
+  animation-play-state: running;
+}
+.prestige-btn { animation: prestigeGlow 2.6s ease-in-out infinite; }
+@keyframes prestigeGlow {
+  0%, 100% { box-shadow: 0 3px 0 rgba(120, 34, 44, 0.6), 0 0 16px rgba(255, 122, 107, 0.3); }
+  50% { box-shadow: 0 3px 0 rgba(120, 34, 44, 0.6), 0 0 26px rgba(255, 170, 120, 0.65), 0 0 0 3px rgba(255, 211, 110, 0.18); }
+}
+
+/* ---------- Álbum de Eras (modal) ---------- */
+.album-modal {
+  position: relative;
+  width: min(920px, 100%);
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 14px;
+  background:
+    radial-gradient(110% 70% at 12% 0%, rgba(255, 176, 224, 0.2) 0%, transparent 58%),
+    radial-gradient(90% 60% at 100% 100%, rgba(111, 240, 192, 0.14) 0%, transparent 60%),
+    linear-gradient(180deg, #1a2060 0%, #0f123c 100%);
+  border: 1.5px solid rgba(170, 215, 255, 0.48);
+  border-radius: 26px;
+  box-shadow:
+    0 0 0 5px rgba(141, 123, 255, 0.16),
+    0 26px 60px rgba(1, 3, 18, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  animation: modalPop 200ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 140, 255, 0.45) transparent;
+}
+.album-modal:focus { outline: none; }
+.album-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: rgba(10, 12, 44, 0.55);
+  color: #ffffff;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.album-close:hover { background: rgba(255, 255, 255, 0.2); }
+.album-close:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.album-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding-right: 40px;
+}
+.album-head-text { min-width: 0; }
+.album-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #ffd98a;
+}
+.album-head h2 {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+  color: #ffffff;
+}
+.album-sub { margin: 3px 0 0; font-family: var(--font-body); font-size: 12px; color: var(--text-soft); }
+.album-progress { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.album-progress-count { font-family: var(--font-display); font-size: 13px; font-weight: 800; color: #cdd6ff; font-variant-numeric: tabular-nums; }
+.album-progress-count strong { color: #ffe08a; font-size: 20px; }
+.album-progress-bar { width: 122px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.album-progress-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6ff0c0, #ffe08a);
+  box-shadow: 0 0 12px rgba(255, 211, 110, 0.6);
+  transition: width 400ms ease;
+}
+.album-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.album-preview { margin: 0; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.album-preview-frame {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  background: #0b0e34;
+  box-shadow: 0 12px 26px rgba(2, 4, 20, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.album-preview-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.album-preview:hover .album-preview-img { transform: scale(1.035); }
+.album-preview.is-locked .album-preview-frame { background: radial-gradient(120% 100% at 50% 48%, #32389a 0%, #1a1f6a 55%, #0c0f34 100%); }
+.album-preview.is-locked .album-preview-img { filter: brightness(0) invert(0.16) opacity(0.9); transform: scale(1.05); }
+.album-preview-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffe08a;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+.album-preview-era {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #12153c;
+  background: linear-gradient(180deg, #ffe8a8, #ffc857);
+  box-shadow: 0 2px 0 rgba(70, 44, 6, 0.55);
+}
+.album-preview-new,
+.album-slot-new {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  font-style: normal;
+  color: #2a0e16;
+  background: linear-gradient(180deg, #ffb0c8, #ff7a9c);
+  box-shadow: 0 2px 0 rgba(90, 20, 40, 0.55);
+}
+.album-caption { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
+.album-caption-theme {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffd98a;
+}
+.album-caption-title {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  color: #ffffff;
+}
+.album-caption-era { font-family: var(--font-body); font-size: 11.5px; font-weight: 700; color: #a9b6ea; }
+.album-caption-text { margin: 4px 0 0; font-family: var(--font-body); font-size: 12px; line-height: 1.5; color: #c3cdf6; }
+.album-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; }
+.album-slot {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9.4;
+  padding: 0;
+  border-radius: 13px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1.5px solid rgba(160, 200, 255, 0.2);
+  background: #0c1038;
+  box-shadow: 0 3px 0 rgba(6, 8, 32, 0.55);
+  transition: transform 110ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+.album-slot:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 225, 150, 0.55);
+  box-shadow: 0 5px 0 rgba(6, 8, 32, 0.55), 0 0 16px rgba(255, 210, 110, 0.2);
+}
+.album-slot:active { transform: translateY(1px); }
+.album-slot:focus-visible { outline: 3px solid var(--mint); outline-offset: 2px; }
+.album-slot.is-selected {
+  border-color: #ffe08a;
+  box-shadow: 0 4px 0 rgba(6, 8, 32, 0.55), 0 0 0 2px rgba(255, 211, 110, 0.35), 0 0 22px rgba(255, 200, 90, 0.32);
+}
+.album-slot-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.album-slot.is-locked { background: radial-gradient(120% 120% at 50% 42%, #32389a 0%, #1a1f6a 60%, #0c0f34 100%); }
+.album-slot.is-locked .album-slot-img { filter: brightness(0) invert(0.14) opacity(0.9); transform: scale(1.05); }
+.album-slot-tag {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  z-index: 2;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(8, 10, 36, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.album-slot-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 13px 7px 5px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffffff;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: linear-gradient(180deg, transparent, rgba(5, 7, 28, 0.88));
+}
+.album-slot-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: #ffe08a;
+  opacity: 0.88;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+}
+.album-slot-new { right: 5px; top: 5px; padding: 2px 6px; font-size: 9px; }
+.album-foot {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  color: #a9b6ea;
+  text-align: center;
+}
+.album-foot strong { color: #ffe08a; }
+.album-foot span { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.album-complete { color: #ffe08a; font-weight: 700; }
+@media (max-width: 820px) {
+  .album-spread { grid-template-columns: 1fr; }
+  .album-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .album-slot-name { font-size: 8.5px; padding: 10px 4px 4px; }
+  .album-slot-tag { font-size: 8px; padding: 1px 4px; }
+}
+@media (max-height: 700px) {
+  .album-modal { padding: 14px 16px 12px; gap: 9px; }
+  .album-head h2 { font-size: 23px; }
+  .album-caption-title { font-size: 18px; }
+  .album-caption-text { font-size: 11.5px; }
+}
+
+/* ---------- movimento reduzido: novas animações viram estado estático ---------- */
+:where(html[data-motion="reduced"]) .tap-ripple { animation: none !important; opacity: 0.45; }
+:where(html[data-motion="reduced"]) .offline-shine,
+:where(html[data-motion="reduced"]) .offline-spark { display: none; }
+:where(html[data-motion="reduced"]) .offline-ceremony,
+:where(html[data-motion="reduced"]) .hud-kick,
+:where(html[data-motion="reduced"]) .prestige-btn { animation: none !important; }

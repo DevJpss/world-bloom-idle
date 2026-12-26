@@ -20,7 +20,6 @@ import {
   devMaxTrails,
   devSimulate,
   devUnlockUpgrades,
-  formatDuration,
   formatFullNumber,
   formatNumber,
   formatNumberName,
@@ -188,6 +187,10 @@ import mascotHappyMp4 from './assets/art/mascot-happy.mp4';
 import mascotHappyPoster from './assets/art/mascot-happy-poster.jpg';
 import brandOrb from './assets/art/brand-orb.png';
 import { AboutModal } from './ui/AboutModal';
+import { countUnlockedPostcards, clampMaxEraReached } from './game/postcards';
+import { EraAlbumModal } from './ui/EraAlbumModal';
+import { OfflineCard } from './ui/OfflineCard';
+import { getPostcardImage } from './ui/eraPostcardImages';
 import {
   applyMotionAttribute,
   loadMotionPref,
@@ -203,6 +206,8 @@ const MUTED_KEY = 'world-bloom-idle:muted';
 const STEWARD_KEY = 'world-bloom-idle:steward:v1';
 const VOLUME_KEY = 'world-bloom-idle:volume';
 const BUY_MODE_KEY = 'world-bloom-idle:buy-mode:v1';
+/** Última era cujos postais do Álbum o jogador já abriu (controla o selo "novo" no HUD). */
+const POSTCARDS_SEEN_KEY = 'world-bloom-idle:postcards-seen:v1';
 /** Resolução do relógio do Toque automático (permite 1,5s, 1,0s e futuros upgrades mais rápidos). */
 const AUTO_CLICK_TICK_MS = 100;
 /** O HUD é repintado no máximo a cada 100ms; o estado lógico (stateRef) anda em todo frame do rAF. */
@@ -261,6 +266,15 @@ function loadNoveltySeen(): NoveltySeen {
     return sanitizeNoveltySeen(JSON.parse(raw) as unknown);
   } catch {
     return emptyNoveltySeen();
+  }
+}
+
+/** Maior era do Álbum de Eras já vista pelo jogador (para o selo de postais novos). */
+function loadPostcardsSeen(): number {
+  try {
+    return clampMaxEraReached(localStorage.getItem(POSTCARDS_SEEN_KEY));
+  } catch {
+    return 0;
   }
 }
 
@@ -621,6 +635,13 @@ function App() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupCode, setBackupCode] = useState('');
   const [aboutOpen, setAboutOpen] = useState(false);
+  // Álbum de Eras (postais 3D): aberto/fechado, eras já vistas (selo "novo") e o postal recém-liberado
+  const [albumOpen, setAlbumOpen] = useState(false);
+  const [postcardsSeen, setPostcardsSeen] = useState(loadPostcardsSeen);
+  const [albumNewStage, setAlbumNewStage] = useState(-1);
+  // efeitos de clique (onda no planeta) e "pulo" do HUD quando entra um ganho grande
+  const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
+  const [hudKick, setHudKick] = useState(() => (boot.offline ? 1 : 0));
   // Movimento: `systemReducedMotion` é o que o Windows/navegador pede; `motionPref` é a escolha do
   // jogador nas Configurações ('auto' segue o sistema, 'on' força animações/vídeos, 'off' força estático).
   const [systemReducedMotion, setSystemReducedMotion] = useState(systemPrefersReducedMotion);
@@ -644,6 +665,8 @@ function App() {
   const prevAchievementsRef = useRef(boot.state.achievements);
   const nextId = useRef(0);
   const nextBurstId = useRef(0);
+  const nextRippleId = useRef(0);
+  const sceneRef = useRef<HTMLElement | null>(null);
   const orbId = useRef(0);
   const achToastKey = useRef(0);
   const lastTime = useRef<number | null>(null);
@@ -866,6 +889,48 @@ function App() {
     document.addEventListener('visibilitychange', sync);
     return () => document.removeEventListener('visibilitychange', sync);
   }, [prefersReducedMotion]);
+
+  // Paralaxe de profundidade na cena: o ponteiro inclina levemente as camadas (vídeo, nebulosas,
+  // planetas distantes e o palco do planeta). Só CSS vars + transform; desligado em movimento
+  // reduzido e ignorado em toque. Escreve --par-x/--par-y direto no DOM (não re-renderiza o React).
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    let frame = 0;
+    let tx = 0;
+    let ty = 0;
+    const apply = () => {
+      frame = 0;
+      scene.style.setProperty('--par-x', tx.toFixed(3));
+      scene.style.setProperty('--par-y', ty.toFixed(3));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      if (document.documentElement.dataset.motion === 'reduced') return;
+      const r = scene.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+      schedule();
+    };
+    const onLeave = () => {
+      tx = 0;
+      ty = 0;
+      schedule();
+    };
+    scene.addEventListener('pointermove', onMove);
+    scene.addEventListener('pointerleave', onLeave);
+    return () => {
+      scene.removeEventListener('pointermove', onMove);
+      scene.removeEventListener('pointerleave', onLeave);
+      if (frame) cancelAnimationFrame(frame);
+      scene.style.removeProperty('--par-x');
+      scene.style.removeProperty('--par-y');
+    };
+  }, []);
 
   // Orbe de Desejo 3D: o vídeo monta junto com o orbe; garante o play (alguns navegadores não iniciam o muted/autoplay sozinhos).
   useEffect(() => {
@@ -1110,11 +1175,24 @@ function App() {
     }
   }, [noveltySeen]);
 
+  // Álbum de Eras: guarda a maior era cujos postais o jogador já abriu (selo "novo" do HUD)
+  useEffect(() => {
+    try {
+      localStorage.setItem(POSTCARDS_SEEN_KEY, String(clampMaxEraReached(postcardsSeen)));
+    } catch {
+      // storage indisponível: ignora
+    }
+  }, [postcardsSeen]);
+
+  /** "Pulo" do pod de essência no HUD quando entra um ganho grande (desejo, missão, Renascer, offline). */
+  const kickHud = () => setHudKick((k) => k + 1);
+
   /**
    * Reação visual de um toque no mundo: expressão de felicidade por um instante, número
-   * flutuante "+X" no ponto tocado, faíscas coloridas e som de clique. É usada tanto no
-   * clique manual quanto no Toque automático do Mordomo Estelar — o automático reage
-   * exatamente como se o jogador tivesse clicado (x/y em coordenadas relativas ao planeta).
+   * flutuante "+X" no ponto tocado, onda de choque no planeta, faíscas coloridas, squash &
+   * stretch do planeta e som de clique. É usada tanto no clique manual quanto no Toque
+   * automático do Mordomo Estelar — o automático reage exatamente como se o jogador tivesse
+   * clicado (x/y em coordenadas relativas ao planeta).
    */
   const showClickFeedback = (amount: number, x: number, y: number) => {
     playSfx('click');
@@ -1128,11 +1206,34 @@ function App() {
       setFloaters((prev) => prev.filter((f) => f.id !== id));
     }, 900);
 
+    // onda de choque no ponto do toque (anel que expande e some)
+    const rippleId = nextRippleId.current++;
+    setRipples((prev) => [...prev.slice(-5), { id: rippleId, x, y }]);
+    window.setTimeout(() => {
+      setRipples((prev) => prev.filter((r) => r.id !== rippleId));
+    }, 560);
+
     const burstId = nextBurstId.current++;
     setBursts((prev) => [...prev, { id: burstId, x, y, parts: createBurstParts() }]);
     window.setTimeout(() => {
       setBursts((prev) => prev.filter((b) => b.id !== burstId));
     }, 700);
+
+    // squash & stretch do planeta (Web Animations API: compõe com a flutuação e não briga com o React)
+    if (document.documentElement.dataset.motion !== 'reduced') {
+      const btn = document.querySelector<HTMLElement>('.world-button');
+      if (btn && typeof btn.animate === 'function') {
+        btn.animate(
+          [
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.03) translateY(-2px)', offset: 0.35 },
+            { transform: 'scale(0.992)', offset: 0.72 },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 230, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+        );
+      }
+    }
   };
 
   // Mordomo Estelar: só o Toque automático (não compra geradores nem milagres sozinho).
@@ -1201,6 +1302,7 @@ function App() {
     setStatsOpen(false);
     setSeedShopOpen(false);
     setMissionsOpen(false);
+    setAlbumOpen(false);
     setBackupOpen(false);
     setFloaters([]);
     setBursts([]);
@@ -1346,6 +1448,7 @@ function App() {
     if (next === prev) return;
     stateRef.current = next;
     setState(next);
+    kickHud();
     track('mission_claim', {
       id,
       reward: next.lightSeeds - prev.lightSeeds,
@@ -1380,6 +1483,7 @@ function App() {
     if (next === prev) return;
     stateRef.current = next;
     setState(next);
+    kickHud();
     track('prestige', {
       gain: next.lightSeeds - prev.lightSeeds,
       seeds: next.lightSeeds,
@@ -1414,6 +1518,18 @@ function App() {
   // 'on'/'off' vencem o prefers-reduced-motion do sistema; 'auto' (padrão) segue o sistema.
   const handleToggleMotion = () => setMotionPref(nextMotionPref(motionPref, systemReducedMotion));
   const handleEnableMotion = () => setMotionPref('on');
+
+  /** Abre o Álbum de Eras; se há eras novas desde a última visita, marca o postal mais recente como "Novo". */
+  const openAlbum = () => {
+    const maxEra = clampMaxEraReached(stateRef.current.maxEraReached);
+    if (maxEra > clampMaxEraReached(postcardsSeen)) {
+      setAlbumNewStage(maxEra);
+      setPostcardsSeen(maxEra);
+    } else {
+      setAlbumNewStage(-1);
+    }
+    setAlbumOpen(true);
+  };
 
 
   /**
@@ -1451,6 +1567,7 @@ function App() {
     const res = collectWish(stateRef.current, orb.kind);
     stateRef.current = res.state;
     setState(res.state);
+    kickHud();
     track('wish_collect', {
       kind: res.kind,
       amount: Math.round(res.amount * 100) / 100,
@@ -1521,6 +1638,7 @@ function App() {
     setStatsOpen(false);
     setSeedShopOpen(false);
     setMissionsOpen(false);
+    setAlbumOpen(false);
     setAboutOpen(false);
     setSpaceEvent(null);
     setEventFlash(null);
@@ -1535,6 +1653,9 @@ function App() {
     prevContractsRef.current = fresh.contractsDone;
     setNoveltySeen(emptyNoveltySeen());
     setNoveltyHighlight(emptyNoveltySeen());
+    setPostcardsSeen(0);
+    setAlbumNewStage(-1);
+    setRipples([]);
     saveGame(fresh);
   };
 
@@ -1835,6 +1956,11 @@ function App() {
   const treeBoost = getTreeBoost(ownedTree);
   const flowerCount = getFlowerCount(ownedSeed, state.upgrades.fertilizer, stage.level);
   const birdCount = getBirdCount(ownedBird);
+  const unlockedPostcards = countUnlockedPostcards(state.maxEraReached);
+  const newPostcards = Math.max(
+    0,
+    clampMaxEraReached(state.maxEraReached) - clampMaxEraReached(postcardsSeen),
+  );
   const essenceText = abbreviate ? formatNumber(state.essence) : formatFullNumber(state.essence);
   const essenceFontSize =
     !abbreviate && essenceText.length > 9
@@ -1860,7 +1986,7 @@ function App() {
           </span>
         </button>
 
-        <div className="hud-resource">
+        <div className="hud-resource hud-kick" key={`hud-${hudKick}`}>
           <span className="resource-icon" aria-hidden="true"><Icon name="leaf" size={26} /></span>
           <span
             className="resource-value"
@@ -1873,6 +1999,20 @@ function App() {
         </div>
 
         <div className="hud-side">
+          <button
+            type="button"
+            className={`hud-icon-btn album-btn${newPostcards > 0 ? ' has-new' : ''}`}
+            onClick={openAlbum}
+            aria-label={`Álbum de Eras: ${unlockedPostcards} de 10 postais registrados${newPostcards > 0 ? `, ${newPostcards} novo${newPostcards === 1 ? '' : 's'}` : ''}`}
+            title={`Álbum de Eras — ${unlockedPostcards}/10 postais 3D das eras que você alcançou${newPostcards > 0 ? ` · ${newPostcards} novo${newPostcards === 1 ? '' : 's'}` : ''}`}
+          >
+            <Icon name="album" size={18} />
+            {newPostcards > 0 && (
+              <span className="hud-dot" aria-hidden="true">
+                {newPostcards}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             className="hud-icon-btn"
@@ -1964,6 +2104,7 @@ function App() {
       <main className="stage">
         <section
           className="world-scene"
+          ref={sceneRef}
           aria-label="Mundo"
           style={
             {
@@ -1994,6 +2135,7 @@ function App() {
               <source src={sceneLoopMp4} type="video/mp4" />
             </video>
           )}
+          <span className="scene-climate" aria-hidden="true" />
           <span className="space-nebula neb-a" aria-hidden="true" />
           <span className="space-nebula neb-b" aria-hidden="true" />
           <span className="space-swirl" aria-hidden="true" />
@@ -2051,25 +2193,15 @@ function App() {
             )}
 
             {offline && (
-              <div className="offline-card" role="status">
-                <span className="offline-icon" aria-hidden="true"><Icon name="moon" size={24} /></span>
-                <div className="offline-text">
-                  <strong>Bem-vindo de volta!</strong>
-                  <p>
-                    O mundo floresceu por {formatDuration(offline.seconds)}
-                    {offline.capped ? ` (limite offline de ${formatOfflineCap(offline.capSeconds)} atingido)` : ''} e gerou{' '}
-                    <strong>+{formatNumber(offline.gained)}</strong> essência.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="offline-close"
-                  onClick={() => setOffline(null)}
-                  aria-label="Fechar aviso de progresso offline"
-                >
-                  ×
-                </button>
-              </div>
+              <OfflineCard
+                key={`${offline.seconds}:${offline.gained}`}
+                seconds={offline.seconds}
+                gained={offline.gained}
+                capped={offline.capped}
+                capLabel={formatOfflineCap(offline.capSeconds)}
+                reducedMotion={prefersReducedMotion}
+                onClose={() => setOffline(null)}
+              />
             )}
 
             {saveNotice && (
@@ -2112,7 +2244,17 @@ function App() {
 
           {stageUp && (
             <div className="stage-toast" key={stageUp.key} role="status">
-              <Icon name="sparkle" size={18} />
+              {getPostcardImage(stageUp.level) ? (
+                <img
+                  className="stage-toast-card"
+                  src={getPostcardImage(stageUp.level)}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                />
+              ) : (
+                <Icon name="sparkle" size={18} />
+              )}
               <span className="stage-toast-text">
                 O mundo evoluiu: <strong>{stage.name}</strong>
                 {STAGE_UNLOCK_NOTES[stageUp.level] && (
@@ -2237,6 +2379,10 @@ function App() {
                   birdForm={birdForm.form}
                   treeForm={treeForm.form}
                 />
+
+                {ripples.map((r) => (
+                  <span key={r.id} className="tap-ripple" style={{ left: r.x, top: r.y }} aria-hidden="true" />
+                ))}
 
                 {floaters.map((f) => (
                   <span key={f.id} className="floater" style={{ left: f.x, top: f.y }}>
@@ -2979,6 +3125,14 @@ function App() {
 
       {aboutOpen && (
         <AboutModal reducedMotion={prefersReducedMotion} onClose={() => setAboutOpen(false)} />
+      )}
+
+      {albumOpen && (
+        <EraAlbumModal
+          maxEraReached={state.maxEraReached}
+          highlightStage={albumNewStage}
+          onClose={() => setAlbumOpen(false)}
+        />
       )}
 
       {nameModal && (

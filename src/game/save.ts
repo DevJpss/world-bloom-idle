@@ -6,6 +6,7 @@ import {
   getOfflineCapSeconds,
   INITIAL_STATE,
   MAX_GAME_NUMBER,
+  MAX_STAGE_LEVEL,
   OFFLINE_CAP_BASE_SECONDS,
   recalcDerived,
   SEED_UPGRADES,
@@ -35,6 +36,7 @@ type PersistentState = Pick<
   | 'eventsSeen'
   | 'eventFlags'
   | 'wishesCaught'
+  | 'maxEraReached'
   | 'lightSeeds'
   | 'totalLightSeeds'
   | 'seedUpgrades'
@@ -205,6 +207,8 @@ function parseState(raw: unknown): GameState | null {
     eventsSeen: Math.floor(toNonNegativeNumber(saved.eventsSeen)),
     eventFlags: sanitizeEventFlags(saved.eventFlags),
     wishesCaught: Math.floor(toNonNegativeNumber(saved.wishesCaught)),
+    // maior era alcançada: clampada em 0..MAX_STAGE_LEVEL; recalcDerived garante que nunca fica abaixo da era atual
+    maxEraReached: Math.min(MAX_STAGE_LEVEL, Math.floor(toNonNegativeNumber(saved.maxEraReached))),
     lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
     // bônus passivo: total histórico de sementes nunca fica abaixo do saldo; save antigo = saldo
     totalLightSeeds: Math.max(
@@ -362,6 +366,7 @@ function toPersistedState(state: GameState): PersistentState {
     eventsSeen: state.eventsSeen,
     eventFlags: state.eventFlags,
     wishesCaught: state.wishesCaught,
+    maxEraReached: state.maxEraReached,
     lightSeeds: state.lightSeeds,
     totalLightSeeds: state.totalLightSeeds,
     seedUpgrades: state.seedUpgrades,

@@ -268,6 +268,8 @@ export type GameState = {
   eventFlags: Record<SpaceEventKind, number>;
   /** total de Orbes de Desejo coletados (vitalício; nunca zera no Renascer) */
   wishesCaught: number;
+  /** maior era já alcançada (0..9; nunca diminui, sobrevive ao Renascer; destrava os postais do Álbum de Eras) */
+  maxEraReached: number;
   /** buff mecânico ativo (transitório, não vai para o save) */
   buffKind: BuffKind | null;
   buffMult: number;

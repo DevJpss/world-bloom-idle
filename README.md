@@ -6,6 +6,8 @@
 Idle/incremental de navegador: um planeta em formação que você desperta clicando,
 comprando geradores e upgrades — e cada coisa comprada aparece de verdade no mundo.
 
+![World Bloom Idle — emblema ilustrado](docs/ai-cover.webp)
+
 ## Stack
 
 - **Vite + React 19 + TypeScript** — ideal para idle web (UI/estado/texto/listas), com a lógica de jogo isolada.
@@ -424,3 +426,25 @@ O jogo está no ar em **https://devjpss.github.io/world-bloom-idle/** (repositó
 - **Ranking e telemetria:** as APIs (`/api/leaderboard`, `/api/telemetry`) só existem no servidor local (`npm run dev`/`preview`). O workflow compila o build do Pages com `VITE_LEADERBOARD_URL=off` e `VITE_TELEMETRY_URL=off` para não gerar requisições 404: o painel mostra "Ranking indisponível agora", a telemetria fica só no log local (exportável nas Configurações) e o jogo/save local funcionam normalmente. Para reativar o ranking entre amigos, publique um backend (ex.: Cloudflare Worker grátis) e troque essas variáveis no workflow pelas URLs dele.
 - **No seu PC:** `npm run dev` (5173), `npm run preview` (4173) e o túnel continuam com ranking/telemetria locais em `telemetry/*.ndjson` (arquivos fora do git).
 - **Domínio próprio (opcional):** adicione em Settings → Pages → Custom domain; atualize `og:url`/`og:image` no `index.html` e o campo `homepage` do repositório.
+
+## v14 — Álbum de Eras 3D, retorno offline como cerimônia e mais “juice” visual
+
+Guiado por pesquisa de design de idle/clicker (GDC/Kongregate, “The Design of Waiting”, checklists de game feel/juice, collection logs, bordas gradiente com `@property`):
+
+- **Álbum de Eras (10 postais 3D):** novo botão no HUD (com selo de postais novos) abre um álbum em formato de livro: um postal 3D para cada uma das 10 eras, renderizado no Blender, com título e legenda. Eras ainda não alcançadas aparecem como **silhueta com cadeado** e a dica (“alcance a Era N · Nome”); a maior era alcançada fica salva para sempre (sobrevive ao Renascer), o postal mais novo ganha o selo **“Novo”** e o progresso aparece como x/10. Ao evoluir de era, o toast mostra o postal recém-registrado.
+- **“Bem-vindo de volta!” virou cerimônia:** o card de progresso offline agora tem um **contador que rola de 0 até o valor ganho** em ~1 s (ease-out), brilho, faíscas e o pod de essência do HUD dá um “pulo” ao receber o presente.
+- **Clique mais gostoso:** onda de choque no ponto do toque, **squash & stretch** do planeta, faíscas coloridas, número flutuante, som e expressão feliz — tudo em menos de meio segundo.
+- **Cena com profundidade:** paralaxe suave acompanhando o ponteiro (vídeo de fundo, planetas distantes, estrelas e o palco do planeta se movem em camadas) e luz suave que segue o ciclo dia/noite.
+- **Loja e Renascer:** cards compráveis ganharam **borda em gradiente** (o giro só roda no hover, para não pesar) e o botão Renascer pulsa devagar quando está disponível.
+- Tudo respeita o interruptor **“Animações e vídeos 3D”** das Configurações; o save do jogador continua intacto.
+
+## Geração de imagens por IA (rotação de provedores grátis)
+
+A ferramenta de imagem integrada está sem saldo, então o projeto ganhou um pipeline próprio que **troca de provedor sozinho quando uma cota acaba**: `scripts/art/imagegen.py`.
+
+- **Uso rápido:** `npm run image -- --prompt "..." --out caminho.webp --aspect 16:9 --cover 1600x900 --webp 86 --wait 60`
+- **Status das cotas:** `npm run image -- --status` (mostra o que está pronto, em cooldown e quanto falta).
+- **Sem chave nenhuma:** Pollinations anônimo (1 imagem a cada 45 s, 768 px, com marca d’água) e OVHcloud SDXL (1 imagem por IP e depois cota longa) já funcionam; AI Horde entra com `--allow-slow` (fila lenta).
+- **Com chaves grátis (recomendado):** copie `scripts/art/.imagegen.env.example` para `scripts/art/.imagegen.env` (ignorado no git) e preencha o que tiver: **Cloudflare Workers AI** (≈170 imagens FLUX por dia, sem cartão), **Pollinations** (≈125 imagens no primeiro key), **Agnes AI**, **BigModel CogView-3-Flash**, **Stability** (25 créditos), além de Gemini/OpenAI pagos. O pipeline usa na ordem, pula quem está em cooldown e espera/rotaciona automaticamente.
+- **Ferramentas sem API pública** (Gemini web/Nano Banana, Meta AI, Bing Image Creator, Canva, Adobe Firefly, Pixlr, Felo, Raphael AI): gere no navegador, salve em `scripts/art/ai/inbox/` e rode `npm run image -- --post arquivo --out destino.webp --cover 1600x900 --webp 86`.
+- **Exemplo real:** o emblema ilustrado no topo deste README foi gerado pelo pipeline (OVHcloud SDXL, 1024×1024) e convertido com `--post` para `docs/ai-cover.webp` (1200×675, 56 KB).

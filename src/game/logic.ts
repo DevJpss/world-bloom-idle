@@ -2255,6 +2255,7 @@ export const INITIAL_STATE: GameState = {
   eventsSeen: 0,
   eventFlags: { meteor: 0, shooting: 0, eclipse: 0, aurora: 0, comet: 0, supernova: 0 },
   wishesCaught: 0,
+  maxEraReached: 0,
   buffKind: null,
   buffMult: 1,
   buffTime: 0,
@@ -2777,6 +2778,11 @@ export function applySpaceEvent(state: GameState, kind: SpaceEventKind): GameSta
 export function recalcDerived(state: GameState): GameState {
   // Produção primeiro: o valor do clique acompanha a produção/s atual.
   const essencePerSecond = getTotalEssencePerSecond(state);
+  // maior era alcançada: sobe junto com o estágio atual e nunca diminui (sobrevive ao Renascer)
+  const eraLevel = getWorldStage(state.totalEssence).level;
+  const prevMaxEra = Number.isFinite(state.maxEraReached)
+    ? Math.min(MAX_STAGE_LEVEL, Math.max(0, Math.floor(state.maxEraReached)))
+    : 0;
   return {
     ...state,
     essencePerSecond,
@@ -2786,6 +2792,7 @@ export function recalcDerived(state: GameState): GameState {
       seedUpgrades: state.seedUpgrades,
       essencePerSecond,
     }),
+    maxEraReached: Math.max(prevMaxEra, eraLevel),
   };
 }
 
