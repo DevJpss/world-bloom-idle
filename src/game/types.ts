@@ -248,6 +248,9 @@ export type ContractView = {
   rewardSeconds: number;
 };
 
+/** Identificadores dos Desafios do Jardim (regras especiais com bônus permanente). */
+export type ChallengeId = 'touch' | 'roots' | 'calm';
+
 export type GameState = {
   essence: number;
   /** essência gerada nesta "vida" do mundo (zera no prestígio; define o estágio) */
@@ -270,6 +273,10 @@ export type GameState = {
   wishesCaught: number;
   /** maior era já alcançada (0..9; nunca diminui, sobrevive ao Renascer; destrava os postais do Álbum de Eras) */
   maxEraReached: number;
+  /** Desafios do Jardim concluídos (bônus permanentes; nunca zeram no Renascer) */
+  challengesDone: Record<ChallengeId, boolean>;
+  /** Desafio do Jardim em andamento (null fora de desafio; persistido para sobreviver a recargas) */
+  activeChallenge: ChallengeId | null;
   /** buff mecânico ativo (transitório, não vai para o save) */
   buffKind: BuffKind | null;
   buffMult: number;

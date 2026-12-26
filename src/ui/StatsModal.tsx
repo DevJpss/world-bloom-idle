@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { CHALLENGES, countCompletedChallenges } from '../game/challenges';
 import { countUnlockedPostcards, ERA_POSTCARD_COUNT } from '../game/postcards';
 import {
   ACHIEVEMENTS,
@@ -197,6 +198,9 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
             </Row>
             <Row label="Álbum de Eras" hint="Postais 3D das eras que você já alcançou (sobrevivem ao Renascer)">
               {countUnlockedPostcards(state.maxEraReached)}/{ERA_POSTCARD_COUNT} postais
+            </Row>
+            <Row label="Desafios do Jardim" hint="Runs com regras especiais concluídas (bônus permanentes)">
+              {countCompletedChallenges(state.challengesDone)}/{CHALLENGES.length} concluídos
             </Row>
             <Row label="Missões do dia" hint="Missões diárias resgatadas hoje e sequência de dias completos">
               {missions.length > 0 ? `${missionsClaimedToday}/${missions.length} resgatadas · sequência ${state.missionStreak} ${state.missionStreak === 1 ? 'dia' : 'dias'}` : 'sem missões hoje'}

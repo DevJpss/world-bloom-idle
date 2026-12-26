@@ -25,6 +25,8 @@ import {
   formatNumberName,
   formatRate,
   generateEssence,
+  leaveChallenge,
+  startChallenge,
   GENERATORS,
   getActiveBuffLabel,
   getActiveContract,
@@ -130,6 +132,7 @@ import type {
   GameState,
   GeneratorId,
   SpaceEventKind,
+  ChallengeId,
   TrailDef,
   SeedUpgradeId,
   MissionMetric,
@@ -189,6 +192,13 @@ import mascotHappyPoster from './assets/art/mascot-happy-poster.jpg';
 import brandOrb from './assets/art/brand-orb.png';
 import { AboutModal } from './ui/AboutModal';
 import { countUnlockedPostcards, clampMaxEraReached } from './game/postcards';
+import {
+  CHALLENGES,
+  countCompletedChallenges,
+  getChallengeDef,
+  isChallengeUnlocked,
+} from './game/challenges';
+import { ChallengesModal } from './ui/ChallengesModal';
 import { EraAlbumModal } from './ui/EraAlbumModal';
 import { OfflineCard } from './ui/OfflineCard';
 import { getPostcardImage } from './ui/eraPostcardImages';
@@ -656,6 +666,7 @@ function App() {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   // Álbum de Eras (postais 3D): aberto/fechado, eras já vistas (selo "novo") e o postal recém-liberado
   const [albumOpen, setAlbumOpen] = useState(false);
+  const [challengesOpen, setChallengesOpen] = useState(false);
   const [postcardsSeen, setPostcardsSeen] = useState(loadPostcardsSeen);
   const [albumNewStage, setAlbumNewStage] = useState(-1);
   // efeitos de clique (onda no planeta) e "pulo" do HUD quando entra um ganho grande
@@ -686,6 +697,8 @@ function App() {
   const nextBurstId = useRef(0);
   const nextRippleId = useRef(0);
   const sceneRef = useRef<HTMLElement | null>(null);
+  /** Último desafio ativo visto (para detectar a conclusão e celebrar com flash/som). */
+  const prevChallengeRef = useRef<ChallengeId | null>(boot.state.activeChallenge);
   const orbId = useRef(0);
   const achToastKey = useRef(0);
   const lastTime = useRef<number | null>(null);
@@ -716,6 +729,26 @@ function App() {
     setEventFlash({ id: ++eventFlashId.current, text });
     eventFlashTimer.current = window.setTimeout(() => setEventFlash(null), ms);
   };
+
+  // Desafios do Jardim: a conclusão acontece dentro do recalcDerived (lógica pura), que zera
+  // activeChallenge e marca challengesDone[id]; aqui só celebramos (flash + som + pulso no HUD).
+  useEffect(() => {
+    const prev = prevChallengeRef.current;
+    prevChallengeRef.current = state.activeChallenge;
+    if (!prev || state.activeChallenge !== null || !state.challengesDone[prev]) return;
+    const def = getChallengeDef(prev);
+    if (!def) return;
+    flashScene(`Desafio concluído: ${def.name}! ${def.reward}`, 4600);
+    playSfx('achievement');
+    setHudKick((k) => k + 1);
+    track('challenge_complete', {
+      id: prev,
+      target: def.target,
+      totalEssence: Math.round(stateRef.current.totalEssence),
+      prestigeCount: stateRef.current.prestigeCount,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.activeChallenge, state.challengesDone]);
 
   // era atual do mundo (derivada do totalEssence da run; usada por efeitos, HUD e loja)
   const stage = getWorldStage(state.totalEssence);
@@ -1284,11 +1317,14 @@ function App() {
     if (happyTimer.current != null) window.clearTimeout(happyTimer.current);
     happyTimer.current = window.setTimeout(() => setHappy(false), 460);
 
-    const id = nextId.current++;
-    setFloaters((prev) => [...prev, { id, value: amount, x, y }]);
-    window.setTimeout(() => {
-      setFloaters((prev) => prev.filter((f) => f.id !== id));
-    }, 900);
+    // "Raízes Pacientes" (cliques valem 0): sem número flutuante "+0", só a onda e o som
+    if (amount > 0) {
+      const id = nextId.current++;
+      setFloaters((prev) => [...prev, { id, value: amount, x, y }]);
+      window.setTimeout(() => {
+        setFloaters((prev) => prev.filter((f) => f.id !== id));
+      }, 900);
+    }
 
     // onda de choque no ponto do toque (anel que expande e some)
     const rippleId = nextRippleId.current++;
@@ -1387,6 +1423,7 @@ function App() {
     setSeedShopOpen(false);
     setMissionsOpen(false);
     setAlbumOpen(false);
+    setChallengesOpen(false);
     setBackupOpen(false);
     setFloaters([]);
     setBursts([]);
@@ -1404,6 +1441,7 @@ function App() {
     prevAchievementsRef.current = next.achievements;
     prevContractsRef.current = next.contractsDone;
     prevStageRef.current = getWorldStage(next.totalEssence).level;
+    prevChallengeRef.current = next.activeChallenge;
     setNoveltyHighlight(emptyNoveltySeen());
     saveGame(next);
     track('save_import', {
@@ -1628,12 +1666,64 @@ function App() {
   };
 
 
+  /** Abre o modal dos Desafios do Jardim. */
+  const openChallenges = () => setChallengesOpen(true);
+
+  /** Começa um Desafio do Jardim: reinicia a run atual sem Sementes de Luz (sementes, relíquias e postais ficam). */
+  const handleStartChallenge = (id: ChallengeId) => {
+    const prev = stateRef.current;
+    const next = startChallenge(prev, id);
+    if (next === prev) return;
+    const def = getChallengeDef(id);
+    stateRef.current = next;
+    setState(next);
+    // limpa efeitos da run anterior (orbe, buffs, flashes, celebração)
+    if (wishExpireTimer.current != null) {
+      window.clearTimeout(wishExpireTimer.current);
+      wishExpireTimer.current = null;
+    }
+    if (prestigeCelebrateTimer.current != null) {
+      window.clearTimeout(prestigeCelebrateTimer.current);
+      prestigeCelebrateTimer.current = null;
+    }
+    setWishOrb(null);
+    setPrestigeCelebration(null);
+    setSpaceEvent(null);
+    setEventFlash(null);
+    setEclipseGeom(null);
+    setFloaters([]);
+    setBursts([]);
+    setRipples([]);
+    setChallengesOpen(false);
+    prevChallengeRef.current = id;
+    track('challenge_start', { id, prestigeCount: next.prestigeCount, target: def?.target ?? 0 });
+    playSfx('stage');
+    flashScene(`Desafio iniciado: ${def?.name ?? id}. ${def?.rule ?? ''}`, 4600);
+  };
+
+  /** Abandona o desafio ativo mantendo a run atual (sem bônus). */
+  const handleLeaveChallenge = () => {
+    const prev = stateRef.current;
+    if (!prev.activeChallenge) return;
+    const id = prev.activeChallenge;
+    const next = leaveChallenge(prev);
+    if (next === prev) return;
+    stateRef.current = next;
+    setState(next);
+    prevChallengeRef.current = null;
+    track('challenge_abandon', { id, totalEssence: Math.round(next.totalEssence) });
+    playSfx('buy');
+    flashScene(`Desafio abandonado: ${getChallengeDef(id)?.name ?? id}`, 2800);
+  };
+
   /**
    * Cria um Orbe de Desejo na cena (tipo forçado ou sorteado). Devolve false sem produção ou com
    * a aba escondida — nesses casos o agendador tenta de novo em 15s, sem gastar o orbe.
    */
   const spawnWish = (forced?: WishKind): boolean => {
     if (document.visibilityState === 'hidden') return false;
+    // durante um Desafio do Jardim nenhum orbe aparece (o agendador tenta de novo em 15s)
+    if (stateRef.current.activeChallenge) return false;
     if (stateRef.current.essencePerSecond <= 0) return false;
     const id = ++wishIdRef.current;
     const kind = forced ?? pickWishKind(Math.random());
@@ -1735,6 +1825,7 @@ function App() {
     setSeedShopOpen(false);
     setMissionsOpen(false);
     setAlbumOpen(false);
+    setChallengesOpen(false);
     setAboutOpen(false);
     setSpaceEvent(null);
     setEventFlash(null);
@@ -1747,6 +1838,7 @@ function App() {
     if (prestigeCelebrateTimer.current != null) window.clearTimeout(prestigeCelebrateTimer.current);
     prevAchievementsRef.current = fresh.achievements;
     prevContractsRef.current = fresh.contractsDone;
+    prevChallengeRef.current = null;
     setNoveltySeen(emptyNoveltySeen());
     setNoveltyHighlight(emptyNoveltySeen());
     setPostcardsSeen(0);
@@ -1826,6 +1918,12 @@ function App() {
   };
 
   const triggerSpaceEvent = (type?: SpaceEventKind, dir?: 'left' | 'right') => {
+    // Durante um Desafio do Jardim nenhum evento cósmico acontece (regra do "Céu Limpo" e foco geral):
+    // re-agenda a checagem para 30s e volta ao normal assim que o desafio terminar.
+    if (stateRef.current.activeChallenge) {
+      eventTimers.current.push(window.setTimeout(() => triggerSpaceEvent(), 30_000));
+      return;
+    }
     const eraLevelNow = getWorldStage(stateRef.current.totalEssence).level;
     const kind = type ?? pickSpaceEventKind(Math.random(), eraLevelNow);
     const direction: 'left' | 'right' = dir ?? (Math.random() < 0.5 ? 'left' : 'right');
@@ -2057,6 +2155,9 @@ function App() {
     0,
     clampMaxEraReached(state.maxEraReached) - clampMaxEraReached(postcardsSeen),
   );
+  const challengesUnlocked = isChallengeUnlocked(state.prestigeCount);
+  const activeChallengeDef = state.activeChallenge ? getChallengeDef(state.activeChallenge) : undefined;
+  const challengesDoneCount = countCompletedChallenges(state.challengesDone);
   const essenceText = abbreviate ? formatNumber(state.essence) : formatFullNumber(state.essence);
   const essenceFontSize =
     !abbreviate && essenceText.length > 9
@@ -2095,6 +2196,22 @@ function App() {
         </div>
 
         <div className="hud-side">
+          {challengesUnlocked && (
+            <button
+              type="button"
+              className={`hud-icon-btn challenges-btn${state.activeChallenge ? ' has-active' : ''}`}
+              onClick={openChallenges}
+              aria-label={`Desafios do Jardim: ${challengesDoneCount} de ${CHALLENGES.length} concluídos${activeChallengeDef ? ` — em andamento: ${activeChallengeDef.name}` : ''}`}
+              title={`Desafios do Jardim — ${challengesDoneCount}/${CHALLENGES.length} concluídos${activeChallengeDef ? ` · em andamento: ${activeChallengeDef.name}` : ''}`}
+            >
+              <Icon name="challenge" size={18} />
+              {!state.activeChallenge && challengesDoneCount < CHALLENGES.length && (
+                <span className="hud-dot" aria-hidden="true">
+                  {CHALLENGES.length - challengesDoneCount}
+                </span>
+              )}
+            </button>
+          )}
           <button
             type="button"
             className={`hud-icon-btn album-btn${newPostcards > 0 ? ' has-new' : ''}`}
@@ -2674,6 +2791,33 @@ function App() {
         </section>
 
         <aside className="shop" aria-label="Loja do mundo">
+          {activeChallengeDef && state.activeChallenge && (
+            <section
+              className={`challenge-strip challenge-strip-${activeChallengeDef.id}`}
+              aria-label="Desafio do Jardim em andamento"
+            >
+              <div className="challenge-strip-top">
+                <span className="challenge-strip-title">
+                  <Icon name={activeChallengeDef.icon} size={14} /> Desafio:{' '}
+                  <strong>{activeChallengeDef.name}</strong>
+                </span>
+                <button type="button" className="challenge-strip-leave" onClick={handleLeaveChallenge}>
+                  Abandonar
+                </button>
+              </div>
+              <p className="challenge-strip-rule">{activeChallengeDef.rule}</p>
+              <div
+                className="challenge-strip-bar"
+                role="img"
+                aria-label={`Progresso do desafio: ${Math.min(100, Math.floor((state.totalEssence / activeChallengeDef.target) * 100))}%`}
+              >
+                <i style={{ width: `${Math.min(100, (state.totalEssence / activeChallengeDef.target) * 100)}%` }} />
+              </div>
+              <span className="challenge-strip-progress">
+                {formatNumber(state.totalEssence)} / {activeChallengeDef.targetLabel} de essência
+              </span>
+            </section>
+          )}
           <section className={`goal-strip${nextGoal.ready ? ' is-ready' : ''}`} aria-label="Próximo objetivo">
             <span className="goal-icon" aria-hidden="true">
               <Icon name={nextGoal.ready ? 'trophy' : 'sparkle'} size={18} />
@@ -3236,6 +3380,18 @@ function App() {
           maxEraReached={state.maxEraReached}
           highlightStage={albumNewStage}
           onClose={() => setAlbumOpen(false)}
+        />
+      )}
+
+      {challengesOpen && (
+        <ChallengesModal
+          prestigeCount={state.prestigeCount}
+          challengesDone={state.challengesDone}
+          activeChallenge={state.activeChallenge}
+          totalEssence={state.totalEssence}
+          onStart={handleStartChallenge}
+          onLeave={handleLeaveChallenge}
+          onClose={() => setChallengesOpen(false)}
         />
       )}
 

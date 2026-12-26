@@ -3,6 +3,7 @@ import type {
   AchievementGroupId,
   AchievementId,
   BuffKind,
+  ChallengeId,
   ContractMetric,
   ContractView,
   GameState,
@@ -17,6 +18,16 @@ import type {
   UpgradeDef,
   UpgradeId,
 } from './types.ts';
+import {
+  getChallengeClickBonus,
+  getChallengeClickFactor,
+  getChallengeProductionBonus,
+  getChallengeProductionFactor,
+  getChallengeDef,
+  CHALLENGE_START_ESSENCE,
+  isChallengeComplete,
+  isChallengeUnlocked,
+} from './challenges.ts';
 
 // ---- Números gigantes: teto absoluto e escala longa brasileira ----
 
@@ -2256,6 +2267,8 @@ export const INITIAL_STATE: GameState = {
   eventFlags: { meteor: 0, shooting: 0, eclipse: 0, aurora: 0, comet: 0, supernova: 0 },
   wishesCaught: 0,
   maxEraReached: 0,
+  challengesDone: { touch: false, roots: false, calm: false },
+  activeChallenge: null,
   buffKind: null,
   buffMult: 1,
   buffTime: 0,
@@ -2456,8 +2469,12 @@ export function getClickValue(
   state: Pick<GameState, 'upgrades' | 'essencePerSecond'> & {
     trails?: Partial<Record<TrailId, number>>;
     seedUpgrades?: Partial<Record<SeedUpgradeId, number>>;
+    challengesDone?: Partial<Record<ChallengeId, boolean>>;
+    activeChallenge?: ChallengeId | null;
   },
 ): number {
+  // "Raízes Pacientes": cliques não geram essência (só a produção automática trabalha).
+  if (getChallengeClickFactor(state.activeChallenge) <= 0) return 0;
   let value = 1 + CLICK_EPS_SHARE * Math.max(0, state.essencePerSecond);
   for (const def of UPGRADES) {
     if (def.target === 'click' && state.upgrades[def.id]) value *= def.multiplier;
@@ -2465,6 +2482,8 @@ export function getClickValue(
   const trail = getTrailDef('click');
   if (trail) value *= Math.pow(trail.multiplier, getTrailLevel(state.trails, 'click'));
   value *= 1 + getSeedUpgradeBonus(state.seedUpgrades, 'titan_touch');
+  // bônus permanente do desafio "Mãos de Luz" (+25% no clique)
+  value *= getChallengeClickBonus(state.challengesDone);
   return value;
 }
 
@@ -2675,14 +2694,27 @@ export function getTotalEssencePerSecond(
     | 'buffKind'
     | 'buffMult'
     | 'buffTime'
-  >,
+  > & {
+    /** Desafios do Jardim (opcionais para estados parciais/testes antigos) */
+    challengesDone?: Partial<Record<ChallengeId, boolean>>;
+    activeChallenge?: ChallengeId | null;
+  },
 ): number {
+  // "Mãos de Luz": geradores não produzem nada (só cliques); "Céu Limpo": produção pela metade.
+  const challengeFactor = getChallengeProductionFactor(state.activeChallenge);
+  if (challengeFactor <= 0) return 0;
   let total = 0;
   for (const def of GENERATORS) {
     const owned = state.generators[def.id] ?? 0;
     total += def.baseProduction * owned * getGeneratorMultiplier(state, def.id, owned);
   }
-  return clampGameNumber(total * getGlobalMultiplier(state) * getEventBuffMultiplier(state));
+  return clampGameNumber(
+    total *
+      getGlobalMultiplier(state) *
+      getEventBuffMultiplier(state) *
+      getChallengeProductionBonus(state.challengesDone) *
+      challengeFactor,
+  );
 }
 
 export type ProductionShare = {
@@ -2776,24 +2808,87 @@ export function applySpaceEvent(state: GameState, kind: SpaceEventKind): GameSta
 }
 
 export function recalcDerived(state: GameState): GameState {
+  // Desafios do Jardim: se a run atual bateu a meta do desafio ativo, conclui (bônus permanente)
+  // e libera as regras normais. challengesDone/activeChallenge sanitizados (estados parciais/testes).
+  let challengesDone: Record<ChallengeId, boolean> = {
+    touch: state.challengesDone?.touch === true,
+    roots: state.challengesDone?.roots === true,
+    calm: state.challengesDone?.calm === true,
+  };
+  let activeChallenge: ChallengeId | null = state.activeChallenge ?? null;
+  if (activeChallenge) {
+    if (!getChallengeDef(activeChallenge)) {
+      activeChallenge = null;
+    } else if (isChallengeComplete(activeChallenge, state.totalEssence)) {
+      challengesDone = { ...challengesDone, [activeChallenge]: true };
+      activeChallenge = null;
+    }
+  }
+  const current: GameState = { ...state, challengesDone, activeChallenge };
   // Produção primeiro: o valor do clique acompanha a produção/s atual.
-  const essencePerSecond = getTotalEssencePerSecond(state);
+  const essencePerSecond = getTotalEssencePerSecond(current);
   // maior era alcançada: sobe junto com o estágio atual e nunca diminui (sobrevive ao Renascer)
-  const eraLevel = getWorldStage(state.totalEssence).level;
-  const prevMaxEra = Number.isFinite(state.maxEraReached)
-    ? Math.min(MAX_STAGE_LEVEL, Math.max(0, Math.floor(state.maxEraReached)))
+  const eraLevel = getWorldStage(current.totalEssence).level;
+  const prevMaxEra = Number.isFinite(current.maxEraReached)
+    ? Math.min(MAX_STAGE_LEVEL, Math.max(0, Math.floor(current.maxEraReached)))
     : 0;
   return {
-    ...state,
+    ...current,
     essencePerSecond,
     essencePerClick: getClickValue({
-      upgrades: state.upgrades,
-      trails: state.trails,
-      seedUpgrades: state.seedUpgrades,
+      upgrades: current.upgrades,
+      trails: current.trails,
+      seedUpgrades: current.seedUpgrades,
       essencePerSecond,
+      challengesDone,
+      activeChallenge,
     }),
     maxEraReached: Math.max(prevMaxEra, eraLevel),
   };
+}
+
+/**
+ * Inicia um Desafio do Jardim: reinicia a run atual (essência, geradores, milagres, trilhas,
+ * tempo da run, Pulso e buff) SEM dar Sementes de Luz; sementes, relíquias, conquistas, postais
+ * e desafios concluídos ficam. "Raízes Pacientes" começa com 50 de essência (capital semente).
+ * Exige o 1º Renascer (prestigeCount >= 1).
+ */
+export function startChallenge(state: GameState, id: ChallengeId): GameState {
+  if (!isChallengeUnlocked(state.prestigeCount)) return state;
+  if (!getChallengeDef(id)) return state;
+  if (state.activeChallenge === id) return state;
+  const startEssence = CHALLENGE_START_ESSENCE[id] ?? 0;
+  const next: GameState = {
+    ...state,
+    essence: clampGameNumber(startEssence),
+    totalEssence: 0,
+    hasClicked: true,
+    generators: { ...INITIAL_STATE.generators },
+    upgrades: { ...INITIAL_STATE.upgrades },
+    trails: { ...INITIAL_STATE.trails },
+    clickCombo: 0,
+    clickComboTime: 0,
+    runTimeSeconds: 0,
+    buffKind: null,
+    buffMult: 1,
+    buffTime: 0,
+    activeChallenge: id,
+  };
+  return applyAchievements(recalcDerived(next));
+}
+
+/** Se a run atual acabou de bater a meta do desafio ativo, recalcula (recalcDerived conclui e dá o bônus). */
+function maybeCompleteChallenge(state: GameState): GameState {
+  if (!state.activeChallenge) return state;
+  const def = getChallengeDef(state.activeChallenge);
+  if (!def || !isChallengeComplete(state.activeChallenge, state.totalEssence)) return state;
+  return recalcDerived(state);
+}
+
+/** Abandona o desafio ativo mantendo a run atual como está (as regras normais voltam na hora). */
+export function leaveChallenge(state: GameState): GameState {
+  if (!state.activeChallenge) return state;
+  return applyAchievements(recalcDerived({ ...state, activeChallenge: null }));
 }
 
 // ---- Contratos cósmicos (objetivos sequenciais; desbloqueiam depois do 1º Renascer) ----
@@ -3175,7 +3270,8 @@ export function generateEssence(state: GameState): GameState {
     clickCombo: Math.min(maxStacks, stackBefore + 1),
     clickComboTime: getClickComboWindow(state.upgrades, state.trails),
   };
-  return applyAchievements(next);
+  // "Mãos de Luz" (e qualquer desafio): o clique pode bater a meta e concluir o desafio na hora
+  return applyAchievements(maybeCompleteChallenge(next));
 }
 
 export function tick(state: GameState, deltaSeconds: number): GameState {
@@ -3229,6 +3325,7 @@ export function tick(state: GameState, deltaSeconds: number): GameState {
     runTimeSeconds,
   };
   if (buffWasActive) next = recalcDerived(next);
+  else next = maybeCompleteChallenge(next);
   return applyAchievements(next);
 }
 
@@ -3311,6 +3408,8 @@ export function prestige(state: GameState): GameState {
     buffKind: null,
     buffMult: 1,
     buffTime: 0,
+    // Renascer durante um desafio abandona o desafio (o bônus só vem ao concluir)
+    activeChallenge: null,
     // sementes: saldo sobe, total histórico sobe e as relíquias permanentes (seedUpgrades) ficam
     lightSeeds: clampGameNumber(state.lightSeeds + gain),
     totalLightSeeds: clampGameNumber(getLifetimeSeeds(state) + gain),

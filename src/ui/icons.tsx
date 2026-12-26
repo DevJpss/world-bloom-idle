@@ -677,6 +677,32 @@ const ICONS = {
       <path d="M17 36h14" stroke={INK} strokeWidth="3.4" strokeLinecap="round" />
     </>
   ),
+  sun: (
+    <>
+      <circle cx="24" cy="24" r="9.5" fill="#ffd45c" stroke={INK} strokeWidth="3" />
+      <path
+        d="M24 6v4.5M24 37.5V42M6 24h4.5M37.5 24H42M11.3 11.3l3.2 3.2M33.5 33.5l3.2 3.2M36.7 11.3l-3.2 3.2M14.5 33.5l-3.2 3.2"
+        fill="none"
+        stroke={INK}
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  challenge: (
+    <>
+      <path d="M16 5h7l2.5 11h-12Z" fill="#7f9cff" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M25 5h7l1.5 11h-6.5Z" fill="#ff9ad0" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+      <circle cx="24" cy="29" r="12" fill="#ffd45c" stroke={INK} strokeWidth="3" />
+      <path
+        d="M24 22l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7Z"
+        fill="#fff6d8"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

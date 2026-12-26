@@ -12,6 +12,7 @@ import {
   SEED_UPGRADES,
   TRAILS,
 } from './logic';
+import { sanitizeActiveChallenge, sanitizeChallengesDone } from './challenges';
 import type { AchievementId, GameState, GeneratorId, SeedUpgradeId, TrailId, UpgradeId } from './types';
 
 export const SAVE_KEY = 'world-bloom-idle:save:v1';
@@ -37,6 +38,8 @@ type PersistentState = Pick<
   | 'eventFlags'
   | 'wishesCaught'
   | 'maxEraReached'
+  | 'challengesDone'
+  | 'activeChallenge'
   | 'lightSeeds'
   | 'totalLightSeeds'
   | 'seedUpgrades'
@@ -209,6 +212,9 @@ function parseState(raw: unknown): GameState | null {
     wishesCaught: Math.floor(toNonNegativeNumber(saved.wishesCaught)),
     // maior era alcançada: clampada em 0..MAX_STAGE_LEVEL; recalcDerived garante que nunca fica abaixo da era atual
     maxEraReached: Math.min(MAX_STAGE_LEVEL, Math.floor(toNonNegativeNumber(saved.maxEraReached))),
+    // Desafios do Jardim: só ids conhecidos e booleanos; desafio ativo inválido vira null
+    challengesDone: sanitizeChallengesDone(saved.challengesDone),
+    activeChallenge: sanitizeActiveChallenge(saved.activeChallenge),
     lightSeeds: Math.floor(toNonNegativeNumber(saved.lightSeeds)),
     // bônus passivo: total histórico de sementes nunca fica abaixo do saldo; save antigo = saldo
     totalLightSeeds: Math.max(
@@ -367,6 +373,8 @@ function toPersistedState(state: GameState): PersistentState {
     eventFlags: state.eventFlags,
     wishesCaught: state.wishesCaught,
     maxEraReached: state.maxEraReached,
+    challengesDone: state.challengesDone,
+    activeChallenge: state.activeChallenge,
     lightSeeds: state.lightSeeds,
     totalLightSeeds: state.totalLightSeeds,
     seedUpgrades: state.seedUpgrades,

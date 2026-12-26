@@ -472,3 +472,15 @@ Aproveitando o que havia de melhor no projeto irmão **Ponto Cego** (`C:\Games\p
 
 - **Marco de gerador com “level-up burst”:** ao cruzar um marco de multiplicador (x2, x2.5, x4…), o card do gerador dá um pulo dourado (escala + brilho por ~0,5 s) junto com o som de marco — feedback na hora certa, bem onde o jogador está olhando.
 - **Estatísticas:** a seção Legado agora mostra **Álbum de Eras** (x/10 postais registrados), ao lado das relíquias e missões.
+
+
+
+## v17 — Desafios do Jardim (regras alternativas e bônus permanentes)
+
+- **O que é:** depois do primeiro Renascer aparece no HUD o botão **Desafios do Jardim** (com um selo com quantos faltam). São 3 runs curtas com uma regra especial cada; concluir uma dá um bônus permanente que vale para sempre (e acumula com os outros).
+- **Mãos de Luz:** os geradores não produzem nada — clique no mundo até juntar 1.000 de essência. Recompensa: **+25% no poder dos seus cliques**.
+- **Raízes Pacientes:** cliques não geram essência; você começa com 50 de essência para plantar a primeira chuva e precisa chegar a 25.000. Recompensa: **+10% de produção automática**.
+- **Céu Limpo:** produção pela metade e nenhum evento cósmico ou Orbe de Desejo aparece. Chegue a 100.000 de essência. Recompensa: **+10% de produção automática**.
+- **Como funciona:** iniciar um desafio reinicia a run atual (essência, geradores, milagres, trilhas, Pulso e buff) **sem dar Sementes de Luz** — sementes, relíquias, conquistas, postais e desafios já concluídos ficam. O botão pede confirmação em dois cliques (“Confirmar?” → “Começar agora”). Dá para abandonar na faixa do desafio, no topo da loja, ou dentro do próprio modal; Renascer durante um desafio também o abandona. O progresso e o desafio ativo ficam salvos no save (sobrevivem a um reload).
+- **Onde ver:** a faixa do desafio ativo fica no topo da loja (regra, barra e contador de essência), o botão do HUD ganha um brilho dourado e pulsante, e as Estatísticas → Legado mostram “Desafios do Jardim x/3 concluídos”. Ao concluir, um flash dourado e o som de conquista anunciam o bônus.
+- É uma camada de desafio opcional: quem não quiser mexer com regras alternativas continua jogando normalmente.
