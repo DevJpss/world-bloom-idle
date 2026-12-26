@@ -3294,41 +3294,42 @@
 
 /* acessibilidade: menos movimento desliga animações decorativas,
    mas eventos e feedbacks continuam visíveis e estáticos enquanto duram */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+:where(html[data-motion="reduced"]) *,
+:where(html[data-motion="reduced"]) *::before,
+:where(html[data-motion="reduced"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-
-  .sky-eclipse { animation: none !important; opacity: 0.5 !important; }
-  .eclipse-moon { animation: none !important; opacity: 1 !important; translate: 0 0 !important; }
-  .eclipse-corona { animation: none !important; opacity: 0.85 !important; scale: 1 !important; }
-  .meteor-layer .meteor { animation: none !important; opacity: 0.95 !important; left: 52% !important; top: 16% !important; }
-  .meteor-layer .meteor:nth-child(2) { left: 70% !important; top: 30% !important; }
-  .meteor-layer .meteor:nth-child(3) { left: 38% !important; top: 42% !important; }
-  .meteor-layer .meteor:nth-child(4) { left: 82% !important; top: 12% !important; }
-  .meteor-layer .meteor:nth-child(5) { left: 24% !important; top: 58% !important; }
-
-  .win-meteors .win-meteor { animation: none !important; opacity: 0.95 !important; left: 54% !important; top: 22% !important; }
-  .win-meteors .win-meteor:nth-child(2) { left: 72% !important; top: 34% !important; }
-  .win-meteors .win-meteor:nth-child(3) { left: 36% !important; top: 42% !important; }
-  .win-meteors .win-meteor:nth-child(4) { left: 84% !important; top: 14% !important; }
-  .win-meteors .win-meteor:nth-child(5) { left: 24% !important; top: 52% !important; }
-  .win-eclipse-veil { animation: none !important; opacity: 0.55 !important; }
-  .win-eclipse-corona { animation: none !important; opacity: 0.8 !important; scale: 1 !important; }
-  .win-eclipse-moon { animation: none !important; opacity: 1 !important; translate: -50% -50% !important; }
-
-  .win-star { animation: none !important; opacity: 0.85 !important; }
-  .win-fireflies circle { animation: none !important; opacity: 0.7 !important; }
-  .win-flame, .win-cloud, .win-orb { animation: none !important; }
-  .ach-toast { animation: none !important; opacity: 1 !important; }
-  .stage-toast, .modal-backdrop, .prestige-modal, .settings-panel, .world-tip { animation: none !important; }
-  .floater { animation: none !important; opacity: 1 !important; transform: translate(-50%, -95%) !important; }
-  .bloom-layer { display: none !important; }
-}
+:where(html[data-motion="reduced"]) .sky-eclipse { animation: none !important; opacity: 0.5 !important; }
+:where(html[data-motion="reduced"]) .eclipse-moon { animation: none !important; opacity: 1 !important; translate: 0 0 !important; }
+:where(html[data-motion="reduced"]) .eclipse-corona { animation: none !important; opacity: 0.85 !important; scale: 1 !important; }
+:where(html[data-motion="reduced"]) .meteor-layer .meteor { animation: none !important; opacity: 0.95 !important; left: 52% !important; top: 16% !important; }
+:where(html[data-motion="reduced"]) .meteor-layer .meteor:nth-child(2) { left: 70% !important; top: 30% !important; }
+:where(html[data-motion="reduced"]) .meteor-layer .meteor:nth-child(3) { left: 38% !important; top: 42% !important; }
+:where(html[data-motion="reduced"]) .meteor-layer .meteor:nth-child(4) { left: 82% !important; top: 12% !important; }
+:where(html[data-motion="reduced"]) .meteor-layer .meteor:nth-child(5) { left: 24% !important; top: 58% !important; }
+:where(html[data-motion="reduced"]) .win-meteors .win-meteor { animation: none !important; opacity: 0.95 !important; left: 54% !important; top: 22% !important; }
+:where(html[data-motion="reduced"]) .win-meteors .win-meteor:nth-child(2) { left: 72% !important; top: 34% !important; }
+:where(html[data-motion="reduced"]) .win-meteors .win-meteor:nth-child(3) { left: 36% !important; top: 42% !important; }
+:where(html[data-motion="reduced"]) .win-meteors .win-meteor:nth-child(4) { left: 84% !important; top: 14% !important; }
+:where(html[data-motion="reduced"]) .win-meteors .win-meteor:nth-child(5) { left: 24% !important; top: 52% !important; }
+:where(html[data-motion="reduced"]) .win-eclipse-veil { animation: none !important; opacity: 0.55 !important; }
+:where(html[data-motion="reduced"]) .win-eclipse-corona { animation: none !important; opacity: 0.8 !important; scale: 1 !important; }
+:where(html[data-motion="reduced"]) .win-eclipse-moon { animation: none !important; opacity: 1 !important; translate: -50% -50% !important; }
+:where(html[data-motion="reduced"]) .win-star { animation: none !important; opacity: 0.85 !important; }
+:where(html[data-motion="reduced"]) .win-fireflies circle { animation: none !important; opacity: 0.7 !important; }
+:where(html[data-motion="reduced"]) .win-flame,
+:where(html[data-motion="reduced"]) .win-cloud,
+:where(html[data-motion="reduced"]) .win-orb { animation: none !important; }
+:where(html[data-motion="reduced"]) .ach-toast { animation: none !important; opacity: 1 !important; }
+:where(html[data-motion="reduced"]) .stage-toast,
+:where(html[data-motion="reduced"]) .modal-backdrop,
+:where(html[data-motion="reduced"]) .prestige-modal,
+:where(html[data-motion="reduced"]) .settings-panel,
+:where(html[data-motion="reduced"]) .world-tip { animation: none !important; }
+:where(html[data-motion="reduced"]) .floater { animation: none !important; opacity: 1 !important; transform: translate(-50%, -95%) !important; }
+:where(html[data-motion="reduced"]) .bloom-layer { display: none !important; }
 
 /* ---------------- planetas distantes: profundidade no cosmos ---------------- */
 
@@ -4569,29 +4570,27 @@
 }
 
 /* reduced-motion: eclipse estático com a mesma lua parada na frente do sol */
-@media (prefers-reduced-motion: reduce) {
-  .moon-flight.is-eclipsing {
+:where(html[data-motion="reduced"]) .moon-flight.is-eclipsing {
     animation: none !important;
     transform: translate(var(--eclipse-dx, 0px), var(--eclipse-dy, 0px)) !important;
   }
-  .moon-flight.is-eclipsing .moon-orbit,
-  .moon-flight.is-eclipsing .orbit-moon {
+:where(html[data-motion="reduced"]) .moon-flight.is-eclipsing .moon-orbit,
+:where(html[data-motion="reduced"]) .moon-flight.is-eclipsing .orbit-moon {
     animation: none !important;
     rotate: 0deg !important;
   }
-  .moon-flight.is-eclipsing .moon-face {
+:where(html[data-motion="reduced"]) .moon-flight.is-eclipsing .moon-face {
     animation: none !important;
     scale: var(--eclipse-moon-scale, 2.2) !important;
     filter: brightness(0.34) drop-shadow(0 0 12px rgba(255, 240, 200, 0.92)) !important;
   }
-  .win-eclipse-moon {
+:where(html[data-motion="reduced"]) .win-eclipse-moon {
     animation: none !important;
     left: var(--eclipse-x, 68%) !important;
     top: var(--eclipse-y, 27%) !important;
     scale: 1 !important;
     opacity: 1 !important;
   }
-}
 
 /* ============================================================
    EXPANSÃO v4 — Mundo Estelar / Mundo Singular, trilhas, contratos,
@@ -5664,27 +5663,25 @@
 }
 
 /* ---------------- acessibilidade: movimento reduzido nas novas animações ---------------- */
-@media (prefers-reduced-motion: reduce) {
-  .win-hover,
-  .win-hover.alt,
-  .win-hover.slow,
-  .win-beacon-beam,
-  .win-beacon-lamp,
-  .win-rocket,
-  .win-rocket-flame,
-  .win-forge-star,
-  .win-forge-sparks,
-  .win-dyson-panel,
-  .win-sing-swirl,
-  .globe-flame,
-  .globe-stars path,
-  .planet-cosmetic {
+:where(html[data-motion="reduced"]) .win-hover,
+:where(html[data-motion="reduced"]) .win-hover.alt,
+:where(html[data-motion="reduced"]) .win-hover.slow,
+:where(html[data-motion="reduced"]) .win-beacon-beam,
+:where(html[data-motion="reduced"]) .win-beacon-lamp,
+:where(html[data-motion="reduced"]) .win-rocket,
+:where(html[data-motion="reduced"]) .win-rocket-flame,
+:where(html[data-motion="reduced"]) .win-forge-star,
+:where(html[data-motion="reduced"]) .win-forge-sparks,
+:where(html[data-motion="reduced"]) .win-dyson-panel,
+:where(html[data-motion="reduced"]) .win-sing-swirl,
+:where(html[data-motion="reduced"]) .globe-flame,
+:where(html[data-motion="reduced"]) .globe-stars path,
+:where(html[data-motion="reduced"]) .planet-cosmetic {
     animation: none !important;
   }
-  .win-beacon-beam { opacity: 0.55; }
-  .win-rocket-flame { opacity: 0.25; }
-  .win-sing-swirl { rotate: 0deg; }
-}
+:where(html[data-motion="reduced"]) .win-beacon-beam { opacity: 0.55; }
+:where(html[data-motion="reduced"]) .win-rocket-flame { opacity: 0.25; }
+:where(html[data-motion="reduced"]) .win-sing-swirl { rotate: 0deg; }
 
 .window-stage-6 .win-cloudlet,
 .window-stage-7 .win-cloudlet {
@@ -5799,11 +5796,9 @@
   box-shadow: inset 4px 0 0 var(--gold), 0 0 18px rgba(255, 180, 80, 0.2), 0 3px 0 rgba(6, 8, 32, 0.5);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tab-badge.is-new {
+:where(html[data-motion="reduced"]) .tab-badge.is-new {
     animation: none !important;
   }
-}
 
 /* ============================================================
    v5 — cards da loja: chips quebram linha e NUNCA estouram a largura
@@ -5991,18 +5986,16 @@
 }
 
 /* ---------- movimento reduzido: novas animações ficam paradas ---------- */
-@media (prefers-reduced-motion: reduce) {
-  .globe-beacon-beam,
-  .globe-portal-glow,
-  .space-item,
-  .space-dyson-panel,
-  .station-orbit,
-  .orbit-station,
-  .win-plaza-light {
+:where(html[data-motion="reduced"]) .globe-beacon-beam,
+:where(html[data-motion="reduced"]) .globe-portal-glow,
+:where(html[data-motion="reduced"]) .space-item,
+:where(html[data-motion="reduced"]) .space-dyson-panel,
+:where(html[data-motion="reduced"]) .station-orbit,
+:where(html[data-motion="reduced"]) .orbit-station,
+:where(html[data-motion="reduced"]) .win-plaza-light {
     animation: none !important;
   }
-  .globe-beacon-beam { opacity: 0.5; }
-}
+:where(html[data-motion="reduced"]) .globe-beacon-beam { opacity: 0.5; }
 
 /* ============================================================
    v6 — Loja das Sementes (relíquias permanentes) + chip de sementes clicável
@@ -6321,11 +6314,9 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
   .seed-card { grid-template-columns: 36px minmax(0, 1fr); }
   .seed-card-buy { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; justify-self: stretch; min-width: 0; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .seeds-chip.has-offer { animation: none !important; }
-  button.seeds-chip:hover { transform: none; }
-  .seed-card.can-buy:hover { transform: none; }
-}
+:where(html[data-motion="reduced"]) .seeds-chip.has-offer { animation: none !important; }
+:where(html[data-motion="reduced"]) button.seeds-chip:hover { transform: none; }
+:where(html[data-motion="reduced"]) .seed-card.can-buy:hover { transform: none; }
 
 /* ============================================================
    v7 — Era Infinito (era 8), estruturas novas no céu/espaço e
@@ -6600,17 +6591,19 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
 }
 .win-event-supernova .win-sn-ring.r2 { animation-delay: 0.25s; border-color: rgba(160, 220, 255, 0.8); }
 
-@media (prefers-reduced-motion: reduce) {
-  .win-star-birth { animation: none !important; opacity: 0.9; }
-  .sky-aurora, .win-event-aurora { animation: none !important; opacity: 0.85 !important; }
-  .sky-aurora i, .win-event-aurora i { animation: none !important; opacity: 0.85 !important; }
-  .sky-comet { animation: none !important; opacity: 1 !important; transform: translate(-46vw, 30vh) !important; }
-  .win-event-comet { animation: none !important; opacity: 1 !important; transform: translate(-160px, 74px) !important; }
-  .sky-supernova .sn-core, .win-event-supernova .win-sn-core { animation: none !important; opacity: 0.95 !important; transform: none !important; }
-  .sky-supernova .sn-ring, .win-event-supernova .win-sn-ring { animation: none !important; }
-  .sky-supernova .sn-ring.r1 { opacity: 0.8; transform: scale(1.3); }
-  .win-event-supernova .win-sn-ring.r1 { opacity: 0.8; transform: scale(1.3); }
-}
+:where(html[data-motion="reduced"]) .win-star-birth { animation: none !important; opacity: 0.9; }
+:where(html[data-motion="reduced"]) .sky-aurora,
+:where(html[data-motion="reduced"]) .win-event-aurora { animation: none !important; opacity: 0.85 !important; }
+:where(html[data-motion="reduced"]) .sky-aurora i,
+:where(html[data-motion="reduced"]) .win-event-aurora i { animation: none !important; opacity: 0.85 !important; }
+:where(html[data-motion="reduced"]) .sky-comet { animation: none !important; opacity: 1 !important; transform: translate(-46vw, 30vh) !important; }
+:where(html[data-motion="reduced"]) .win-event-comet { animation: none !important; opacity: 1 !important; transform: translate(-160px, 74px) !important; }
+:where(html[data-motion="reduced"]) .sky-supernova .sn-core,
+:where(html[data-motion="reduced"]) .win-event-supernova .win-sn-core { animation: none !important; opacity: 0.95 !important; transform: none !important; }
+:where(html[data-motion="reduced"]) .sky-supernova .sn-ring,
+:where(html[data-motion="reduced"]) .win-event-supernova .win-sn-ring { animation: none !important; }
+:where(html[data-motion="reduced"]) .sky-supernova .sn-ring.r1 { opacity: 0.8; transform: scale(1.3); }
+:where(html[data-motion="reduced"]) .win-event-supernova .win-sn-ring.r1 { opacity: 0.8; transform: scale(1.3); }
 
 /* ============================================================
    v7 — Missões do Dia (modal + botão no HUD com badge)
@@ -7396,14 +7389,19 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
 .volume-slider:focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
 
 /* ---- reduced motion: orbe e celebração continuam legíveis, sem animação ---- */
-@media (prefers-reduced-motion: reduce) {
-  .wish-orb, .wish-halo, .wish-ring, .wish-pop, .wish-orb.is-collected .wish-core { animation: none !important; }
-  .wish-orb:disabled { opacity: 0.55; }
-  .prestige-celebrate { animation: none !important; }
-  .pc-ring { animation: none !important; opacity: 0; }
-  .pc-ring.r1 { opacity: 0.6; transform: scale(1.35); }
-  .pc-core, .pc-title, .pc-seeds, .pc-sub { animation: none !important; }
-}
+:where(html[data-motion="reduced"]) .wish-orb,
+:where(html[data-motion="reduced"]) .wish-halo,
+:where(html[data-motion="reduced"]) .wish-ring,
+:where(html[data-motion="reduced"]) .wish-pop,
+:where(html[data-motion="reduced"]) .wish-orb.is-collected .wish-core { animation: none !important; }
+:where(html[data-motion="reduced"]) .wish-orb:disabled { opacity: 0.55; }
+:where(html[data-motion="reduced"]) .prestige-celebrate { animation: none !important; }
+:where(html[data-motion="reduced"]) .pc-ring { animation: none !important; opacity: 0; }
+:where(html[data-motion="reduced"]) .pc-ring.r1 { opacity: 0.6; transform: scale(1.35); }
+:where(html[data-motion="reduced"]) .pc-core,
+:where(html[data-motion="reduced"]) .pc-title,
+:where(html[data-motion="reduced"]) .pc-seeds,
+:where(html[data-motion="reduced"]) .pc-sub { animation: none !important; }
 
 /* ============================================================
    v11 — Era 9: Mundo dos Sonhos (planeta, janela, chip e ícones)
@@ -7479,9 +7477,9 @@ button.seeds-chip:focus-visible { outline: 3px solid var(--mint); outline-offset
   to { transform: rotate(2deg) scale(1.06); opacity: 0.95; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .win-star-sleep, .win-heart-beat, .win-heart-ring { animation: none !important; }
-}
+:where(html[data-motion="reduced"]) .win-star-sleep,
+:where(html[data-motion="reduced"]) .win-heart-beat,
+:where(html[data-motion="reduced"]) .win-heart-ring { animation: none !important; }
 
 /* ============================================================
    v11b — arte ilustrada (fundo da cena e banners dos modais)
@@ -7697,9 +7695,8 @@ video.scene-art { pointer-events: none; background: #070b24; }
   35% { opacity: 1; transform: translate(-50%, -50%) scale(1.16); }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.45); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .wish-fx, .wish-fx.is-collected { animation: none !important; }
-}
+:where(html[data-motion="reduced"]) .wish-fx,
+:where(html[data-motion="reduced"]) .wish-fx.is-collected { animation: none !important; }
 
 .prestige-celebrate { padding-top: 26px; }
 .pc-core {
@@ -7722,3 +7719,44 @@ video.scene-art { pointer-events: none; background: #070b24; }
 }
 .pc-ring { top: 85px; width: 118px; height: 118px; margin: -59px 0 0 -59px; }
 .pc-title { margin-top: 12px; }
+
+
+/* ============================================================
+   v13.1 — Animações e vídeos 3D sob controle do jogador
+   (o CSS de movimento reduzido usa :where(html[data-motion="reduced"]);
+   o aviso da cena aparece quando o sistema pede menos movimento e o jogador está no "auto")
+   ============================================================ */
+.motion-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #06262a;
+  background: linear-gradient(180deg, #b8fff0 0%, #6ff0c0 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 4px 0 rgba(8, 60, 52, 0.65), 0 10px 24px rgba(2, 4, 20, 0.45), 0 0 22px rgba(111, 240, 192, 0.35);
+}
+.motion-notice:hover { filter: brightness(1.05); }
+.motion-notice:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(8, 60, 52, 0.65); }
+.motion-notice:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.motion-notice strong { font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.motion-notice-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #0b4a44;
+  background: rgba(255, 255, 255, 0.55);
+}
+.world-scene:has(.motion-notice) .scene-badges { top: 66px; }
+.world-scene:has(.motion-notice):has(.offline-card) .scene-badges { top: 140px; }
+.world-scene:has(.update-notice):has(.motion-notice) .scene-badges { top: 108px; }
+.world-scene:has(.update-notice):has(.motion-notice):has(.offline-card) .scene-badges { top: 182px; }

@@ -5,6 +5,11 @@ import { Icon } from './icons';
 type SettingsMenuProps = {
   abbreviate: boolean;
   onToggleAbbreviate: () => void;
+  /** Animação/vídeos 3D efetivamente desligados (movimento reduzido do sistema ou escolha do jogador) */
+  reducedMotion: boolean;
+  /** O sistema pede `prefers-reduced-motion: reduce` (para explicar o texto do interruptor) */
+  systemReducedMotion: boolean;
+  onToggleMotion: () => void;
   muted: boolean;
   onToggleMuted: () => void;
   /** volume geral dos efeitos sonoros (0 a 1) */
@@ -17,6 +22,9 @@ type SettingsMenuProps = {
 export function SettingsMenu({
   abbreviate,
   onToggleAbbreviate,
+  reducedMotion,
+  systemReducedMotion,
+  onToggleMotion,
   muted,
   onToggleMuted,
   volume,
@@ -75,6 +83,30 @@ export function SettingsMenu({
           <div className="settings-head">
             <strong>Configurações</strong>
           </div>
+
+          <button
+            type="button"
+            className="settings-row"
+            role="switch"
+            aria-checked={!reducedMotion}
+            onClick={onToggleMotion}
+          >
+            <span className="settings-text">
+              <strong>Animações e vídeos 3D</strong>
+              <span>
+                {!reducedMotion
+                  ? systemReducedMotion
+                    ? 'Ligadas: sobrepõem o movimento reduzido do sistema'
+                    : 'Ligadas: cenário animado, vídeos e efeitos'
+                  : systemReducedMotion
+                    ? 'Desligadas pelo sistema (movimento reduzido) · toque para ativar'
+                    : 'Desligadas: cenário e vídeos viram imagens estáticas'}
+              </span>
+            </span>
+            <span className={`switch ${!reducedMotion ? 'on' : ''}`} aria-hidden="true">
+              <i />
+            </span>
+          </button>
 
           <button
             type="button"

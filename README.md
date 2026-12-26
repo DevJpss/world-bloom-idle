@@ -403,3 +403,10 @@ Não usamos Phaser/Godot/Unity/three.js/MCPs 3D do pacote: o jogo é React + SVG
 - **Renascer com o mascote 3D feliz:** ao confirmar o Renascer, a celebração agora mostra o mascote 3D sorrindo de olhos fechados (animação em loop: flutua, balança o brotinho, pérolas giram no anel e brilhos de festa pulsam) dentro dos anéis dourados.
 - **Marca no HUD em 3D:** a bolinha ao lado de "World Bloom Idle" usa o rosto do mascote 3D.
 - Tudo respeita **movimento reduzido** (vira imagem estática) e os vídeos são curtos e leves (WebM + MP4).
+
+## v13.1 — Animações com interruptor próprio (por que ficou tudo parado)
+
+- **Causa do "tudo estático":** o jogo respeitava o `prefers-reduced-motion: reduce` do sistema/navegador (Windows/Brave) — com isso o cenário virava imagem, os vídeos 3D davam lugar aos pôsteres e as animações CSS paravam. É o comportamento correto de acessibilidade, mas não havia como o jogador ligar de volta.
+- **Agora existe o interruptor "Animações e vídeos 3D"** nas **Configurações** (engrenagem do HUD). Ele começa seguindo o sistema e pode ser mudado a qualquer momento: ligado força o cenário animado, os vídeos 3D, o orbe de desejo e a celebração do Renascer; desligado deixa tudo estático.
+- Quando o sistema pede menos movimento, aparece no topo da cena o aviso **"Animações desligadas pelo sistema · Ativar animações"** — um clique liga tudo, sem precisar mexer nas configurações do Windows.
+- A preferência fica salva em `world-bloom-idle:settings` (junto com "Números abreviados") e sobrevive ao reset global; o save e as regras do jogo não mudam.

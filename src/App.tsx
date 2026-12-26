@@ -188,10 +188,18 @@ import mascotHappyMp4 from './assets/art/mascot-happy.mp4';
 import mascotHappyPoster from './assets/art/mascot-happy-poster.jpg';
 import brandOrb from './assets/art/brand-orb.png';
 import { AboutModal } from './ui/AboutModal';
+import {
+  applyMotionAttribute,
+  loadMotionPref,
+  nextMotionPref,
+  resolveReducedMotion,
+  SETTINGS_KEY,
+  systemPrefersReducedMotion,
+  type MotionPref,
+} from './motion';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
 const MUTED_KEY = 'world-bloom-idle:muted';
-const SETTINGS_KEY = 'world-bloom-idle:settings';
 const STEWARD_KEY = 'world-bloom-idle:steward:v1';
 const VOLUME_KEY = 'world-bloom-idle:volume';
 const BUY_MODE_KEY = 'world-bloom-idle:buy-mode:v1';
@@ -613,13 +621,11 @@ function App() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupCode, setBackupCode] = useState('');
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
-    try {
-      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    } catch {
-      return false;
-    }
-  });
+  // Movimento: `systemReducedMotion` é o que o Windows/navegador pede; `motionPref` é a escolha do
+  // jogador nas Configurações ('auto' segue o sistema, 'on' força animações/vídeos, 'off' força estático).
+  const [systemReducedMotion, setSystemReducedMotion] = useState(systemPrefersReducedMotion);
+  const [motionPref, setMotionPref] = useState<MotionPref>(loadMotionPref);
+  const prefersReducedMotion = resolveReducedMotion(motionPref, systemReducedMotion);
   const [steward, setSteward] = useState<StewardPrefs>(loadSteward);
   const [contractFlash, setContractFlash] = useState<{ id: number; text: string } | null>(null);
   // "novidades" das abas: noveltySeen = o que já foi visto (persistido); noveltyHighlight = o que
@@ -828,17 +834,24 @@ function App() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  // Movimento reduzido (preferência do sistema): o cenário cósmico animado vira uma imagem estática.
+  // Movimento reduzido pedido pelo sistema: só atualiza `systemReducedMotion` (o override do
+  // jogador em Configurações → Animações é aplicado por resolveReducedMotion).
   useEffect(() => {
     try {
       const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-      const onChange = () => setPrefersReducedMotion(mq.matches);
+      const onChange = () => setSystemReducedMotion(mq.matches);
+      onChange();
       mq.addEventListener('change', onChange);
       return () => mq.removeEventListener('change', onChange);
     } catch {
       return;
     }
   }, []);
+
+  // CSS estático: html[data-motion="reduced"] liga os blocos de movimento reduzido; "full" libera animações.
+  useEffect(() => {
+    applyMotionAttribute(prefersReducedMotion);
+  }, [prefersReducedMotion]);
 
   // Vídeo do cenário (loop 3D do Blender): pausa com a aba escondida e retoma ao voltar.
   useEffect(() => {
@@ -928,14 +941,25 @@ function App() {
     }
   }, [muted]);
 
-  // Preferência de exibição dos números (abreviados ou dígitos completos)
+  // Preferências de exibição (números abreviados) e de movimento (Animações e vídeos 3D):
+  // mescla com o que já estiver salvo para nunca apagar a outra preferência.
   useEffect(() => {
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ abbreviateNumbers: abbreviate }));
+      let prev: Record<string, unknown> = {};
+      try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) prev = parsed as Record<string, unknown>;
+      } catch {
+        prev = {};
+      }
+      localStorage.setItem(
+        SETTINGS_KEY,
+        JSON.stringify({ ...prev, abbreviateNumbers: abbreviate, motion: motionPref }),
+      );
     } catch {
       // storage indisponível: ignora
     }
-  }, [abbreviate]);
+  }, [abbreviate, motionPref]);
 
   // Volume dos efeitos sonoros: aplica no sintetizador e persiste a preferência
   useEffect(() => {
@@ -1385,6 +1409,11 @@ function App() {
   };
 
   const handlePrestige = () => performPrestige();
+
+  // Interruptor "Animações e vídeos 3D" (Configurações) e aviso da cena: escolhas explícitas
+  // 'on'/'off' vencem o prefers-reduced-motion do sistema; 'auto' (padrão) segue o sistema.
+  const handleToggleMotion = () => setMotionPref(nextMotionPref(motionPref, systemReducedMotion));
+  const handleEnableMotion = () => setMotionPref('on');
 
 
   /**
@@ -1856,6 +1885,9 @@ function App() {
           <SettingsMenu
             abbreviate={abbreviate}
             onToggleAbbreviate={() => setAbbreviate((v) => !v)}
+            reducedMotion={prefersReducedMotion}
+            systemReducedMotion={systemReducedMotion}
+            onToggleMotion={handleToggleMotion}
             muted={muted}
             onToggleMuted={() => setMuted((m) => !m)}
             volume={volume}
@@ -2000,6 +2032,21 @@ function App() {
                 </span>
                 <span>Nova versão disponível</span>
                 <strong>Atualizar (F5)</strong>
+              </button>
+            )}
+
+            {prefersReducedMotion && systemReducedMotion && motionPref === 'auto' && (
+              <button
+                type="button"
+                className="motion-notice"
+                onClick={handleEnableMotion}
+                title="Seu sistema pede menos movimento, então o jogo pausou as animações e vídeos 3D. Clique para ativar só no jogo."
+              >
+                <span className="motion-notice-icon" aria-hidden="true">
+                  <Icon name="sparkle" size={15} />
+                </span>
+                <span>Animações desligadas pelo sistema</span>
+                <strong>Ativar animações</strong>
               </button>
             )}
 
