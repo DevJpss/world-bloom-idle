@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "telemetry:report": "node scripts/telemetry-report.mjs",
     "balance:sim": "node scripts/balance-sim.mjs",
-    "art": "python scripts/art/make_art.py"
+    "art": "python scripts/art/make_art.py",
+    "art:3d": "python scripts/art/blender_post.py"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",

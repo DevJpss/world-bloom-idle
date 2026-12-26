@@ -5,9 +5,9 @@ Ilustrações procedurais em alta resolução (PIL + numpy): fundo da cena, bann
 ícone do app e capa de compartilhamento. Sem dependências externas além de Pillow e numpy.
 
 Uso:
-    python scripts/art/make_art.py            # gera tudo
+    python scripts/art/make_art.py            # banners dos modais (padrão)
     python scripts/art/make_art.py banners    # só os banners dos modais
-    python scripts/art/make_art.py sky icon og
+    python scripts/art/make_art.py sky icon og   # peças antigas em PIL (o fundo da cena virou o frame do loop 3D)
 
 Saídas:
     src/assets/art/scene-sky.jpg
@@ -966,7 +966,8 @@ def make_og_cover():
 
 def main():
     args = sys.argv[1:]
-    what = set(args) or {'sky', 'banners', 'icon', 'og'}
+    # o fundo da cena agora é o frame 1 do loop 3D (blender_cosmos.py → scene-sky.jpg); o PIL cuida dos banners
+    what = set(args) or {'banners'}
     if 'sky' in what:
         print('scene sky...')
         make_scene_sky()

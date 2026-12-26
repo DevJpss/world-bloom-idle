@@ -15,3 +15,6 @@ telemetry/
 # cache do Python (scripts/art)
 __pycache__/
 *.pyc
+
+# renders intermediários do Blender (frames/PNGs grandes; arte final vai para src/assets/art e public/)
+scripts/art/renders/

@@ -178,6 +178,9 @@ import {
 import { playSfx, setSfxMuted, setSfxVolume } from './ui/sfx';
 import { WardrobeModal } from './ui/WardrobeModal';
 import sceneSky from './assets/art/scene-sky.jpg';
+import sceneLoopWebm from './assets/art/scene-loop.webm';
+import sceneLoopMp4 from './assets/art/scene-loop.mp4';
+import { AboutModal } from './ui/AboutModal';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
 const MUTED_KEY = 'world-bloom-idle:muted';
@@ -602,6 +605,14 @@ function App() {
   const [missionsOpen, setMissionsOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const [backupCode, setBackupCode] = useState('');
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
+    try {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+      return false;
+    }
+  });
   const [steward, setSteward] = useState<StewardPrefs>(loadSteward);
   const [contractFlash, setContractFlash] = useState<{ id: number; text: string } | null>(null);
   // "novidades" das abas: noveltySeen = o que já foi visto (persistido); noveltyHighlight = o que
@@ -636,6 +647,7 @@ function App() {
   const wishExpireTimer = useRef<number | null>(null);
   const wishNextTimer = useRef<number | null>(null);
   const prestigeCelebrateTimer = useRef<number | null>(null);
+  const sceneVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
@@ -806,6 +818,32 @@ function App() {
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
   }, []);
+
+  // Movimento reduzido (preferência do sistema): o cenário cósmico animado vira uma imagem estática.
+  useEffect(() => {
+    try {
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const onChange = () => setPrefersReducedMotion(mq.matches);
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    } catch {
+      return;
+    }
+  }, []);
+
+  // Vídeo do cenário (loop 3D do Blender): pausa com a aba escondida e retoma ao voltar.
+  useEffect(() => {
+    const v = sceneVideoRef.current;
+    if (!v) return;
+    const sync = () => {
+      if (document.visibilityState === 'hidden') v.pause();
+      else void v.play().catch(() => {});
+    };
+    // o <video> pode ser recriado (ex.: voltou do movimento reduzido): garante o play já no mount
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, [prefersReducedMotion]);
 
   // Relógio do céu: alimenta o ciclo dia/noite sem chamar Date.now() no render.
   useEffect(() => {
@@ -1433,6 +1471,7 @@ function App() {
     setStatsOpen(false);
     setSeedShopOpen(false);
     setMissionsOpen(false);
+    setAboutOpen(false);
     setSpaceEvent(null);
     setEventFlash(null);
     setContractFlash(null);
@@ -1755,13 +1794,19 @@ function App() {
   return (
     <div className="game">
       <header className="hud">
-        <div className="hud-brand">
+        <button
+          type="button"
+          className="hud-brand"
+          onClick={() => setAboutOpen(true)}
+          title="Sobre o World Bloom Idle (mascote 3D e créditos)"
+          aria-label="Sobre o World Bloom Idle"
+        >
           <span className="brand-orb" aria-hidden="true" />
-          <div className="brand-text">
+          <span className="brand-text">
             <span className="brand-name">World Bloom</span>
             <span className="brand-sub">Idle</span>
-          </div>
-        </div>
+          </span>
+        </button>
 
         <div className="hud-resource">
           <span className="resource-icon" aria-hidden="true"><Icon name="leaf" size={26} /></span>
@@ -1875,7 +1920,25 @@ function App() {
             } as React.CSSProperties
           }
         >
-          <img className="scene-art" src={sceneSky} alt="" aria-hidden="true" draggable={false} />
+          {prefersReducedMotion ? (
+            <img className="scene-art" src={sceneSky} alt="" aria-hidden="true" draggable={false} />
+          ) : (
+            <video
+              ref={sceneVideoRef}
+              className="scene-art"
+              poster={sceneSky}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="auto"
+              tabIndex={-1}
+              aria-hidden="true"
+            >
+              <source src={sceneLoopWebm} type="video/webm" />
+              <source src={sceneLoopMp4} type="video/mp4" />
+            </video>
+          )}
           <span className="space-nebula neb-a" aria-hidden="true" />
           <span className="space-nebula neb-b" aria-hidden="true" />
           <span className="space-swirl" aria-hidden="true" />
@@ -2804,6 +2867,10 @@ function App() {
           onImported={() => setBackupOpen(false)}
           onClose={() => setBackupOpen(false)}
         />
+      )}
+
+      {aboutOpen && (
+        <AboutModal reducedMotion={prefersReducedMotion} onClose={() => setAboutOpen(false)} />
       )}
 
       {nameModal && (
