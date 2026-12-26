@@ -180,6 +180,13 @@ import { WardrobeModal } from './ui/WardrobeModal';
 import sceneSky from './assets/art/scene-sky.jpg';
 import sceneLoopWebm from './assets/art/scene-loop.webm';
 import sceneLoopMp4 from './assets/art/scene-loop.mp4';
+import orbLoopWebm from './assets/art/orb-loop.webm';
+import orbLoopMp4 from './assets/art/orb-loop.mp4';
+import orbPoster from './assets/art/orb-poster.jpg';
+import mascotHappyWebm from './assets/art/mascot-happy.webm';
+import mascotHappyMp4 from './assets/art/mascot-happy.mp4';
+import mascotHappyPoster from './assets/art/mascot-happy-poster.jpg';
+import brandOrb from './assets/art/brand-orb.png';
 import { AboutModal } from './ui/AboutModal';
 
 const DEV_ENABLED = import.meta.env.DEV || new URLSearchParams(window.location.search).has('dev');
@@ -648,6 +655,8 @@ function App() {
   const wishNextTimer = useRef<number | null>(null);
   const prestigeCelebrateTimer = useRef<number | null>(null);
   const sceneVideoRef = useRef<HTMLVideoElement | null>(null);
+  const prestigeVideoRef = useRef<HTMLVideoElement | null>(null);
+  const orbVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     stateRef.current = state;
@@ -844,6 +853,18 @@ function App() {
     document.addEventListener('visibilitychange', sync);
     return () => document.removeEventListener('visibilitychange', sync);
   }, [prefersReducedMotion]);
+
+  // Orbe de Desejo 3D: o vídeo monta junto com o orbe; garante o play (alguns navegadores não iniciam o muted/autoplay sozinhos).
+  useEffect(() => {
+    if (!wishOrb || wishOrb.collected || prefersReducedMotion) return;
+    void orbVideoRef.current?.play().catch(() => {});
+  }, [wishOrb, prefersReducedMotion]);
+
+  // Vídeo do mascote feliz na celebração do Renascer: garante o play assim que o cartão aparece.
+  useEffect(() => {
+    if (!prestigeCelebration || prefersReducedMotion) return;
+    void prestigeVideoRef.current?.play().catch(() => {});
+  }, [prestigeCelebration, prefersReducedMotion]);
 
   // Relógio do céu: alimenta o ciclo dia/noite sem chamar Date.now() no render.
   useEffect(() => {
@@ -1801,7 +1822,9 @@ function App() {
           title="Sobre o World Bloom Idle (mascote 3D e créditos)"
           aria-label="Sobre o World Bloom Idle"
         >
-          <span className="brand-orb" aria-hidden="true" />
+          <span className="brand-orb" aria-hidden="true">
+            <img src={brandOrb} alt="" draggable={false} />
+          </span>
           <span className="brand-text">
             <span className="brand-name">World Bloom</span>
             <span className="brand-sub">Idle</span>
@@ -2233,27 +2256,48 @@ function App() {
           </div>
 
           {wishOrb && (
-            <button
-              type="button"
-              key={wishOrb.id}
-              className={`wish-orb${wishOrb.collected ? ' is-collected' : ''}`}
-              style={{ left: `${wishOrb.x}%`, top: `${wishOrb.y}%` }}
-              onClick={handleCollectWish}
-              disabled={wishOrb.collected != null}
-              aria-label="Orbe de Desejo — clique para realizar um desejo!"
-              title="Orbe de Desejo: clique rápido! Pode dar essência, Frenesi de produção ou Sementes de Luz."
-            >
-              <span className="wish-halo" aria-hidden="true" />
-              <span className="wish-ring" aria-hidden="true" />
-              <span className="wish-core" aria-hidden="true">
-                <Icon name="sparkle" size={22} />
+            <Fragment key={wishOrb.id}>
+              <span
+                className={`wish-fx${wishOrb.collected ? ' is-collected' : ''}`}
+                style={{ left: `${wishOrb.x}%`, top: `${wishOrb.y}%` }}
+                aria-hidden="true"
+              >
+                {prefersReducedMotion ? (
+                  <img className="wish-media" src={orbPoster} alt="" draggable={false} />
+                ) : (
+                  <video
+                    ref={orbVideoRef}
+                    className="wish-media"
+                    poster={orbPoster}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="auto"
+                    tabIndex={-1}
+                  >
+                    <source src={orbLoopWebm} type="video/webm" />
+                    <source src={orbLoopMp4} type="video/mp4" />
+                  </video>
+                )}
               </span>
-              {wishOrb.collected && (
-                <span className="wish-pop" aria-hidden="true">
-                  {wishOrb.collected.pop}
-                </span>
-              )}
-            </button>
+              <button
+                type="button"
+                className={`wish-orb${wishOrb.collected ? ' is-collected' : ''}`}
+                style={{ left: `${wishOrb.x}%`, top: `${wishOrb.y}%` }}
+                onClick={handleCollectWish}
+                disabled={wishOrb.collected != null}
+                aria-label="Orbe de Desejo — clique para realizar um desejo!"
+                title="Orbe de Desejo: clique rápido! Pode dar essência, Frenesi de produção ou Sementes de Luz."
+              >
+                <span className="wish-halo" aria-hidden="true" />
+                {wishOrb.collected && (
+                  <span className="wish-pop" aria-hidden="true">
+                    {wishOrb.collected.pop}
+                  </span>
+                )}
+              </button>
+            </Fragment>
           )}
 
           {prestigeCelebration && (
@@ -2262,7 +2306,24 @@ function App() {
               <span className="pc-ring r2" aria-hidden="true" />
               <span className="pc-ring r3" aria-hidden="true" />
               <span className="pc-core" aria-hidden="true">
-                <Icon name="moon" size={30} />
+                {prefersReducedMotion ? (
+                  <img className="pc-media" src={mascotHappyPoster} alt="" draggable={false} />
+                ) : (
+                  <video
+                    ref={prestigeVideoRef}
+                    className="pc-media"
+                    poster={mascotHappyPoster}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    preload="auto"
+                    tabIndex={-1}
+                  >
+                    <source src={mascotHappyWebm} type="video/webm" />
+                    <source src={mascotHappyMp4} type="video/mp4" />
+                  </video>
+                )}
               </span>
               <strong className="pc-title">O mundo renasceu!</strong>
               <span className="pc-seeds">

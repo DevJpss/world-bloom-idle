@@ -27,6 +27,7 @@ OUT = ARGS.get('out', 'mascot-test.png')
 SIZE = int(ARGS.get('size', '640'))
 SAMPLES = int(ARGS.get('samples', '32'))
 ANIM = ARGS.get('anim', '0') == '1'
+MOOD = ARGS.get('mood', 'normal')  # 'happy' = olhos fechados de alegria + sorriso maior (celebração do Renascer)
 FRAME = int(ARGS.get('frame', '1'))
 FPS = 24
 LOOP_FRAMES = int(ARGS.get('frames', '144'))  # 6 s a 24 fps
@@ -276,6 +277,12 @@ for side, sx in (('E', -1), ('D', 1)):
     ex = 0.235 * sx
     ez = 0.075
     d = face_dir(ex, ez, 1.0).normalized()
+    if MOOD == 'happy':
+        eye = sphere('Olho' + side, radius=1.0, segments=32, rings=20, scale=(0.092, 0.026, 0.05), material=M['eye'])
+        eye.rotation_euler = (d.to_track_quat('Z', 'Y').to_euler())
+        eye.location = d * 0.992
+        parent_to(eye, root)
+        continue
     eye = sphere('Olho' + side, radius=1.0, segments=32, rings=20, scale=(0.085, 0.118, 0.05), material=M['eye'])
     eye.rotation_euler = d.to_track_quat('Z', 'Y').to_euler()
     eye.location = d * 0.992
@@ -301,12 +308,14 @@ for side, sx in (('E', -1), ('D', 1)):
 curve = bpy.data.curves.new('SorrisoCurva', 'CURVE')
 curve.dimensions = '3D'
 curve.fill_mode = 'FULL'
-curve.bevel_depth = 0.034
+curve.bevel_depth = 0.042 if MOOD == 'happy' else 0.034
 curve.bevel_resolution = 6
 curve.use_fill_caps = True
 spline = curve.splines.new('BEZIER')
 spline.bezier_points.add(2)
-pts = [face_dir(-0.175, -0.10, 1.0), face_dir(0.0, -0.235, 1.0), face_dir(0.175, -0.10, 1.0)]
+pts = ([face_dir(-0.215, -0.085, 1.0), face_dir(0.0, -0.275, 1.0), face_dir(0.215, -0.085, 1.0)]
+       if MOOD == 'happy' else
+       [face_dir(-0.175, -0.10, 1.0), face_dir(0.0, -0.235, 1.0), face_dir(0.175, -0.10, 1.0)])
 for bp, p in zip(spline.bezier_points, pts):
     bp.co = p.normalized() * 1.022
     bp.handle_left_type = 'AUTO'
@@ -533,7 +542,7 @@ if ANIM:
             mo.location = rot @ p + Vector((0, 0, 0.04 * math.sin(tt * 2)))
             mo.keyframe_insert('location', frame=f)
     # piscar os olhos: escala Z dos olhos cai rapidinho em 2 momentos do loop
-    eye_objs = [o for o in root.children if o.name in ('OlhoE', 'OlhoD')]
+    eye_objs = [o for o in root.children if o.name in ('OlhoE', 'OlhoD')] if MOOD != 'happy' else []
     for f in range(1, LOOP_FRAMES + 2):
         t = (f - 1) / LOOP_FRAMES
         blink = 0.0
@@ -559,6 +568,17 @@ if ANIM:
                     blink = max(blink, max(0.0, 1 - abs(t - tb) / 0.045))
                 o.location = base_loc * (1.0 - 0.35 * blink)
                 o.keyframe_insert('location', frame=f)
+    if MOOD == 'happy':
+        # brilhos de festa flutuando ao redor do mascote (pulsam junto com os outros sparkles)
+        festa = [(-0.95, -1.5, 1.25, 0.075, '#fff3c4'), (1.05, -1.4, 0.78, 0.065, '#ffe08a'),
+                 (0.9, -1.6, -0.98, 0.07, '#ffc2e2'), (-0.78, -1.5, -1.12, 0.06, '#a9f0ff'),
+                 (0.2, -1.7, 1.55, 0.055, '#ffffff'), (-1.15, -1.3, 0.05, 0.055, '#ffe08a')]
+        for i, (fx, fy, fz, fr, fcol) in enumerate(festa):
+            fm = emission_mat('FestaMat%d' % i, fcol, 3.0)
+            fo = ico('Festa%d' % i, radius=fr, subdiv=1, location=(fx, fy, fz), material=fm)
+            fo.scale = (0.62, 0.62, 2.2)
+            fo.rotation_euler = (0, 0.35 * (i % 3 - 1), 0.2)
+            sparkle_objs.append(fo)
     # brotinho balançando (rotação suave em Y)
     sprout_children = [o for o in root.children if o.name in ('Caule', 'FolhaE', 'FolhaEBrilho', 'FolhaESombra', 'FolhaD', 'FolhaDBrilho', 'FolhaDSombra')]
     for o in sprout_children:

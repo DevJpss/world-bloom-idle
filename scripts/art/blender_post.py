@@ -121,10 +121,22 @@ def make_og():
     A.save_jpg(img, os.path.join(PUB, 'og-cover.jpg'), 88)
 
 
+def make_brand_orb():
+    """Recorte do rosto do mascote 3D para a bolinha da marca no HUD."""
+    src = Image.open(os.path.join(RENDERS, 'mascot-icon-1024.png')).convert('RGBA')
+    # no render 1024 o planeta fica centrado em ~(520, 540); recorte fechado no rosto
+    crop = src.crop((315, 335, 725, 745)).resize((128, 128), Image.LANCZOS)
+    out = os.path.join(A.ART, 'brand-orb.png')
+    crop.save(out, optimize=True)
+    print('brand orb ok', os.path.getsize(out) // 1024, 'KB')
+
+
 if __name__ == '__main__':
-    what = set(sys.argv[1:]) or {'icon', 'og'}
+    what = set(sys.argv[1:]) or {'icon', 'og', 'brand'}
     if 'icon' in what:
         make_icon()
     if 'og' in what:
         make_og()
+    if 'brand' in what:
+        make_brand_orb()
     print('post 3D ok')

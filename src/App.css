@@ -7658,3 +7658,67 @@ video.scene-art { pointer-events: none; background: #070b24; }
 @media (max-height: 700px) {
   .about-art { width: min(100%, 170px); }
 }
+
+/* ============================================================
+   v13 — mais 3D: orbe de desejo animado, mascote feliz no Renascer e marca 3D no HUD
+   ============================================================ */
+.brand-orb { background: #10123e; overflow: hidden; padding: 0; }
+.brand-orb img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; pointer-events: none; user-select: none; }
+
+.wish-orb { width: 104px; height: 104px; }
+.wish-orb .wish-ring { display: none; }
+/* camada visual 3D do orbe: fora do botão (que tem transform) para o mix-blend-mode: screen
+   atravessar o cenário; o botão transparente fica por cima só para o clique e o "+valor" */
+.wish-fx {
+  position: absolute;
+  z-index: 9;
+  width: 104px;
+  height: 104px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation:
+    wishPopIn 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both,
+    wishBob 2.3s ease-in-out 420ms infinite;
+}
+.wish-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-mask-image: radial-gradient(circle, #000 62%, transparent 94%);
+  mask-image: radial-gradient(circle, #000 62%, transparent 94%);
+  pointer-events: none;
+  user-select: none;
+}
+.wish-fx.is-collected { animation: wishFxOut 650ms ease-out forwards; }
+@keyframes wishFxOut {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scale(1.16); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wish-fx, .wish-fx.is-collected { animation: none !important; }
+}
+
+.prestige-celebrate { padding-top: 26px; }
+.pc-core {
+  width: 118px;
+  height: 118px;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  border-radius: 50%;
+}
+.pc-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.42), 0 0 34px rgba(255, 200, 90, 0.8);
+  pointer-events: none;
+  user-select: none;
+}
+.pc-ring { top: 85px; width: 118px; height: 118px; margin: -59px 0 0 -59px; }
+.pc-title { margin-top: 12px; }
