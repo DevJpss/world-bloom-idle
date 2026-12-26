@@ -1,5 +1,8 @@
 # World Bloom Idle
 
+[![Publicar no GitHub Pages](https://github.com/DevJpss/world-bloom-idle/actions/workflows/deploy-pages.yml/badge.svg?branch=main)](https://github.com/DevJpss/world-bloom-idle/actions/workflows/deploy-pages.yml)
+**Jogar online:** https://devjpss.github.io/world-bloom-idle/
+
 Idle/incremental de navegador: um planeta em formação que você desperta clicando,
 comprando geradores e upgrades — e cada coisa comprada aparece de verdade no mundo.
 
@@ -410,3 +413,14 @@ Não usamos Phaser/Godot/Unity/three.js/MCPs 3D do pacote: o jogo é React + SVG
 - **Agora existe o interruptor "Animações e vídeos 3D"** nas **Configurações** (engrenagem do HUD). Ele começa seguindo o sistema e pode ser mudado a qualquer momento: ligado força o cenário animado, os vídeos 3D, o orbe de desejo e a celebração do Renascer; desligado deixa tudo estático.
 - Quando o sistema pede menos movimento, aparece no topo da cena o aviso **"Animações desligadas pelo sistema · Ativar animações"** — um clique liga tudo, sem precisar mexer nas configurações do Windows.
 - A preferência fica salva em `world-bloom-idle:settings` (junto com "Números abreviados") e sobrevive ao reset global; o save e as regras do jogo não mudam.
+
+## Publicação — GitHub Pages (v13.2)
+
+O jogo está no ar em **https://devjpss.github.io/world-bloom-idle/** (repositório público, HTTPS forçado) e não depende do PC ligado nem do túnel local.
+
+- **Deploy automático:** `.github/workflows/deploy-pages.yml` roda a cada push na `main` (ou manualmente em Actions → "Publicar no GitHub Pages" → Run workflow): `npm ci` → `npm run check` (TypeScript + 205 testes + oxlint) → `npm run build` → envia `dist/` como artefato → publica no GitHub Pages. Leva ~45 s.
+- **Portátil por construção:** o Vite já usa `base: './'`; o HTML final referencia `./assets/...`, `./favicon.svg`, `./icon.png` e `./og-cover.jpg` e o jogo busca `./version.json`, então o mesmo build funciona em subpasta (Pages), domínio próprio ou itch.io.
+- **Nova versão:** cada deploy gera um `version.json` novo; quem estiver com o jogo aberto vê "Nova versão disponível · Atualizar (F5)" em até ~20 s (no Pages o CDN pode segurar o `version.json` por até ~10 min).
+- **Ranking e telemetria:** as APIs (`/api/leaderboard`, `/api/telemetry`) só existem no servidor local (`npm run dev`/`preview`). O workflow compila o build do Pages com `VITE_LEADERBOARD_URL=off` e `VITE_TELEMETRY_URL=off` para não gerar requisições 404: o painel mostra "Ranking indisponível agora", a telemetria fica só no log local (exportável nas Configurações) e o jogo/save local funcionam normalmente. Para reativar o ranking entre amigos, publique um backend (ex.: Cloudflare Worker grátis) e troque essas variáveis no workflow pelas URLs dele.
+- **No seu PC:** `npm run dev` (5173), `npm run preview` (4173) e o túnel continuam com ranking/telemetria locais em `telemetry/*.ndjson` (arquivos fora do git).
+- **Domínio próprio (opcional):** adicione em Settings → Pages → Custom domain; atualize `og:url`/`og:image` no `index.html` e o campo `homepage` do repositório.
