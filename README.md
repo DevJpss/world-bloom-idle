@@ -466,3 +466,9 @@ Aproveitando o que havia de melhor no projeto irmão **Ponto Cego** (`C:\Games\p
 - **Jogue offline:** depois da primeira visita, o service worker guarda todo o build (HTML, JS, CSS, fontes, vídeos, músicas e os 10 postais 3D — 54 arquivos) em cache: sem internet o jogo abre e roda normalmente, com o save local. Quando sai uma versão nova, a navegação busca o HTML na rede (o aviso “Nova versão disponível · Atualizar (F5)” continua funcionando) e os caches antigos são apagados sozinhos.
 - **Compartilhar:** o modal “Sobre” (clique na marca no topo) ganhou o botão **Compartilhar o jogo** — usa o compartilhamento nativo do celular/Edge quando existe e, se não, copia o link do GitHub Pages.
 - Em `npm run dev` o service worker não é registrado (para não atrapalhar o HMR); no build de produção (`dist/`, GitHub Pages) sim.
+
+
+## v16.1 — Polimento: pulso de marco na loja e Álbum nas Estatísticas
+
+- **Marco de gerador com “level-up burst”:** ao cruzar um marco de multiplicador (x2, x2.5, x4…), o card do gerador dá um pulo dourado (escala + brilho por ~0,5 s) junto com o som de marco — feedback na hora certa, bem onde o jogador está olhando.
+- **Estatísticas:** a seção Legado agora mostra **Álbum de Eras** (x/10 postais registrados), ao lado das relíquias e missões.

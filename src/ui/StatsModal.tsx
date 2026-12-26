@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { countUnlockedPostcards, ERA_POSTCARD_COUNT } from '../game/postcards';
 import {
   ACHIEVEMENTS,
   countOwnedUpgrades,
@@ -193,6 +194,9 @@ export function StatsModal({ state, onClose }: StatsModalProps) {
             </Row>
             <Row label="Relíquias de Luz" hint="Melhorias permanentes compradas com Sementes de Luz">
               {seedRelicLevels}/{seedRelicMax} níveis
+            </Row>
+            <Row label="Álbum de Eras" hint="Postais 3D das eras que você já alcançou (sobrevivem ao Renascer)">
+              {countUnlockedPostcards(state.maxEraReached)}/{ERA_POSTCARD_COUNT} postais
             </Row>
             <Row label="Missões do dia" hint="Missões diárias resgatadas hoje e sequência de dias completos">
               {missions.length > 0 ? `${missionsClaimedToday}/${missions.length} resgatadas · sequência ${state.missionStreak} ${state.missionStreak === 1 ? 'dia' : 'dias'}` : 'sem missões hoje'}

@@ -1457,6 +1457,18 @@ function App() {
         owned: next.generators[id] ?? 0,
         multiplier: after,
       });
+      // "level-up burst": pulo dourado no card que cruzou o marco (x2, x2.5, x4...), além do som
+      const card = document.querySelector<HTMLElement>(`.generator-card[data-gen="${id}"]`);
+      if (card && typeof card.animate === 'function' && document.documentElement.dataset.motion !== 'reduced') {
+        card.animate(
+          [
+            { transform: 'scale(1)', filter: 'brightness(1)' },
+            { transform: 'scale(1.035)', filter: 'brightness(1.35)', offset: 0.3 },
+            { transform: 'scale(1)', filter: 'brightness(1)' },
+          ],
+          { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+        );
+      }
     }
     playSfx(after > before ? 'milestone' : 'buy');
   };
@@ -2887,6 +2899,7 @@ function App() {
                           className={`generator-card ${canBuy ? 'can-buy' : 'locked'}${formClass}`}
                           onClick={() => handleBuyGenerator(def.id)}
                           disabled={!canBuy}
+                          data-gen={def.id}
                           data-form={form.form}
                           title={
                             form.theme !== 'base'
