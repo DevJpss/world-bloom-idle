@@ -35,6 +35,11 @@ jobs:
         run: npm run check
 
       - name: Build de produção
+        # Hospedagem estática não tem /api/leaderboard nem /api/telemetry: desliga a rede desses
+        # clientes para não gerar 404s. Para reativar o ranking, aponte para um backend (ex.: Worker).
+        env:
+          VITE_LEADERBOARD_URL: off
+          VITE_TELEMETRY_URL: off
         run: npm run build
 
       - name: Configurar Pages
